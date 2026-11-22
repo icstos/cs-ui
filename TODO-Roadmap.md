@@ -46,7 +46,7 @@ accent-soft-foregound
 行高：1.5
 文字粗细：normal
 
-状态：
+任务状态：
 Success
 Error
 Warning
@@ -56,6 +56,43 @@ Skipped
 Canceled
 Invalid
 Initial
+
+成员状态
+ready：绿色：就绪，等待任务
+busy：蓝色：忙碌，正在执行任务
+restarting：紫色：重启中
+shutdown_requested：橙色：关闭请求中
+shutdown：灰色：已关闭
+error：红色：发生错误
+
+
+设计契约（AI 开工前必读）
+
+视觉基调
+冷峻、工程感、克制。参考 Linear / Vercel Dashboard / Stripe Docs。
+明确禁止：蓝紫渐变、霓虹色、玻璃拟态、发光阴影、emoji 图标、
+大圆角卡片堆叠、三栏并列的"我们的优势"式排版。
+
+色彩
+主色仅用于强调，单屏占比不超过 5%
+中性色阶：墨黑 → 石板灰 → 白，共 7 级，全站只用这一套
+语义色（成功/警告/危险）各一个固定值，禁止自定义新色
+
+排版
+字号阶梯：12 / 13 / 14 / 16 / 20 / 28 / 40，只允许取这 7 个值
+行高：正文 1.6，标题 1.2
+字重只用：常规的400、中等的500、强调的600
+
+形状与层次
+圆角：3px（控件）/ 6px（面板），全站两档
+层次靠 1px 边框和背景色差表达，不靠阴影
+
+交互
+所有 hover 150ms ease-out
+所有可点元素必须有 focus-visible 样式
+
+禁止蓝紫渐变、发光阴影
+
 ## UI框架
 [HeroUI - Never start from scratch again](https://heroui.com/)
 ## TODO

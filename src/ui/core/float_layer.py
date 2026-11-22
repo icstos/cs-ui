@@ -37,6 +37,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Callable
 
 import flet as ft
@@ -45,6 +46,55 @@ __all__ = ["overlay_usable", "use_float_layer"]
 
 #: 遮罩颜色：几乎全透明，但足以参与命中测试（拦截"点击外部"）。
 BARRIER_COLOR = ft.Colors.with_opacity(0.01, ft.Colors.BLACK)
+
+
+def _carry_identities(old: object, new: object) -> None:
+    """把旧控件树里每个控件的 ``_i`` 按结构位置搬到新树的同型控件上。
+
+    这是保住面板内 ``TextField`` 焦点的**关键**，需要理解 flet 的两条 diff 路径：
+
+    * ``@ft.component`` 重渲染走 ``patch_control(frozen=True)``：frozen 比较会
+      对每个新控件调 ``_migrate_state`` 继承旧 ``_i``，身份天然保住；
+    * 浮层面板不在这条路径里 —— 它是 ``page.overlay`` 下的裸控件树，靠
+      ``page.update()``（``frozen=False``）刷新。非冻结比较只认 ``src is dst``，
+      两棵独立构造的树必然 ``src is not dst``，于是整块 ``content`` 被 ``replace``：
+      ``added`` / ``removed`` 集合里的控件 ID 全不一样，session 会把它们
+      ``will_unmount`` / ``did_mount`` —— Flutter 侧 ``TextField`` 被重建，焦点丢失。
+      表现为每敲一个字符就失焦、必须重新点一次输入框。
+
+    所以复用节点时先把旧树的 ID 迁移到新树，让 ``page.update()`` 看到的
+    ``added`` / ``removed`` ID 集合一致（session 中互相抵消、不触发 remount），
+    最终只剩属性级 ``replace``。只搬 ``_i``、**不打 ``_frozen`` 标记** ——
+    后者会让协议序列化跳过 ``__prev_*`` 快照，害得下一帧无法再 diff。
+
+    配对规则：深度优先、同类型才迁移。控件数量/类型变了（比如切格式、隐藏
+    透明度条）时，能配对的配对、多出来的保留新 ID，交给 flet 正常地增删。
+    """
+    if not dataclasses.is_dataclass(new):
+        return
+    # 新树这一节点若是控件，且旧树同位置也是同型控件，就继承它的 ID。
+    if isinstance(new, ft.Control) and isinstance(old, ft.Control):
+        if type(old) is type(new):
+            new._i = old._i
+    # 递归到每一个可能持有控件的字段（content / controls / shapes / prefix …）。
+    for field in dataclasses.fields(new):
+        if field.metadata.get("skip", False):
+            continue
+        nv = getattr(new, field.name, None)
+        ov = getattr(old, field.name, None) if dataclasses.is_dataclass(old) else None
+        if isinstance(nv, ft.Control):
+            _carry_identities(ov, nv)
+        elif isinstance(nv, (list, tuple)) and nv:
+            if not isinstance(ov, (list, tuple)):
+                continue
+            # 列表按位置配对；旧的短了就让多出来的新控件保留自己的新 ID。
+            for i, item in enumerate(nv):
+                if isinstance(item, ft.Control) and i < len(ov):
+                    _carry_identities(ov[i], item)
+                elif dataclasses.is_dataclass(item) and i < len(ov):
+                    _carry_identities(ov[i], item)
+        elif dataclasses.is_dataclass(nv) and not isinstance(nv, ft.Control):
+            _carry_identities(ov, nv)
 
 
 def overlay_usable(page: ft.Page) -> bool:
@@ -61,6 +111,108 @@ def overlay_usable(page: ft.Page) -> bool:
         return isinstance(page.views, list)
     except Exception:  # noqa: BLE001 - 拿不到 views 时按不可用处理
         return False
+
+
+class _FloatLayer:
+    """浮层节点的状态机：管理挂在 ``page.overlay`` 上的那一块 ``Stack``。
+
+    宿主是 ``@ft.component``：任何 observable 变化（比如在面板里敲一个字符）都会
+    让 ``use_float_layer`` 的 ``on_updated`` 回调再跑一次。若每次都把浮层整块摘掉
+    换成新对象，面板内的 ``TextField`` 会被 remount —— 控件 ID 一变焦点就没了，
+    用户只能敲一个字符点一次输入框。
+
+    所以结构没变时**复用同一个节点**，只改定位与 ``content``，并借
+    :func:`_carry_identities` 把旧树控件 ID 迁移到新树 —— 这一步不能省：浮层走的是
+    ``page.update()``（非冻结 diff），不认组件重渲染那套自动 ``_migrate_state``，
+    不迁移就会把整棵 content 当作增删、remount 掉面板里的 ``TextField``。
+    只有遮罩孔洞 / 锚定方式这类结构性变化才重建 —— 那种情况控件树本来就要换形，
+    重建才是正确行为。
+
+    ``page`` 只用到 ``overlay``（list）与 ``update()``，可用假对象单测。
+    """
+
+    def __init__(self, page: ft.Page) -> None:
+        self.page = page
+        self.node: ft.Control | None = None
+        self.sig: tuple | None = None
+
+    def remove(self) -> bool:
+        """摘掉浮层节点，返回是否真的摘掉过。"""
+        node = self.node
+        self.node = None
+        self.sig = None
+        if node is None:
+            return False
+        try:
+            for i, item in enumerate(self.page.overlay):
+                if item is node:  # 按身份删，避免控件的按值相等误伤别的浮层
+                    del self.page.overlay[i]
+                    break
+        except Exception:  # noqa: BLE001 - 页面已销毁等情况
+            pass
+        return True
+
+    def sync(
+        self,
+        *,
+        visible: bool,
+        left: float,
+        top: float | None,
+        bottom: float | None,
+        content: ft.Control,
+        hole: tuple[float, float, float, float] | None,
+        on_dismiss: Callable[[], None] | None,
+    ) -> None:
+        """把浮层同步到目标状态；结构不变时复用节点（保住面板内输入框的焦点）。"""
+        if not visible:
+            if self.remove():
+                self.page.update()
+            return
+
+        # on_dismiss 通常是 bound method，每次渲染都是新对象，只能记"有没有"。
+        sig = (hole, on_dismiss is not None, top is not None)
+        if self.node is not None and self.sig == sig:
+            box = self.node.controls[-1]  # 定位容器永远排在遮罩之后，即最后一项
+            box.left = left
+            if top is not None:
+                box.top, box.bottom = top, None
+            else:
+                box.bottom, box.top = bottom, None
+            # 先把旧树的控件 ID 迁移到新树，否则 page.update()（非冻结 diff）
+            # 会把整棵 content 当新增/删除、remount 掉面板里的 TextField —— 焦点丢失。
+            if isinstance(box.content, ft.Control):
+                _carry_identities(box.content, content)
+            box.content = content
+            self.page.update()
+            return
+
+        # 首次挂载，或遮罩 / 锚定方式变了：整块重建。
+        self.remove()
+        barrier = _barrier_blocks(hole, on_dismiss) if on_dismiss is not None else []
+        anchor = {"top": top} if top is not None else {"bottom": bottom}
+        node = ft.Stack(
+            left=0,
+            top=0,
+            right=0,
+            bottom=0,
+            clip_behavior=ft.ClipBehavior.NONE,
+            controls=[
+                *barrier,
+                ft.Container(left=left, content=content, **anchor),
+            ],
+        )
+        self.node, self.sig = node, sig
+        self.page.overlay.append(node)
+        self.page.update()
+
+    def drop(self) -> None:
+        """组件卸载：摘掉浮层（页面可能已关，吞掉 update 异常）。"""
+        if not self.remove():
+            return
+        try:
+            self.page.update()
+        except Exception:  # noqa: BLE001 - 卸载途中页面可能已关闭
+            pass
 
 
 def use_float_layer(
@@ -92,59 +244,31 @@ def use_float_layer(
         hole: 可选，遮罩上挖出的孔洞 ``(x, y, w, h)``。用来放行锚点控件自身
             （比如输入框）——否则遮罩会盖住它，它上面的按钮（Chip 的 ``×``）
             就永远点不到，点击只会变成"点外部关闭"。
+
+    .. note::
+        本函数每次组件重渲染都会执行，但只在首次挂载或遮罩 / 锚定结构变化时
+        重建浮层节点；其余情况复用同一节点、只更新定位与 ``content``，并把旧树
+        控件 ID 迁移到新树。两步缺一不可：换节点或漏迁移 ID 都会让面板内的
+        ``TextField`` 在逐字输入时被 remount、焦点丢失。
     """
     if (top is None) == (bottom is None):
         raise ValueError("use_float_layer 需要 top / bottom 二选一")
 
-    holder = ft.use_ref(lambda: {"node": None})
-
-    def remove() -> bool:
-        node = holder.current["node"]
-        if node is None:
-            return False
-        try:
-            if node in page.overlay:
-                page.overlay.remove(node)
-        except Exception:  # noqa: BLE001 - 页面已销毁等情况
-            pass
-        holder.current["node"] = None
-        return True
+    layer = ft.use_ref(lambda: _FloatLayer(page))
 
     def sync() -> None:
-        removed = remove()
-        if not visible:
-            if removed:
-                page.update()
-            return
-
-        barrier: list[ft.Control] = []
-        if on_dismiss is not None:
-            barrier = _barrier_blocks(hole, on_dismiss)
-
-        anchor = (
-            {"top": top} if top is not None else {"bottom": bottom}
+        layer.current.sync(
+            visible=visible,
+            left=left,
+            top=top,
+            bottom=bottom,
+            content=content,
+            hole=hole,
+            on_dismiss=on_dismiss,
         )
-        node = ft.Stack(
-            left=0,
-            top=0,
-            right=0,
-            bottom=0,
-            clip_behavior=ft.ClipBehavior.NONE,
-            controls=[
-                *barrier,
-                ft.Container(left=left, content=content, **anchor),
-            ],
-        )
-        holder.current["node"] = node
-        page.overlay.append(node)
-        page.update()
 
     def drop() -> None:
-        if remove():
-            try:
-                page.update()
-            except Exception:  # noqa: BLE001 - 卸载途中页面可能已关闭
-                pass
+        layer.current.drop()
 
     ft.on_updated(sync)
     ft.on_unmounted(drop)

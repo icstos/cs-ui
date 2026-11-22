@@ -1,0 +1,284 @@
+"""浮层节点复用逻辑单测（不需要窗口）。
+
+ColorPicker / DateInput / DateTimeInput / Cascader / MultiSelect 共用
+``use_float_layer``。它挂在 ``@ft.component`` 的 ``on_updated`` 上，宿主每次
+observable 变化（面板里敲一个字符）都会再跑一次。若每次都把整块浮层摘掉换成
+新对象，面板内的 ``TextField`` 会被 remount —— 控件 ID 一变焦点就没了。
+
+本测试锁住的状态机行为：
+
+- 首次挂载建节点；连续重渲染复用**同一个**节点，只换内容（不丢焦点的关键）；
+- 定位数值变化仍复用；遮罩孔洞 / 锚定方式 / 遮罩有无变化才重建；
+- 收起与卸载都摘干净，重复操作幂等。
+
+用法::
+
+    python scripts/_float_layer_logic.py
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import flet as ft  # noqa: E402
+from flet.controls.base_control import BaseControl  # noqa: E402
+from flet.controls.object_patch import ObjectPatch  # noqa: E402
+
+from ui.core.float_layer import _FloatLayer  # noqa: E402
+
+_fails: list[str] = []
+_passed = 0
+
+
+def check(name: str, got: object, want: object) -> None:
+    global _passed
+    if got == want:
+        _passed += 1
+        print(f"PASS  {name}: got={got!r}")
+    else:
+        _fails.append(f"{name}: got={got!r} want={want!r}")
+        print(f"FAIL  {name}: got={got!r} want={want!r}")
+
+
+def section(title: str) -> None:
+    print(f"\n== {title} ==")
+
+
+class FakePage:
+    """只提供 _FloatLayer 需要的两样东西：overlay 列表与 update()。"""
+
+    def __init__(self) -> None:
+        self.overlay: list[ft.Control] = []
+        self.updates = 0
+
+    def update(self) -> None:
+        self.updates += 1
+
+
+def pane(tag: str) -> ft.Control:
+    return ft.Container(width=100, height=40, content=ft.Text(tag))
+
+
+def dismiss() -> None:
+    """占位的 dismiss 回调（每次取到的 bound/函数对象不同，签名只看有无）。"""
+
+
+# ---------------------------------------------------------------------------
+section("首次挂载")
+
+page = FakePage()
+layer = _FloatLayer(page)
+p1 = pane("v1")
+layer.sync(
+    visible=True, left=10, top=100, bottom=None,
+    content=p1, hole=None, on_dismiss=dismiss,
+)
+check("overlay 只挂一个节点", len(page.overlay), 1)
+node = layer.node
+check("浮层节点是 Stack", isinstance(node, ft.Stack), True)
+check("有遮罩时遮罩 1 块 + 定位容器 = 2", len(node.controls), 2)  # type: ignore[union-attr]
+box = node.controls[-1]  # type: ignore[union-attr]
+check("定位容器吃下首帧内容", box.content is p1, True)
+check("定位容器 left", box.left, 10)
+check("定位容器 top", box.top, 100)
+
+
+# ---------------------------------------------------------------------------
+section("连续重渲染：复用节点（输入框不丢焦点的关键）")
+
+last = None
+for i in range(2, 9):
+    last = pane(f"v{i}")
+    layer.sync(
+        visible=True, left=10, top=100, bottom=None,
+        content=last, hole=None, on_dismiss=dismiss,
+    )
+check("连续 7 次重渲染后仍是同一个节点", layer.node is node, True)
+check("overlay 里仍只有一个节点", len(page.overlay), 1)
+check("内容换成最后一帧", box.content is last, True)
+check("node 就是 overlay 里那一个", page.overlay[0] is node, True)
+
+# 定位数值变化不该触发重建
+layer.sync(
+    visible=True, left=25, top=140, bottom=None,
+    content=pane("moved"), hole=None, on_dismiss=dismiss,
+)
+check("定位变化仍复用节点", layer.node is node, True)
+check("left 已更新", box.left, 25)
+check("top 已更新", box.top, 140)
+
+
+# ---------------------------------------------------------------------------
+section("结构性变化：重建节点")
+
+old = layer.node
+layer.sync(
+    visible=True, left=25, top=140, bottom=None,
+    content=pane("holed"), hole=(10, 20, 100, 40), on_dismiss=dismiss,
+)
+check("孔洞从无到有 -> 重建", layer.node is not old, True)
+check("重建后 overlay 仍只有一个节点", len(page.overlay), 1)
+check("有孔洞时遮罩 4 块 + 定位容器 = 5", len(layer.node.controls), 5)  # type: ignore[union-attr]
+
+old = layer.node
+layer.sync(
+    visible=True, left=25, top=None, bottom=60,
+    content=pane("flipped"), hole=(10, 20, 100, 40), on_dismiss=dismiss,
+)
+check("top → bottom 锚定翻转 -> 重建", layer.node is not old, True)
+check("新节点用 bottom 锚定", layer.node.controls[-1].bottom, 60)  # type: ignore[union-attr]
+check("新节点 top 为 None", layer.node.controls[-1].top, None)  # type: ignore[union-attr]
+# 翻过来之后，同锚定下的连续重渲染依然复用
+flipped = layer.node
+layer.sync(
+    visible=True, left=25, top=None, bottom=72,
+    content=pane("flipped2"), hole=(10, 20, 100, 40), on_dismiss=dismiss,
+)
+check("bottom 模式下继续重渲染仍复用", layer.node is flipped, True)
+check("bottom 数值已更新", flipped.controls[-1].bottom, 72)  # type: ignore[union-attr]
+
+old = layer.node
+layer.sync(
+    visible=True, left=25, top=None, bottom=60,
+    content=pane("plain"), hole=(10, 20, 100, 40), on_dismiss=None,
+)
+check("去掉遮罩 -> 重建", layer.node is not old, True)
+check("无遮罩只剩定位容器", len(layer.node.controls), 1)  # type: ignore[union-attr]
+
+
+# ---------------------------------------------------------------------------
+section("收起与卸载：摘干净且幂等")
+
+before = page.updates
+layer.sync(
+    visible=False, left=25, top=None, bottom=60,
+    content=pane("hidden"), hole=None, on_dismiss=None,
+)
+check("收起后 node 清空", layer.node, None)
+check("收起后 overlay 为空", len(page.overlay), 0)
+check("确实摘掉时发了一次 update", page.updates, before + 1)
+
+before = page.updates
+layer.sync(
+    visible=False, left=25, top=None, bottom=60,
+    content=pane("hidden2"), hole=None, on_dismiss=None,
+)
+check("重复收起不多发 update", page.updates, before)
+
+layer.drop()
+check("空浮层 drop 不抛也不发 update", page.updates, before)
+
+# 重新挂载后 drop 能摘掉
+layer.sync(
+    visible=True, left=0, top=10, bottom=None,
+    content=pane("again"), hole=None, on_dismiss=None,
+)
+mounted = layer.node
+layer.drop()
+check("drop 摘掉已挂载浮层", layer.node, None)
+check("drop 后 overlay 为空", len(page.overlay), 0)
+check("drop 前的节点确实从 overlay 消失", mounted not in page.overlay, True)
+
+
+# ---------------------------------------------------------------------------
+section("真实更新路径：page.update() 走 frozen=False，控件 ID 不变 = 焦点不丢")
+
+
+def make_panel(value: str) -> ft.Control:
+    """模拟 ColorPicker 面板里那几个联动输入框（每帧独立构造，就像 _build_panel）。"""
+    return ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.TextField(value=value),
+                ft.TextField(value="0"),
+                ft.Row(controls=[ft.TextField(value="R"), ft.Text(value=value)]),
+            ]
+        )
+    )
+
+
+def text_field_ids(node: ft.Control) -> list[int]:
+    ids: list[int] = []
+    for f in dataclasses.fields(node):
+        if f.metadata.get("skip", False):
+            continue
+        v = getattr(node, f.name, None)
+        if isinstance(v, ft.TextField):
+            ids.append(v._i)
+        elif isinstance(v, (list, tuple)):
+            for item in v:
+                if isinstance(item, ft.TextField):
+                    ids.append(item._i)
+                elif isinstance(item, ft.Control):
+                    ids.extend(text_field_ids(item))
+        elif isinstance(v, ft.Control):
+            ids.extend(text_field_ids(v))
+    return ids
+
+
+# 走真实的 _FloatLayer：它复用节点 + 借 _carry_identities 迁移 ID。
+# 每帧对「上一帧 content 树 vs 当前帧 content 树」跑 frozen=False diff ——
+# 这正是 page.update()（patch_control 默认 frozen=False）对浮层 content 做的事。
+# 判据：输入框不得出现在 added/removed 里（否则 session 会 remount、焦点丢失）。
+dpage = FakePage()
+dlayer = _FloatLayer(dpage)
+
+
+def diff_tf(old: ft.Control, new: ft.Control) -> tuple[list[int], list[int]]:
+    """返回 (added 输入框 ID, removed 输入框 ID)，走非冻结路径。"""
+    _, added, removed = ObjectPatch.from_diff(
+        old, new, control_cls=BaseControl, frozen=False
+    )
+    return (
+        [c._i for c in added if isinstance(c, ft.TextField)],
+        [c._i for c in removed if isinstance(c, ft.TextField)],
+    )
+
+
+prev = make_panel("#1F6FEB")
+dlayer.sync(
+    visible=True, left=10, top=100, bottom=None,
+    content=prev, hole=None, on_dismiss=dismiss,
+)
+first_ids = text_field_ids(prev)
+check("首帧 3 个输入框", len(first_ids), 3)
+
+# 连续逐字输入：每帧新建面板树（真实 _build_panel 行为）
+for text in ("#1", "#10", "#105", "#1055"):
+    nxt = make_panel(text)
+    # _FloatLayer.sync 内部已迁移 ID；复现它拿到的两棵树做同样迁移后再 diff。
+    # 直接从节点里读回当前 content（sync 已赋值、已迁移）。
+    dlayer.sync(
+        visible=True, left=10, top=100, bottom=None,
+        content=nxt, hole=None, on_dismiss=dismiss,
+    )
+    current = dlayer.node.controls[-1].content  # type: ignore[union-attr]
+    check(f"键入 {text!r} 后 content 就是当帧新树", current is nxt, True)
+    check(f"键入 {text!r} 后输入框 ID 不变", text_field_ids(current), first_ids)
+    add, rem = diff_tf(prev, current)
+    check(f"键入 {text!r} 后无输入框被 added", add, [])
+    check(f"键入 {text!r} 后无输入框被 removed", rem, [])
+    prev = current
+
+# 反例：不迁移 ID 时，非冻结 diff 一定把整棵 content 当增删（焦点必丢）
+raw_old, raw_new = make_panel("#1F6FEB"), make_panel("#10")
+raw_old_ids = text_field_ids(raw_old)
+ra, rr = diff_tf(raw_old, raw_new)
+check("反例：added 的输入框全是新 ID（与旧树无交集）",
+      set(ra).isdisjoint(raw_old_ids), True)
+check("反例：removed 的输入框正是旧树的 ID", sorted(rr), sorted(raw_old_ids))
+check("反例：不迁移时确实有输入框被 added", len(ra) > 0, True)
+
+
+# ---------------------------------------------------------------------------
+print(f"\nRESULT: {'ALL PASS' if not _fails else f'{len(_fails)} FAILED'}"
+      f"  (passed={_passed})")
+if _fails:
+    for line in _fails:
+        print("  -", line)
+    sys.exit(1)
