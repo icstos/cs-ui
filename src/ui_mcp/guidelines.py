@@ -184,6 +184,38 @@ Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
 - 辅助函数：`pandas_to_datatable(df)` 直接把 DataFrame 转成表。""",
     },
     {
+        "topic": "flet-1.1.3",
+        "title": "flet 1.1.3 适配：版本下限、按需行构建与状态修复",
+        "tags": ["版本", "flet", "DataTable", "build_rows_on_demand", "observable", "省略号"],
+        "body": """\
+cs-ui 的 `pyproject.toml` 固定 `flet==1.1.3`，`ui.version.FLET_MIN` 同为 `1.1.3`。
+低于这个版本，下面几条会**静默退化**（不报异常，只是界面不对或卡一下）：
+`from ui import FLET_VERSION, FLET_MIN` 可以自查；升级后要重跑 `ui-mcp build`，
+否则索引的 `meta.flet` 还是旧版，`ui-mcp check` 会报版本漂移。
+
+**一、大表性能交给 Flutter。** 1.1.3 起 `ft.DataTable` 默认
+`build_rows_on_demand=True`：≥100 行只构建可视区附近的行，三千行表从数秒卡顿
+变成一帧内加载。不要随手设 `False`。本项目的 `Table` 用 `use_state` 分页 +
+纯函数派生行，每页默认 10 行，`with_paged=False` 时自动吃到按需构建；
+行里的编号列与斑马纹按**全局行号**算，别把行写回数据源指望原地刷新。
+
+**二、observable / hooks 的两处老坑已填。** `@ft.observable` 列表/字典字段
+原地改动（含 `+=`）现在会通知订阅者，`use_memo` / `use_effect` 的依赖项
+容器里发生原地改动也会重算。旧版为绕开它写的"手动 bump revision"可以删；
+但仍优先用**字段赋值**表达状态变更（`Table` 的 `set_page` 就是），diff 更清楚。
+Plain 函数返回 coroutine 的事件处理器/effect setup 现在也会被 await ——
+这是兜底，不是写法示范，显式 `async def` 更好读。
+
+**三、视觉与属性补丁。** `Text(spans=[...], overflow=TextOverflow.ELLIPSIS)`
+现在会在 `max_lines` 处正确收省略号（旧版按单词硬裁）；控件级
+`theme` / `dark_theme` / `theme_mode` 改动立即生效，不再等父级更新；
+动画属性设 `False` 明确表示关闭；`on_size_change` 同帧多次布局上报最终尺寸。
+
+**边界不能误会：** frozen 树仍然禁止运行期写自身属性，1.1.3 **没有**让
+"换 content / 整列换新列表 / 切 visible"这类结构补丁保证上屏。结构仍只在
+构建期定，跟窗口档位变化靠组件重渲染（`get_guidelines("frozen")`）。""",
+    },
+    {
         "topic": "layout",
         "title": "布局陷阱：无界高度、STRETCH、限宽",
         "tags": ["Row", "Column", "expand", "intrinsic_height", "STRETCH", "Stack", "Grid"],
@@ -413,7 +445,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
 灰色 ErrorWidget，日志一片安静；`STRETCH` 少个 `intrinsic_height` 更是整页叠在
 左上角、Python 全绿。所以改完按下表跑：
 
-    python scripts/check_all.py                 # 唯一入口，29 项 ≈ 52s
+    python scripts/check_all.py                 # 唯一入口，分钟级（项数随逻辑测试增长）
     python scripts/check_all.py --stage fast    # 改样式时够用
     python scripts/check_all.py --stage visual  # 才开窗口截图
 

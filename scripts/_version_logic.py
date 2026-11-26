@@ -58,10 +58,10 @@ def gate(text: str) -> tuple[str, str]:
 
 
 print("=== 版本串解析 ===")
-check("常规三段", v._parse("1.1.2"), (1, 1, 2))
+check("常规三段", v._parse("1.1.3"), (1, 1, 3))
 check("缺补丁位补 0", v._parse("1.2"), (1, 2, 0))
 check("预发布取前面三段", v._parse("1.2.0rc1"), (1, 2, 0))
-check("带本地标记", v._parse("1.1.2+local"), (1, 1, 2))
+check("带本地标记", v._parse("1.1.3+local"), (1, 1, 3))
 check("垃圾输入", v._parse("garbage"), None)
 check("空输入", v._parse(""), None)
 
@@ -75,8 +75,9 @@ print()
 print("=== 守卫：本系列 ===")
 check("当前受支持版本放行", gate(v.FLET_MIN)[0], "ok")
 check("更高补丁版放行", gate("1.1.9")[0], "ok")
+check("旧下限降级为警告", gate("1.1.2")[0], "warn")
 check("低于下限只警告", gate("1.1.0")[0], "warn")
-check("警告里带上限数字", "1.1.2" in gate("1.1.0")[1], True)
+check("警告里带当前下限", v.FLET_MIN in gate("1.1.0")[1], True)
 
 print()
 print("=== 守卫：跨系列 ===")
@@ -100,6 +101,11 @@ check(
 )
 check("包版本非空", bool(v.__version__), True)
 check("运行时 flet 版本被识别", v._parse(v.FLET_VERSION) is not None, True)
+check(
+    "pyproject 的固定版本 = 守卫下限",
+    f'flet=={v.FLET_MIN}"' in (ROOT / "pyproject.toml").read_text(encoding="utf-8"),
+    True,
+)
 
 print()
 print("==============================================")

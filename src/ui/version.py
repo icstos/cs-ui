@@ -39,15 +39,18 @@ __all__ = [
 
 #: 受支持的 flet 最低版本。
 #:
-#: 1.1.2 之前的两个补丁版各带去一个会咬到我们的问题：1.1.1 修了 Safari 下
-#: 原始字节图片渲染空白（``Image(src=bytes)`` 是我们公开支持的形式），
-#: 1.1.2 让 ``flet build`` / ``flet publish`` 只装 CLI 自己那一版 flet 扩展
-#: （1.1.1 之前会装最新版，构建产物与开发环境能悄悄错开）。
-FLET_MIN: str = "1.1.2"
+#: 1.1.3 修好了几件会直接咬到 cs-ui 的事：observable 列表/字典原地改动不再漏通知，
+#: ``use_memo`` / ``use_effect`` 看得见依赖容器里的原地改动，富文本
+#: （``Text.spans`` + ``overflow=ELLIPSIS``）终于会截断出省略号，控件级
+#: ``theme`` / ``dark_theme`` / ``theme_mode`` 改动无需等父级更新；``DataTable``
+#: 还默认按可视区构建行（``build_rows_on_demand``），大表不再一帧卡死。
+#: 再往前：1.1.1 修了 Safari 下原始字节图片空白，1.1.2 让构建产物钉住 CLI 那一版。
+#: 所以下限取 1.1.3 —— 低于它，上面这些是"看起来能跑、实际悄悄退化"。
+FLET_MIN: str = "1.1.3"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
-#: 只锁到次版本而不是 ``==1.1.2``：同一系列内的补丁版只修 bug、不加 API，
+#: 只锁到次版本而不是 ``==1.1.3``：同一系列内的补丁版只修 bug、不加 API，
 #: 允许自动前进；跨系列（1.2 / 2.0）必须回来重新验证一遍再放行。
 FLET_SERIES: str = "1.1"
 
@@ -61,7 +64,7 @@ def _parse(text: str) -> tuple[int, int, int] | None:
     """从任意版本串里取出 ``(major, minor, patch)``；解析不出返回 ``None``。
 
     刻意不用 ``packaging``：它是个真实依赖，而这里只需要"能比大小"。
-    预发布/本地版本号（``1.2.0rc1``、``1.1.2+local``）也照前面三段取。
+    预发布/本地版本号（``1.2.0rc1``、``1.1.3+local``）也照前面三段取。
     """
     m = _VERSION_RE.search(str(text or ""))
     if not m:
@@ -107,7 +110,7 @@ def flet_version() -> str:
     ``flet.__version__``（极老的 flet、或被裁剪过的发行版）时才退回去问元数据。
 
     Returns:
-        版本串（``"1.1.2"``）；两条路都失败返回空串 —— 交给 :func:`require_flet`
+        版本串（``"1.1.3"``）；两条路都失败返回空串 —— 交给 :func:`require_flet`
         去报，而不是在这里抛。
     """
     try:
@@ -166,7 +169,8 @@ def require_flet(*, strict: bool = True) -> None:
         ImportError: flet 未安装，或装的是未经验证的系列。
 
     版本在该系列内但低于 :data:`FLET_MIN` 时只发一次 :class:`UserWarning` ——
-    1.1.0 / 1.1.1 上跑得起来，只是带着已知缺陷，不该拦死使用者。
+    1.1.0 ~ 1.1.2 大多数组件跑得起来，只是带着已知缺陷（富文本省略号、原地
+    通知、大表 virtualization 等），不该拦死使用者。
     """
     found = _parse(FLET_VERSION)
     if found is None:
@@ -191,7 +195,7 @@ def require_flet(*, strict: bool = True) -> None:
     if found < _parse(FLET_MIN):
         warnings.warn(
             f"flet {FLET_VERSION} 低于受支持的 {FLET_MIN}，"
-            "已知缺陷可能在图片解码、web 构建版本钉定上表现出来。"
+            "已知缺陷可能在富文本省略号、observable 原地通知与大数据表滚动上表现出来。"
             f"建议升级：pip install -U 'flet[all]>={FLET_MIN}'",
             UserWarning,
             stacklevel=2,

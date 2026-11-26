@@ -242,6 +242,10 @@ check_true("主题条款讲 build_scheme，而不是 color_scheme_seed", "build_
 check_true("主题条款提醒 dark_theme 也要写", "dark_theme" in theme_body)
 check_true("布局条款记住 STRETCH 的代价", "intrinsic_height" in guidelines.get("layout")["body"])
 check_true("frozen 条款含结构补丁不上屏", "结构补丁" in guidelines.get("frozen")["body"])
+check_true("1.1.3 条款存在", "flet-1.1.3" in topics)
+flet_guide = guidelines.get("flet-1.1.3")["body"]
+check_true("1.1.3 条款讲按需行构建", "build_rows_on_demand" in flet_guide)
+check_true("1.1.3 条款仍守 frozen 边界", "frozen" in flet_guide and "结构补丁" in flet_guide)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 

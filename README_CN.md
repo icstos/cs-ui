@@ -1,6 +1,6 @@
 # CS-UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.1.2-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.1.3-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -32,7 +32,7 @@
 ## 环境要求
 
 - Python >= 3.12
-- flet[all] >= 1.1.2, < 1.2
+- flet[all] >= 1.1.3, < 1.2
 - flet-charts
 
 > 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）已拆到独立项目
@@ -396,7 +396,7 @@ python scripts/gen_ui_registry.py --check   # 校验是否与源码一致
 一致性靠"记得跑"是守不住的，所有检查都在一个入口里：
 
 ```bash
-python scripts/check_all.py                 # 34 项 / 约 58s
+python scripts/check_all.py                 # 全部（不含真机截图），约 1 分钟
 python scripts/check_all.py --stage fast    # 只跑静态门禁与令牌审计（改样式时够用）
 python scripts/check_all.py --stage visual  # 真机截图 + 灰块检测（会开窗口）
 ```

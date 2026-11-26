@@ -1,6 +1,6 @@
 # CS UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.1.2-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.1.3-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -39,7 +39,7 @@ typographic law.
 ## Requirements
 
 - Python >= 3.12
-- flet[all] >= 1.1.2, < 1.2
+- flet[all] >= 1.1.3, < 1.2
 - flet-charts
 
 > Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) now live in the
@@ -423,7 +423,7 @@ python scripts/gen_ui_registry.py --check   # verify it matches the source
 Consistency cannot rely on "remember to run it", so every check lives behind one entry point:
 
 ```bash
-python scripts/check_all.py                 # 31 checks / ~53s
+python scripts/check_all.py                 # everything except screenshots; ~1 min
 python scripts/check_all.py --stage fast    # static gate + token audit only (enough for styling)
 python scripts/check_all.py --stage visual  # real screenshots + grey-block detection (opens windows)
 ```

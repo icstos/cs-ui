@@ -1,0 +1,92 @@
+"""flet 1.1.3 能力契约（不启窗口）。
+
+版本守卫只回答"能不能跑"；这里回答"1.1.3 修好的东西真的在"——
+observable 原地改动会通知、富文本省略号未被吞、DataTable 默认按需构建、
+动画开关 False 不被当成真值、图标可按名字索引。任一条退化都会让界面
+静默变差（不抛异常），所以放进 `check_all` 当环境契约守着。
+
+用法::
+
+    python scripts/_flet_compat_logic.py
+"""
+
+from __future__ import annotations
+
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import flet as ft
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from ui.version import FLET_MIN, FLET_VERSION, _parse  # noqa: E402
+
+_passes = 0
+_fails = 0
+
+
+def check(name: str, got: object, want: object) -> None:
+    global _fails, _passes
+    if got == want:
+        _passes += 1
+        print(f"PASS  {name}")
+    else:
+        _fails += 1
+        print(f"FAIL  {name}: got={got!r} want={want!r}")
+
+
+print("=== 版本 ===")
+check("运行时不低于 1.1.3 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是 1.1.3", FLET_MIN, "1.1.3")
+
+print()
+print("=== observable 原地改动 ===")
+
+
+@ft.observable
+@dataclass
+class Bag:
+    items: list[int] = field(default_factory=list)
+    meta: dict[str, int] = field(default_factory=dict)
+
+
+bag = Bag()
+seen: list[str | None] = []
+
+
+def _on_change(_sender: object, name: str | None) -> None:
+    seen.append(name)
+
+
+dispose = bag.subscribe(_on_change)
+seen.clear()
+bag.items += [1]
+check("列表 += 通知订阅者", seen, ["items"])
+seen.clear()
+bag.meta["n"] = 1
+check("字典原地写入通知订阅者", seen, ["meta"])
+dispose()
+
+print()
+print("=== 渲染契约 ===")
+text = ft.Text(
+    value="一行会被截断的说明文字",
+    spans=[ft.TextSpan("重点")],
+    overflow=ft.TextOverflow.ELLIPSIS,
+    max_lines=1,
+)
+check("富文本保留 ELLIPSIS", text.overflow, ft.TextOverflow.ELLIPSIS)
+check("富文本 spans 未被吞", len(text.spans), 1)
+
+table = ft.DataTable(columns=[ft.DataColumn(ft.Text("列"))])
+check("DataTable 默认按需构建行", table.build_rows_on_demand, True)
+check("关闭动画用 False 而非真值", ft.Container(animate=False).animate, False)
+check("图标可按名字索引", ft.Icons["HOME"], ft.Icons.HOME)
+check("图标名可查询", "HOME" in ft.Icons, True)
+
+print()
+print("==============================================")
+print(f"{_passes} passed, {_fails} failed")
+raise SystemExit(1 if _fails else 0)

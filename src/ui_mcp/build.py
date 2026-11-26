@@ -118,7 +118,7 @@ def staleness(root: Path | None = None) -> dict[str, Any]:
 
     两件事都要查：``pip install -e`` 的源码改动会改 mtime，但**升级 flet**
     换的是 site-packages，仓库里的文件一个都没动 —— 只比 mtime 会漏掉
-    "索引按 1.1.0 生成、运行时是 1.1.2"这种最隐蔽的过期。
+    "索引按 1.1.2 生成、运行时是 1.1.3"这种最隐蔽的过期。
     """
     project = root or paths.project_root()
     api_path = paths.api_json()
