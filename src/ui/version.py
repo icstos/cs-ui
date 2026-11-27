@@ -39,23 +39,27 @@ __all__ = [
 
 #: 受支持的 flet 最低版本。
 #:
-#: 1.1.3 修好了几件会直接咬到 cs-ui 的事：observable 列表/字典原地改动不再漏通知，
+#: 1.1.4 在 1.1.3 修好的组件行为之上，补上了嵌入式 ``FletApp`` 的存储隔离
+#: （``storage_prefix``）与 Web 侧 URL 协议白名单：``javascript:`` / ``blob:`` /
+#: ``filesystem:`` 不再能从 ``UrlLauncher`` / ``Markdown`` 链接 / ``WebView`` 触发，
+#: 前导空白混淆也会被识破。cs-ui 的文档站跑在 Web 上，这类链接安全不该退化。
+#: 1.1.3 修好了几件会直接咬到组件的事：observable 列表/字典原地改动不再漏通知，
 #: ``use_memo`` / ``use_effect`` 看得见依赖容器里的原地改动，富文本
 #: （``Text.spans`` + ``overflow=ELLIPSIS``）终于会截断出省略号，控件级
 #: ``theme`` / ``dark_theme`` / ``theme_mode`` 改动无需等父级更新；``DataTable``
 #: 还默认按可视区构建行（``build_rows_on_demand``），大表不再一帧卡死。
-#: 再往前：1.1.1 修了 Safari 下原始字节图片空白，1.1.2 让构建产物钉住 CLI 那一版。
-#: 所以下限取 1.1.3 —— 低于它，上面这些是"看起来能跑、实际悄悄退化"。
-FLET_MIN: str = "1.1.3"
+#: 所以下限取 1.1.4 —— 低于它，上面这些是"看起来能跑、实际悄悄退化"。
+FLET_MIN: str = "1.1.4"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
-#: 只锁到次版本而不是 ``==1.1.3``：同一系列内的补丁版只修 bug、不加 API，
+#: 只锁到次版本而不是 ``==1.1.4``：同一系列内的补丁版只修 bug、不加 API，
 #: 允许自动前进；跨系列（1.2 / 2.0）必须回来重新验证一遍再放行。
 FLET_SERIES: str = "1.1"
 
 #: 源码目录直接运行（尚未 ``pip install``）时的兜底版本，与 pyproject 保持一致。
-_FALLBACK_UI_VERSION: str = "0.3.1"
+#: cs-ui 的版本号自 1.1.4 起与所适配的 flet 基线对齐，便于一眼看出兼容性。
+_FALLBACK_UI_VERSION: str = "1.1.4"
 
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -64,7 +68,7 @@ def _parse(text: str) -> tuple[int, int, int] | None:
     """从任意版本串里取出 ``(major, minor, patch)``；解析不出返回 ``None``。
 
     刻意不用 ``packaging``：它是个真实依赖，而这里只需要"能比大小"。
-    预发布/本地版本号（``1.2.0rc1``、``1.1.3+local``）也照前面三段取。
+    预发布/本地版本号（``1.2.0rc1``、``1.1.4+local``）也照前面三段取。
     """
     m = _VERSION_RE.search(str(text or ""))
     if not m:
@@ -110,7 +114,7 @@ def flet_version() -> str:
     ``flet.__version__``（极老的 flet、或被裁剪过的发行版）时才退回去问元数据。
 
     Returns:
-        版本串（``"1.1.3"``）；两条路都失败返回空串 —— 交给 :func:`require_flet`
+        版本串（``"1.1.4"``）；两条路都失败返回空串 —— 交给 :func:`require_flet`
         去报，而不是在这里抛。
     """
     try:

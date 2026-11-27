@@ -1,9 +1,10 @@
-"""flet 1.1.3 能力契约（不启窗口）。
+"""flet 1.1.4 能力契约（不启窗口）。
 
-版本守卫只回答"能不能跑"；这里回答"1.1.3 修好的东西真的在"——
+版本守卫只回答"能不能跑"；这里回答"上游修好的东西真的在"——
 observable 原地改动会通知、富文本省略号未被吞、DataTable 默认按需构建、
-动画开关 False 不被当成真值、图标可按名字索引。任一条退化都会让界面
-静默变差（不抛异常），所以放进 `check_all` 当环境契约守着。
+动画开关 False 不被当成真值、图标可按名字索引、``FletApp.storage_prefix``
+可用于嵌入式存储隔离。任一条退化都会让界面静默变差（不抛异常），
+所以放进 `check_all` 当环境契约守着。
 
 用法::
 
@@ -38,8 +39,8 @@ def check(name: str, got: object, want: object) -> None:
 
 
 print("=== 版本 ===")
-check("运行时不低于 1.1.3 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
-check("下限就是 1.1.3", FLET_MIN, "1.1.3")
+check("运行时不低于 1.1.4 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是 1.1.4", FLET_MIN, "1.1.4")
 
 print()
 print("=== observable 原地改动 ===")
@@ -85,6 +86,14 @@ check("DataTable 默认按需构建行", table.build_rows_on_demand, True)
 check("关闭动画用 False 而非真值", ft.Container(animate=False).animate, False)
 check("图标可按名字索引", ft.Icons["HOME"], ft.Icons.HOME)
 check("图标名可查询", "HOME" in ft.Icons, True)
+
+print()
+print("=== 1.1.4 嵌入式隔离 ===")
+check(
+    "FletApp 支持 storage_prefix",
+    ft.FletApp(storage_prefix="app").storage_prefix,
+    "app",
+)
 
 print()
 print("==============================================")

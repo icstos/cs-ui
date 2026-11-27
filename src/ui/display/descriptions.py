@@ -137,7 +137,7 @@ class Descriptions(ft.Container):
         ``label_width`` 比让组件去猜宽度更可控。
 
         ``column`` 给字典时，档位在**构建时**按自身宽度选定。跨档换列数等于换一套
-        行切分（结构变化），flet 1.1.x（含 1.1.3）对已挂载子树的结构补丁仍不保证上屏，所以
+        行切分（结构变化），flet 1.1.x（含 1.1.4）对已挂载子树的结构补丁仍不保证上屏，所以
         运行期不重排 —— 要跟着窗口走，就把本组件建在组件里、在组件里
         ``use_responsive()``，档位变化时整页重渲染即可（见 RESPONSIVE 指南）。
     """
@@ -173,7 +173,7 @@ class Descriptions(ft.Container):
 
         # 列数（以及由此决定的"行切分"）在**构建期**定下来。
         #
-        # 换列数是结构变化：一行的格子数与切分方式都变了。flet 1.1.x（含 1.1.3）对已挂载
+        # 换列数是结构变化：一行的格子数与切分方式都变了。flet 1.1.x（含 1.1.4）对已挂载
         # 子树的替换补丁仍不保证上屏（换成新 Column、整列换新列表、甚至切
         # ``visible`` 都实测不生效），所以这里不去赌运行期能重排 —— 需要跟随窗口
         # 跨档的页面，把 Descriptions 建在组件里并在组件里 ``use_responsive()``，
@@ -510,7 +510,7 @@ class Descriptions(ft.Container):
     def set_items(self, items: list[DescriptionsItem | dict[str, Any]]) -> None:
         """替换字段列表并就地刷新。
 
-        注意：这一条是**结构变化**，属于 flet 1.1.x（含 1.1.3）上不保证上屏的那一类
+        注意：这一条是**结构变化**，属于 flet 1.1.x（含 1.1.4）上不保证上屏的那一类
         （见 :meth:`init` 的说明）。数据模型一定会更新，界面在下次重建时跟上。
         """
         self.items = list(items)

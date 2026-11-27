@@ -246,6 +246,11 @@ check_true("1.1.3 条款存在", "flet-1.1.3" in topics)
 flet_guide = guidelines.get("flet-1.1.3")["body"]
 check_true("1.1.3 条款讲按需行构建", "build_rows_on_demand" in flet_guide)
 check_true("1.1.3 条款仍守 frozen 边界", "frozen" in flet_guide and "结构补丁" in flet_guide)
+check_true("1.1.4 条款存在", "flet-1.1.4" in topics)
+guide_114 = guidelines.get("flet-1.1.4")["body"]
+check_true("1.1.4 条款讲存储前缀", "storage_prefix" in guide_114)
+check_true("1.1.4 条款讲 Web 链接安全", "javascript:" in guide_114)
+check_true("1.1.4 条款指向能力契约测试", "_flet_compat_logic.py" in guide_114)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 

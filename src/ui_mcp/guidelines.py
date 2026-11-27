@@ -188,8 +188,8 @@ Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
         "title": "flet 1.1.3 适配：版本下限、按需行构建与状态修复",
         "tags": ["版本", "flet", "DataTable", "build_rows_on_demand", "observable", "省略号"],
         "body": """\
-cs-ui 的 `pyproject.toml` 固定 `flet==1.1.3`，`ui.version.FLET_MIN` 同为 `1.1.3`。
-低于这个版本，下面几条会**静默退化**（不报异常，只是界面不对或卡一下）：
+从 1.1.3 起（cs-ui 当前基线是 1.1.4，见 `get_guidelines("flet-1.1.4")`），
+下面几条才成立；低于它**静默退化**（不报异常，只是界面不对或卡一下）：
 `from ui import FLET_VERSION, FLET_MIN` 可以自查；升级后要重跑 `ui-mcp build`，
 否则索引的 `meta.flet` 还是旧版，`ui-mcp check` 会报版本漂移。
 
@@ -214,6 +214,36 @@ Plain 函数返回 coroutine 的事件处理器/effect setup 现在也会被 awa
 **边界不能误会：** frozen 树仍然禁止运行期写自身属性，1.1.3 **没有**让
 "换 content / 整列换新列表 / 切 visible"这类结构补丁保证上屏。结构仍只在
 构建期定，跟窗口档位变化靠组件重渲染（`get_guidelines("frozen")`）。""",
+    },
+    {
+        "topic": "flet-1.1.4",
+        "title": "flet 1.1.4 适配：版本对齐、嵌入存储隔离与 Web 链接安全",
+        "tags": ["版本", "flet", "storage_prefix", "FletApp", "Markdown", "链接安全"],
+        "body": """\
+cs-ui 的产品版本自本版起**与所适配的 flet 基线对齐**：`pyproject.toml` 的
+`version` / `dependencies` 分别是 `1.1.4` / `flet==1.1.4`，
+`ui.version.FLET_MIN` 同为 `1.1.4`，`scripts/_version_logic.py` 断言三者不漂移。
+`from ui import __version__, FLET_VERSION` 可自查；升级完要重建 `ui-mcp` 索引，
+否则 `meta.flet` 仍是旧版，`ui-mcp check` 会报版本漂移。
+
+**一、嵌入式存储按前缀隔离。** `ft.FletApp` 新增 `storage_prefix`：
+`SharedPreferences` / `flet-secure-storage` 的键按前缀隔离，`get_keys()` /
+`clear()` 只看自己的键；`""` 才回到与宿主共享。默认前缀由 URL 派生。
+cs-ui 本身不嵌宿主，文档示例也不要写"嵌入式应用共享宿主存储键"的假设；
+真要嵌，用 `ft.FletApp(storage_prefix="my-app")`，别自己拼全局键名。
+
+**二、Web 链接协议收紧。** `javascript:` / `blob:` / `filesystem:` 不再能从
+`UrlLauncher.launch_url()` / `open_window()`、控件的 `url` 或 `Markdown` 链接触发，
+前导空格/制表符伪装（`" java\\tscript:"`）也会被识破；`open_window()` 的标题
+以 `_` 开头不再被当成浏览器 target。嵌入式应用点 `_self` / `_parent` / `_top`
+会开新标签，不再顶掉宿主页面。结论：文档与外链组件只放 `http(s:)` 地址；
+不要靠危险协议打开本地资源，也不要给 `open_window()` 传下划线标题。
+
+**三、这些是上游 Dart 侧能力，cs-ui 不需要新开关。** 本次适配没有改组件 API，
+也没有放松 frozen 树约束（`get_guidelines("frozen")`）。想确认环境真的在
+1.1.4 上，跑 `python scripts/_flet_compat_logic.py` —— 它会实测
+`FletApp.storage_prefix`、observable 原地通知、富文本省略号、按需行构建等；
+降级 flet 时它先失败，比界面静默退化好查。""",
     },
     {
         "topic": "layout",
