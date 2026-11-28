@@ -106,7 +106,6 @@ _GROUP_LABEL: dict[str, str] = {
     "display": "展示",
     "charts": "图表",
     "media": "媒体",
-    "upload": "文件",
     "core": "核心",
 }
 

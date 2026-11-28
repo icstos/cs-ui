@@ -232,7 +232,6 @@ CATEGORY_ROLE: Final[dict[str, str]] = {
     "feedback": "danger",
     "display": "primary",
     "charts": "success",
-    "upload": "info",
 }
 
 

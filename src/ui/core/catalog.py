@@ -93,7 +93,7 @@ def _make(key: str, icon: ft.IconData, *items: tuple[str, str, str]) -> Category
 
 
 # ---------------------------------------------------------------------------
-# 目录本体：九个分类，组内顺序 = 学习顺序（先常用、后专业）
+# 目录本体：组内顺序 = 学习顺序（先常用、后专业）
 # ---------------------------------------------------------------------------
 GROUPS: Final[tuple[Category, ...]] = (
     _make(
@@ -159,6 +159,13 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("color_picker", "ColorPicker 取色器", "ui.input.color_picker"),
         ("search_bar", "SearchBar 搜索框", "ui.input.search_bar"),
         ("search_field", "SearchField 行内搜索框", "ui.input.search_field"),
+        # 文件 / 目录 / 保存 / 图片选择都是表单输入的一种：归在表单下，
+        # 避免"选择"这件事在侧边栏里被切成"表单"和"文件选择"两处。
+        ("file_picker", "FilePicker 文件选择", "ui.input.file_picker"),
+        ("file_dialog", "FileDialog 文件对话框", "ui.input.file_picker"),
+        ("dir_picker", "DirPicker 目录选择", "ui.input.file_picker"),
+        ("file_saver", "FileSaver 文件保存", "ui.input.file_picker"),
+        ("image_picker", "ImagePicker 图片选择", "ui.input.image_picker"),
     ),
     _make(
         "feedback",
@@ -190,15 +197,6 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("area_chart", "AreaChart 面积图", "ui.chart.area_chart"),
         ("bar_chart", "BarChart 柱状图", "ui.chart.bar_chart"),
         ("scatter_chart", "ScatterChart 散点图", "ui.chart.scatter_chart"),
-    ),
-    _make(
-        "upload",
-        ft.Icons.UPLOAD_FILE_OUTLINED,
-        ("file_picker", "FilePicker 文件选择", "ui.input.file_picker"),
-        ("file_dialog", "FileDialog 文件对话框", "ui.input.file_picker"),
-        ("dir_picker", "DirPicker 目录选择", "ui.input.file_picker"),
-        ("file_saver", "FileSaver 文件保存", "ui.input.file_picker"),
-        ("image_picker", "ImagePicker 图片选择", "ui.input.image_picker"),
     ),
 )
 

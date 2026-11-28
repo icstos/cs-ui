@@ -89,9 +89,9 @@ M: dict[str, tuple[str, str, str]] = {
     ),
     "nav.form.title": ("表单", "表單", "Form"),
     "nav.form.desc": (
-        "输入、选择、日期、滑块与取色",
-        "輸入、選擇、日期、滑桿與取色",
-        "Inputs, choices, dates, sliders and colors",
+        "输入、选择、日期、取色与文件",
+        "輸入、選擇、日期、取色與檔案",
+        "Inputs, choices, dates, colors and files",
     ),
     "nav.feedback.title": ("反馈", "回饋", "Feedback"),
     "nav.feedback.desc": (
@@ -110,12 +110,6 @@ M: dict[str, tuple[str, str, str]] = {
         "折线、面积、柱状与散点",
         "折線、面積、長條與散佈",
         "Line, area, bar and scatter charts",
-    ),
-    "nav.upload.title": ("文件选择", "檔案選擇", "Files"),
-    "nav.upload.desc": (
-        "文件、目录、保存与图片",
-        "檔案、目錄、儲存與圖片",
-        "Files, folders, saving and images",
     ),
     "nav.about.title": ("关于", "關於", "About"),
     "nav.about.desc": (
