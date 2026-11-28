@@ -159,6 +159,7 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("color_picker", "ColorPicker 取色器", "ui.input.color_picker"),
         ("search_bar", "SearchBar 搜索框", "ui.input.search_bar"),
         ("search_field", "SearchField 行内搜索框", "ui.input.search_field"),
+        ("auto_complete", "AutoComplete 自动完成", "ui.input.auto_complete"),
         # 文件 / 目录 / 保存 / 图片选择都是表单输入的一种：归在表单下，
         # 避免"选择"这件事在侧边栏里被切成"表单"和"文件选择"两处。
         ("file_picker", "FilePicker 文件选择", "ui.input.file_picker"),

@@ -14,6 +14,14 @@ from __future__ import annotations
 ALIASES: dict[str, list[str]] = {
     # ── input ────────────────────────────────────────────────────────
     "Button": ["按钮", "提交按钮", "主按钮"],
+    "AutoComplete": [
+        "自动完成",
+        "输入提示",
+        "联想输入",
+        "补全框",
+        "候选输入",
+        "autocomplete",
+    ],
     "Input": ["输入框", "文本框", "单行输入", "数值输入"],
     "Checkbox": ["复选框", "勾选框", "多选勾选"],
     "CheckboxGroup": ["复选框组", "多选框组"],

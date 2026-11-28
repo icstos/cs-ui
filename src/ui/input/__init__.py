@@ -9,6 +9,10 @@ from ui._lazy import lazy_exports
 lazy_exports(
     globals(),
     {
+        "AutoComplete": ".auto_complete",
+        "AutoCompleteCore": ".auto_complete",
+        "AutoCompleteOption": ".auto_complete",
+        "AutoCompletePalette": ".auto_complete",
         "Button": ".button",
         "Cascader": ".cascader",
         "CascaderNode": ".cascader",
