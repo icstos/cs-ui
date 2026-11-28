@@ -90,7 +90,7 @@ _CHROMA_ENV: dict[int, float] = {
     300: 0.58,
     400: 0.80,
     500: 1.00,
-    600: 0.97,
+    600: 0.95,
     700: 0.88,
     800: 0.75,
     900: 0.62,
@@ -107,12 +107,10 @@ _BLACK: str = "#000000"
 #: "没有立场"，跟着主色变会让"中性提示"在换主色时悄悄变味。
 _NEUTRAL_HUE: float = 260.0
 
-#: 品牌色的彩度上限。种子 ``#1F6FEB`` 的 OKLCH 彩度是 0.202，直接铺开是一块
-#: 电子屏蓝 —— 亮、但不"高级"。压到 0.175（约等于 Tailwind blue-500 的彩度）
-#: 之后仍然一眼是品牌蓝，却收敛了刺眼感。这是"低饱和高级感"在 OKLCH 里的
-#: 量化写法：不是把饱和度按 HSL 打个百分比（那会把不同色相压得轻重不一），
-#: 而是给感知彩度一个共同的上限。
-CHROMA_CAP: float = 0.175
+#: 品牌色的彩度上限。保留种子本身的感知彩度，同时给一个共同天花板，避免
+#: 不同色相被 HSL 百分比压得轻重不一。0.21 仍能通过全部前景/背景对比度约束，
+#: 但比旧上限更明亮、更绚丽；真正刺眼的区间由对比度解算和色域降彩度兜住。
+CHROMA_CAP: float = 0.21
 
 
 # ---------------------------------------------------------------------------
@@ -122,14 +120,14 @@ CHROMA_CAP: float = 0.175
 #: "卡片底"与"页面底"要差 0.02 个明度（差 0.075 就是两块不同的灰），这种
 #: 细分档位不属于对外色阶。
 _LIGHT_STOPS: dict[str, float] = {
-    "lowest": 0.998,  # 浮得最高的那一层：菜单、气泡
-    "bright": 0.996,
-    "surface": 0.982,  # 卡片 / 面板
-    "low": 0.966,  # 次级背景、斑马行、内嵌面板
-    "container": 0.952,  # 应用外壳
-    "high": 0.930,  # 比外壳再深一档
-    "highest": 0.908,
-    "dim": 0.930,  # 遮罩后的页面（对话框背后）
+    "lowest": 1.000,  # 浮得最高的那一层：菜单、气泡、静态卡片
+    "bright": 1.000,
+    "surface": 0.992,  # 页面与扁平面板
+    "low": 0.972,  # 次级背景、斑马行、内嵌面板
+    "container": 0.950,  # 应用外壳
+    "high": 0.928,  # 比外壳再深一档
+    "highest": 0.900,
+    "dim": 0.928,  # 遮罩后的页面（对话框背后）
     "ink": 0.232,  # 一级文字（对最暗表面 12.8:1）
     "ink_soft": 0.478,  # 二级文字（对最暗表面 5.0:1，AA 留 10% 余量）
     "outline": 0.660,  # 可见边框（对最暗表面约 2.4:1，图形可读下界）
@@ -139,14 +137,14 @@ _LIGHT_STOPS: dict[str, float] = {
 }
 
 _DARK_STOPS: dict[str, float] = {
-    "lowest": 0.172,  # 深色下"浮得更高"= 更暗，与浅色正好相反
-    "bright": 0.340,
-    "surface": 0.196,
-    "low": 0.226,
-    "container": 0.252,
-    "high": 0.282,
-    "highest": 0.316,
-    "dim": 0.162,
+    "lowest": 0.176,  # 深色下"浮得更高"= 更暗，与浅色正好相反
+    "bright": 0.350,
+    "surface": 0.212,
+    "low": 0.242,
+    "container": 0.268,
+    "high": 0.298,
+    "highest": 0.328,
+    "dim": 0.202,
     "ink": 0.935,
     "ink_soft": 0.778,  # 对最亮表面 5.6:1
     "outline": 0.585,  # 对最亮表面约 2.6:1
@@ -190,14 +188,14 @@ SEMANTIC_HUES: dict[str, float] = {
 }
 
 #: 各语义色的彩度。**逐角色给值**而不是一个统一数字：同一个彩度下，绿的观感
-#: 已经很艳，红却还是砖色 —— 红要 C 到 0.19 才"是红的"，而绿到 0.19 就荧光了。
+#: 已经很艳，红却还是砖色 —— 红要 C 到 0.21 才"是红的"，而绿到 0.16 就足够明亮。
 #: 这跟 HSL 里"饱和度 80%"能一视同仁是两件事：OKLCH 的 C 是绝对感知彩度，
 #: 不是一个相对百分比。
 SEMANTIC_CHROMA: dict[str, float] = {
-    "success": 0.130,
-    "warning": 0.150,
-    "danger": 0.190,
-    "info": 0.120,
+    "success": 0.160,
+    "warning": 0.160,
+    "danger": 0.210,
+    "info": 0.150,
 }
 
 #: 实底对底色的目标对比度。取 5.0 而不是刚好 4.5：字体渲染、缩放、半透明叠加
@@ -425,23 +423,23 @@ def build_scheme(
         # 目标 4.6 而不是更高：黑字压在中亮蓝上最多也只有 5.9:1，
         # 要 6.0 会解到纯黑（#000002）—— 那是"没解出来"的表现，不是设计。
         "on_primary": on_fill(hue, seed_chroma, primary),
-        "primary_container": container(0, hue, 0.055),
-        "on_primary_container": on_container(0, hue, 0.075),
+        "primary_container": container(0, hue, 0.075),
+        "on_primary_container": on_container(0, hue, 0.095),
         # --- secondary ---
         "secondary": secondary,
         "on_secondary": on_fill(hue, seed_chroma * 0.34, secondary),
-        "secondary_container": container(1, hue, 0.050),
-        "on_secondary_container": on_container(1, hue, 0.065),
+        "secondary_container": container(1, hue, 0.065),
+        "on_secondary_container": on_container(1, hue, 0.090),
         # --- tertiary ---
         "tertiary": tertiary,
         "on_tertiary": on_fill((hue + 60) % 360, seed_chroma * 0.62, tertiary),
-        "tertiary_container": container(1, (hue + 60) % 360, 0.048),
-        "on_tertiary_container": on_container(1, (hue + 60) % 360, 0.065),
+        "tertiary_container": container(1, (hue + 60) % 360, 0.060),
+        "on_tertiary_container": on_container(1, (hue + 60) % 360, 0.090),
         # --- error ---
         "error": error_fill,
         "on_error": error_on,
-        "error_container": container(0, SEMANTIC_HUES["danger"], 0.052),
-        "on_error_container": on_container(0, SEMANTIC_HUES["danger"], 0.070),
+        "error_container": container(0, SEMANTIC_HUES["danger"], 0.075),
+        "on_error_container": on_container(0, SEMANTIC_HUES["danger"], 0.095),
         # --- 表面与前景 ---
         "surface": surface,
         "on_surface": stop("ink"),

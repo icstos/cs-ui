@@ -204,7 +204,7 @@ check("scrim 可调", scrim(0.5), "onsurface,0.5")
 # ---------------------------------------------------------------------------
 check("ELEVATION 档位递增", list(tk.ELEVATION), [0, 1, 2, 3, 4])
 sh = elevation(3)
-check("elevation(3) 参数", (sh.blur_radius, sh.offset.y), (12.0, 4.0))
+check("elevation(3) 参数", (sh.blur_radius, sh.offset.y), (6.0, 2.0))
 check("elevation 颜色是主题感知（带 shadow 角色）",
       isinstance(sh.color, str) and sh.color.startswith("shadow,"), True)
 check("elevation 超上界夹到最高档", elevation(99).blur_radius, elevation(4).blur_radius)
@@ -214,6 +214,17 @@ check("focus_border 是主色 2px",
       (focus_border().width, focus_border().color), (2.0, ft.Colors.PRIMARY))
 check("hairline 是 1px outlinevariant",
       (hairline().width, hairline().color), (1, ft.Colors.OUTLINE_VARIANT))
+flat_theme = build_theme(fresh(), "light")
+check("原生卡片默认无投影", flat_theme.card_theme.elevation, 0)
+check("原生卡片默认发丝描边",
+      flat_theme.card_theme.shape.side, ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+check("原生对话框只保留轻阴影", flat_theme.dialog_theme.elevation, 2)
+check("原生对话框默认发丝描边",
+      flat_theme.dialog_theme.shape.side, ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+check("原生弹出菜单只保留轻阴影", flat_theme.popup_menu_theme.elevation, 3)
+check("原生弹出菜单默认发丝描边",
+      flat_theme.popup_menu_theme.shape.side,
+      ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
 
 
 # ---------------------------------------------------------------------------

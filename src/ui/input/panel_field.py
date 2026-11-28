@@ -5,7 +5,7 @@
 东西是逐像素一致的：
 
 - 折叠态输入框：圆角 / 描边（常态 / 悬停 / 展开 / 非法）/ 内边距 / 内部清空按钮；
-- 面板外壳：白底 + 1px 描边 + 圆角 + 阴影 + 统一内边距；
+- 面板外壳：近白底 + 1px 描边 + 圆角 + 轻阴影 + 统一内边距；
 - 浮层定位：``place_panel`` 往下弹、放不下就向上翻转，左右收拢进窗口；
 - 交互接缝：整框可点、点击外部收起、记录锚点坐标与实测尺寸、悬停 key 去抖、
   页脚文字按钮、面板内 1px 分隔线、``Label`` 的横 / 竖排版。
@@ -129,20 +129,19 @@ def panel_shell(
     body: ft.Control,
     pad: float = PANEL_PAD,
 ) -> ft.Control:
-    """面板外壳：白底 + 1px 描边 + 圆角 + 阴影 + 统一内边距。
+    """面板外壳：近白底 + 1px 描边 + 圆角 + 轻阴影 + 统一内边距。
 
     所有选择器的面板都套这一层 —— 圆角、描边、阴影只在这里定义一次。
     """
     return ft.Container(
         width=width,
-        bgcolor=ft.Colors.SURFACE,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         border_radius=ft.BorderRadius.all(FIELD_RADIUS),
         padding=ft.Padding.symmetric(vertical=pad, horizontal=pad),
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        # 浮层阴影走 elevation()：颜色取自 SHADOW 角色而不是纯黑 10%，
-        # 深色主题下才不会像糊了一块脏东西。
-        shadow=elevation(3),
+        # 浮层只留轻阴影：颜色取自 SHADOW 角色，深色主题下不会糊成脏灰色。
+        shadow=elevation(2),
         content=body,
     )
 

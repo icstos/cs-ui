@@ -212,11 +212,11 @@ class Message:
             controls.append(self._count_badge(accent))
         return ft.Container(
             width=self.width if width is None else width,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, overlay(0.06)),
-            border_radius=RADIUS["xl"],
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=RADIUS["lg"],
             padding=ft.Padding.symmetric(horizontal=SPACE["4"] + 2, vertical=8),
-            shadow=elevation(2),
+            shadow=elevation(1),
             content=ft.Row(
                 controls=controls,
                 spacing=SPACE["2"] + 2,

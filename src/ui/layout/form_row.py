@@ -37,6 +37,7 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.styles import menu_surface
 from ui.core.tokens import FONT_SIZE, SPACE
 from ui.input.input import field_label
 
@@ -185,6 +186,7 @@ def _stacked() -> ft.Control:
                         ft.DropdownOption(key="private", text="私有"),
                         ft.DropdownOption(key="public", text="公开"),
                     ],
+                    menu_style=menu_surface(),
                 ),
                 hint="公开项目会在报表中标注为可共享。",
             ),

@@ -229,7 +229,7 @@ from ui.core.palette import build_scheme, tonal
 
 build_scheme("#1F6FEB", "light")   # 46 个角色一次算清
 tonal("#1F6FEB")[50]               # '#F4F8FF' —— 11 档色阶（50…950）
-tonal("#1F6FEB")[600]              # '#3271D7'
+tonal("#1F6FEB")[600]              # '#246EE3'
 ```
 
 三条规则撑着它：明度按**对数梯度**排十一个档（相邻约差 0.075，符合韦伯定律，"淡一档"在

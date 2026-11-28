@@ -236,13 +236,13 @@ class Notification:
             )
         return ft.Container(
             width=self.width,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, overlay(0.06)),
-            border_radius=RADIUS["xl"],
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=RADIUS["lg"],
             padding=ft.Padding.symmetric(
                 horizontal=SPACE["3"] + 2, vertical=SPACE["3"]
             ),
-            shadow=elevation(3),
+            shadow=elevation(2),
             on_click=self._clicked if self.on_click is not None else None,
             content=ft.Column(controls=blocks, spacing=SPACE["1"], tight=True),
         )

@@ -19,6 +19,7 @@ from docs.blocks import CalloutKind, Demo, Tone
 from ui import accent_text, use_i18n, use_t
 from ui.core.doc import plain_code
 from ui.core.theme import use_theme
+from ui.core.tokens import RADIUS
 
 # ---------------------------------------------------------------------------
 # 令牌
@@ -30,8 +31,8 @@ SURFACE: ft.ColorValue = ft.Colors.SURFACE
 PAGE_BG: ft.ColorValue = ft.Colors.SURFACE_CONTAINER_LOWEST
 RAISED: ft.ColorValue = ft.Colors.SURFACE_CONTAINER_LOW
 
-RADIUS_CARD = 16
-RADIUS_BLOCK = 12
+RADIUS_CARD = RADIUS["xl"]
+RADIUS_BLOCK = RADIUS["lg"]
 
 #: 代码面板固定深色（浅色界面里形成"纸与墨"的对比，深色界面里高于背景一档）。
 _CODE_BG = "#0E1117"
@@ -243,7 +244,7 @@ def icon_tile(
     return ft.Container(
         width=size,
         height=size,
-        border_radius=10,
+        border_radius=RADIUS["lg"],
         bgcolor=tint(tone, 0.12),
         alignment=ft.Alignment.CENTER,
         content=ft.Icon(icon, size=icon_size, color=tone_text(tone)),
@@ -269,7 +270,7 @@ def badge(
     )
     return ft.Container(
         padding=ft.Padding.symmetric(horizontal=9, vertical=3),
-        border_radius=999,
+        border_radius=RADIUS["full"],
         bgcolor=tint(tone, 0.12),
         content=ft.Row(
             spacing=5,
@@ -283,7 +284,7 @@ def badge(
 def kbd(text: str) -> ft.Control:
     return ft.Container(
         padding=ft.Padding.symmetric(horizontal=5, vertical=1),
-        border_radius=5,
+        border_radius=RADIUS["sm"],
         bgcolor=RAISED,
         border=ft.Border.all(1, BORDER),
         content=ft.Text(text, size=10, color=MUTED, weight=ft.FontWeight.W_600),
@@ -735,7 +736,7 @@ def theme_sample() -> ft.Control:
                     ft.Container(
                         width=64,
                         height=52,
-                        border_radius=10,
+                        border_radius=RADIUS["lg"],
                         bgcolor=bg,
                         alignment=ft.Alignment.CENTER,
                         content=ft.Text(

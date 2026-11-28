@@ -32,7 +32,7 @@ _LINE = ft.Colors.OUTLINE_VARIANT
 class Container(ft.Container):
     """通用盒子：留白、底色、边框、圆角、对齐、点击都在同一个控件上给。
 
-    需要阴影 + 卡片语义时改用 :class:`ui.layout.card.Card`；需要排列多个子项时
+    需要卡片语义时改用 :class:`ui.layout.card.Card`；需要排列多个子项时
     改用 ``Row`` / ``Column``。
     """
 
@@ -268,7 +268,7 @@ SPEC = Spec(
     avoid=[
         "只是想让子项横向或纵向排开：用 Row / Column，Container 不负责排列",
         "只是要加间距：给父级 padding / spacing，别为 8px 再套一层盒子",
-        "需要阴影 + 卡片语义：用 Card，省得自己拼 elevation 与轮廓",
+        "需要卡片语义：用 Card，省得自己拼表面、圆角与描边",
     ],
     examples=[
         Example(

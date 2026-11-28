@@ -244,7 +244,7 @@ from ui.core.palette import build_scheme, tonal
 
 build_scheme("#1F6FEB", "light")   # all 46 roles in one call
 tonal("#1F6FEB")[50]               # '#F4F8FF' —— 11 steps (50…950)
-tonal("#1F6FEB")[600]              # '#3271D7'
+tonal("#1F6FEB")[600]              # '#246EE3'
 ```
 
 Three rules hold it up: lightness on a **logarithmic gradient** across eleven steps (~0.075 apart,

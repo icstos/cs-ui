@@ -508,7 +508,7 @@ class MultiSelect(Label):
             padding=ft.Padding.only(left=8, right=4, top=2, bottom=2),
             bgcolor=disabled_layer("container")
             if self.disabled
-            else ft.Colors.SURFACE_CONTAINER_HIGH,
+            else ft.Colors.SURFACE_CONTAINER_LOW,
             border_radius=ft.BorderRadius.all(CHIP_RADIUS),
             content=ft.Row(
                 tight=True,
@@ -596,14 +596,13 @@ class MultiSelect(Label):
 
         return ft.Container(
             width=self.width,
-            bgcolor=ft.Colors.SURFACE,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=ft.BorderRadius.all(BORDER_RADIUS),
             padding=ft.Padding.symmetric(vertical=PANEL_PAD),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            # 浮层阴影走 elevation()：颜色取自 SHADOW 角色而不是纯黑 10%，
-            # 深色主题下才不会像糊了一块脏东西。
-            shadow=elevation(3),
+            # 浮层只留轻阴影：颜色取自 SHADOW 角色，深色主题下不会糊成脏灰色。
+            shadow=elevation(2),
             content=ft.Column(controls=blocks, spacing=0),
         )
 

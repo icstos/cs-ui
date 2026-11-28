@@ -112,15 +112,16 @@ _PALETTE = """from ui.core.palette import build_scheme, tonal
 ft.ColorScheme(**build_scheme("#1F6FEB", "light"))
 
 # 十一档色阶：淡端淡而有色，深端沉而不浊，色相一度不漂
-tonal("#1F6FEB")[600]      # '#3271D7'
+tonal("#1F6FEB")[600]      # '#246EE3'
 tonal("#1F6FEB")[50]       # '#F4F8FF'"""
 
-_TOKENS = """from ui import ELEVATION, RADIUS, SPACE
+_TOKENS = """from ui import Container
+from ui.core.tokens import RADIUS, SPACE, elevation
 
 Container(
     padding=SPACE["4"],          # 16
-    border_radius=RADIUS["md"],  # 12
-    shadow=ELEVATION["2"],
+    border_radius=RADIUS["md"],  # 6
+    shadow=elevation(2),         # 临时浮层才需要轻阴影
 )"""
 
 _I18N_REGISTER = """from ui import register_messages

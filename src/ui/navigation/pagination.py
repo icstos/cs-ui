@@ -27,7 +27,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
-from ui.core.styles import outline_input
+from ui.core.styles import menu_surface, outline_input
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -329,6 +329,7 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
                 border=outline_input(
                     BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
                 ),
+                menu_style=menu_surface(),
                 on_select=state.handle_change_per_page_nums,
             ),
             _label(unit),
@@ -535,15 +536,19 @@ SPEC = Spec(
         ),
         (
             "页码条",
-            "首/末页 + 前后页 + 页码 + 省略号。它是唯一吃弹性的部分：宽了靠右，"
-            "窄了被压到自己横向滚动，而总数与右侧两组永远是完整的。",
+            (
+                "首/末页 + 前后页 + 页码 + 省略号。它是唯一吃弹性的部分：宽了靠右，"
+                "窄了被压到自己横向滚动，而总数与右侧两组永远是完整的。"
+            ),
         ),
         ("当前页", "主色实底 + 反白字。一排里只有它是实心的，扫一眼就知道在哪。"),
         ("跳页", "「前往 [__] 页」，回车生效；非法输入直接忽略，输入框随重绘清空。"),
         (
             "每页条数",
-            "「每页 [10] 项」。一改动就回到第 1 页 —— 每页条数变了还停在第 7 页，"
-            "用户找不到刚才那条数据。",
+            (
+                "「每页 [10] 项」。一改动就回到第 1 页 —— 每页条数变了还停在第 7 页，"
+                "用户找不到刚才那条数据。"
+            ),
         ),
     ],
     when=[

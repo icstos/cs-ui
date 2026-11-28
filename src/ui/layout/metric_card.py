@@ -11,7 +11,7 @@
 数值          ``headline_lg``（24）+ bold —— 卡片里唯一的巨字
 指标名        ``small``（12）+ ``ON_SURFACE_VARIANT``：可读但不抢数值
 右上角提示    可选，``caption``（11）+ 语义色 —— 环比、占比、单位
-卡片          16px 内边距 + 8px 圆角 + 1px 描边 + 一层极淡投影
+卡片          16px 内边距 + 8px 圆角 + 近白底 + 1px 描边，无投影
 ============  ==========================================================
 
 为什么三行而不是两行
@@ -40,7 +40,6 @@ from ui.core.tokens import (
     SPACE,
     accent_soft,
     accent_text,
-    elevation,
 )
 
 __all__ = ["MetricCard"]
@@ -78,8 +77,6 @@ class MetricCard(ft.Container):
         self.border_radius = RADIUS["lg"]
         self.bgcolor = ft.Colors.SURFACE_CONTAINER_LOWEST
         self.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-        # 一层极淡的投影：卡片"浮"在页面底上，但不到"卡片有立体感"的程度。
-        self.shadow = elevation(1)
 
         head: list[ft.Control] = [
             ft.Container(
@@ -207,7 +204,7 @@ SPEC = Spec(
         ("数值", "headline_lg（24）+ bold，卡片里唯一的巨字，永远 on-surface。"),
         ("指标名", "small（12）+ on-surface-variant：读得清但排在数值之下。"),
         ("提示", "可选，caption（11）+ 语义色，贴在右上角与图标块同一行。"),
-        ("卡片", "16px 内边距、8px 圆角、1px 描边、elevation(1) 极淡投影。"),
+        ("卡片", "16px 内边距、8px 圆角、近白底、1px 描边，默认无投影。"),
     ],
     when=[
         "仪表盘 / 首页顶部的一排关键数字",

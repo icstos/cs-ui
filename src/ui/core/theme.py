@@ -336,7 +336,25 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
         # 同一个白，正是"组件与框架不和谐"的典型来源。
         canvas_color=ft.Colors.SURFACE,
         scaffold_bgcolor=ft.Colors.SURFACE,
-        card_bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        card_bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+        card_theme=ft.CardTheme(
+            color=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            shadow_color=ft.Colors.SHADOW,
+            elevation=0,
+            shape=ft.RoundedRectangleBorder(
+                radius=RADIUS["lg"],
+                side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+            ),
+        ),
+        dialog_theme=ft.DialogTheme(
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            shadow_color=ft.Colors.SHADOW,
+            elevation=2,
+            shape=ft.RoundedRectangleBorder(
+                radius=RADIUS["lg"],
+                side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+            ),
+        ),
         divider_color=ft.Colors.OUTLINE_VARIANT,
         hint_color=ft.Colors.ON_SURFACE_VARIANT,
         disabled_color=disabled_layer("label"),
@@ -394,15 +412,18 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
             windows=ft.PageTransitionTheme.NONE,
             linux=ft.PageTransitionTheme.NONE,
         ),
-        # 菜单默认取 M3 的 surfaceContainerHigh（浅色下比卡片底更灰一档），
-        # 浮在白底卡片上会显得脏。改用容器最低层（浅色比卡片更白、深色比底色
-        # 更深），再补一点阴影，菜单才像「浮在页面上」而不是另一块面板。
+        # 菜单用近白表面、发丝描边与紧凑圆角：边界靠色阶和描边读出来，
+        # 不再用厚重投影把菜单压成另一块灰色面板。
         popup_menu_theme=ft.PopupMenuTheme(
             color=ft.Colors.SURFACE_CONTAINER_LOWEST,
-            elevation=8,
-            shape=ft.RoundedRectangleBorder(radius=10),
-            # 1.1 新增：菜单项悬停高亮的圆角。不设的话是直角，跟容器圆角打架。
-            border_radius=RADIUS["lg"],
+            shadow_color=ft.Colors.SHADOW,
+            elevation=3,
+            shape=ft.RoundedRectangleBorder(
+                radius=RADIUS["lg"],
+                side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+            ),
+            # 菜单项比面板收一档，悬停高亮不会顶到面板圆角。
+            border_radius=RADIUS["md"],
             menu_padding=ft.Padding.symmetric(vertical=6),
             label_text_style=typography.text_style(
                 "body", color=ft.Colors.ON_SURFACE
@@ -434,7 +455,7 @@ def apply_theme(
     page.dark_theme = build_theme(st, "dark")
     # 页面底色必须**显式**给：不写的话 flet 的根视图是透明的，露出 Flutter 的
     # 默认底色 —— 浅色下是纯白、深色下是 ``#121212``。而我们的表面色是
-    # ``#F7F9FD`` / ``#141518``（带一点品牌色相），于是"页面上那块内容"和
+    # ``#FBFCFF`` / ``#17191C``（带一点品牌色相），于是"页面上那块内容"和
     # "页面本身"是两个不同的白/黑，卡片与背景的层次全被抹平。
     page.bgcolor = ft.Colors.SURFACE
     page.theme_mode = (

@@ -91,8 +91,8 @@ class AutoCompleteOption:
 class AutoCompletePalette:
     """一套配色，七个性格；默认全部走 M3 角色色，随主题切换零重渲染。"""
 
-    fill: str = ft.Colors.SURFACE_CONTAINER_LOW
-    fill_hover: str = ft.Colors.SURFACE_CONTAINER
+    fill: str = ft.Colors.SURFACE
+    fill_hover: str = ft.Colors.SURFACE_CONTAINER_LOW
     border: str = ft.Colors.OUTLINE_VARIANT
     error: str = ft.Colors.ERROR
     accent: str = ft.Colors.PRIMARY

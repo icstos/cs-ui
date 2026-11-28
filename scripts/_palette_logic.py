@@ -236,7 +236,7 @@ for seed_name, seed in tokens.PRIMARY_SEEDS.items():
         f"Δh={hue_delta(color.oklch(s['primary'])[2], color.oklch(seed)[2]):.1f}°",
     )
     ok(
-        f"{seed_name} 主色彩度不超过上限（低饱和高级感）",
+        f"{seed_name} 主色彩度不超过上限（明亮且受控）",
         color.oklch(s["primary"])[1] <= palette.CHROMA_CAP + 0.004,  # 留量化误差
         f"C={color.oklch(s['primary'])[1]:.3f}",
     )

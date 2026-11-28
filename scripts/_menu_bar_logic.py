@@ -1,4 +1,4 @@
-"""MenuBar 纯逻辑断言（不启窗口）。
+"""MenuBar 的逻辑与轻量样式断言（不启窗口）。
 
 重点守住**面板展开位置**，这是唯一一个「构造期看不出、真机才露馅」的地方：
 
@@ -9,7 +9,8 @@
   才会正好落在栏底边；少一个都会让面板压住顶栏或悬空一条缝。
 * 嵌套子菜单不能用 ``TOP_LEFT``，否则它盖在父面板上而不是向右展开。
 
-颜色、阴影、动画属于渲染期，交给 ``check_all.py`` 的 smoke 与真机探针。
+颜色、阴影、动画交给 ``check_all.py`` 的 smoke 与真机探针；这里只验证共享主题
+确实给浮层用了近白底、发丝描边与减负后的轻阴影。
 
 用法::
 
@@ -122,8 +123,9 @@ top_panel = inner.controls[0].menu_style
 sub_panel = nested(inner.controls[0]).menu_style
 check("顶栏面板与子菜单面板同底色",
       top_panel.bgcolor, sub_panel.bgcolor)
-check("面板底色比画布高一档（不与 SURFACE_CONTAINER_LOWEST 撞色）",
-      top_panel.bgcolor, ft.Colors.SURFACE_CONTAINER)
+check("面板使用近白最低层表面",
+      top_panel.bgcolor, ft.Colors.SURFACE_CONTAINER_LOWEST)
+check("面板只保留轻阴影", top_panel.elevation, 3)
 check("顶栏面板与子菜单面板同描边",
       top_panel.side, sub_panel.side)
 check("面板最小宽度", top_panel.min_size, ft.Size(MENU_WIDTH, 0))

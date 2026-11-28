@@ -23,7 +23,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
-from ui.core.styles import INPUT_RADIUS, outline_input
+from ui.core.styles import INPUT_RADIUS, menu_surface, outline_input
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, SPACE
 from ui.input.input import Label
 
@@ -138,6 +138,7 @@ class SelectBox(Label):
             border=outline_input(
                 INPUT_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
             ),
+            menu_style=menu_surface(),
             on_select=_on_select,
         )
 

@@ -52,9 +52,9 @@
 
 三处刻意的取舍：
 
-* **搜索框是线框，不是色块**。填充用 ``SURFACE_CONTAINER_HIGHEST``（Material
-  对 filled 输入框的建议）在窄列里会横出一条全列最重的色带，视线先落到搜索框
-  而不是列表；改成"面板底 + 一圈细线"之后它退成了背景里的一个工具。
+* **搜索框是线框，不是色块**。``SURFACE_CONTAINER_HIGHEST`` 在窄列里会横出
+  一条全列最重的色带，视线先落到搜索框而不是列表；改成"面板底 + 一圈细线"
+  之后它退成了背景里的一个工具。
 * **中间是两个 32px 方块，不是一条分段组**。两个箭头方向相反，本来就是两个
   互不相干的动作；连成 40×81 的竖条后既像"一个开关"，比例上也成了根柱子。
 * **列表用 ``expand`` 吃剩余高度，不按 ``height - 列头 - 搜索`` 硬算**。
@@ -89,7 +89,6 @@ from ui.core.tokens import (
     RADIUS,
     SPACE,
     disabled_layer,
-    elevation,
     hairline,
     overlay,
     selected_layer,
@@ -141,8 +140,8 @@ DIRECTIONS: tuple[str, str] = ("left", "right")
 # 改用 ``overlay``：同一个 alpha 叠在面板色上，浅色下变暗、暗色下变亮，但两种
 # 模式里"列头都比列表离背景更远"这层关系不变。幅度也由 alpha 直接控制。
 # ---------------------------------------------------------------------------
-#: 面板底 —— 浅灰，在白卡片里有实体感；放在灰底页面上还有 1px 描边托着。
-PANEL_BG = ft.Colors.SURFACE_CONTAINER_LOW
+#: 面板底 —— 近白面，靠 1px 描边与列头覆盖分出边界，不再用阴影托起。
+PANEL_BG = ft.Colors.SURFACE_CONTAINER_LOWEST
 #: 列头底：面板色 + 6% 覆盖（浅色下略深、暗色下略亮，始终"头在前"）
 HEAD_BG = overlay(0.06)
 #: 悬停行底色
@@ -498,9 +497,6 @@ class Transfer(Label):
             bgcolor=PANEL_BG,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=RADIUS["lg"],
-            # 面板色与页面底色常常只差几个色号（M3 的 surface 阶梯本就极细），
-            # 单靠描边立不住一张"纸"。一层几乎看不见的阴影让它在任何底色上都成立。
-            shadow=elevation(1),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             # 列表用 ``expand`` 吃掉剩余高度，**不要**按 ``height - 列头 - 搜索``
             # 去算：TextField 的真实高度由 Flutter 的 InputDecorator 决定，

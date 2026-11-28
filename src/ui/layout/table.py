@@ -256,7 +256,7 @@ def Table(
             padding=ft.Padding.only(left=20, right=20, top=10, bottom=10),
             bgcolor=ft.Colors.SURFACE,
         ),
-        elevation=2,
+        elevation=0,
     )
 
 

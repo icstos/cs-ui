@@ -44,6 +44,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.styles import menu_surface
 from ui.core.tokens import (
     DURATION,
     FONT_SIZE,
@@ -196,21 +197,10 @@ def _panel_style(alignment: ft.Alignment) -> ft.MenuStyle:
     **落在栏下方**（``TOP_LEFT`` + :data:`MENU_DROP`），嵌套子菜单要
     **从父项右侧展开**（``TOP_RIGHT``）。写死一个会让另一种压住自己的锚点。
 
-    底色用 ``SURFACE_CONTAINER``（Material 3 的菜单容器色）：它比
-    ``SURFACE_CONTAINER_LOWEST`` 高一档。后者在深色主题里常常等于画布底色，
-    压在空白画布上时面板与背景同色，只剩一圈描边能看出边界 —— 这个问题在
-    ImageViewer 的空窗口里真实出现过。
+    底色用 ``SURFACE_CONTAINER_LOWEST``，配合 1px 发丝描边与轻阴影。近白面在
+    浅色下更干净，深色下仍比画布略深，不会把菜单做成一块发灰的厚面板。
     """
-    return ft.MenuStyle(
-        bgcolor=ft.Colors.SURFACE_CONTAINER,
-        shadow_color=ft.Colors.SHADOW,
-        elevation=8,
-        shape=ft.RoundedRectangleBorder(radius=RADIUS["lg"]),
-        side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
-        padding=ft.Padding.symmetric(vertical=SPACE["1"]),
-        min_size=ft.Size(MENU_WIDTH, 0),
-        alignment=alignment,
-    )
+    return menu_surface(alignment=alignment, min_width=MENU_WIDTH)
 
 
 def _bar_button_style() -> ft.ButtonStyle:
@@ -476,8 +466,13 @@ SPEC = Spec(
     ),
     anatomy=[
         ("顶栏一栏", "撑满栏高，常态不铺底、悬停整栏 8% 状态层；高度 48 对齐 4px 网格。"),
-        ("下拉面板", "SURFACE_CONTAINER 底色（比画布高一档）+ 发丝描边 + 8 档阴影；"
-                     "顶边落在栏底边，不压住顶栏。"),
+        (
+            "下拉面板",
+            (
+                "SURFACE_CONTAINER_LOWEST 近白底 + 发丝描边 + 3 档轻阴影；"
+                "顶边落在栏底边，不压住顶栏。"
+            ),
+        ),
         ("子菜单", "从父项右边缘向右展开，顶边与父项齐平。"),
         ("菜单项", "前导图标 / 文案 / 右侧键帽三分区，行高 32。"),
         ("选中与分隔", "互斥项右侧主色勾；分组用 1px 缩进发丝线，不额外嵌套。"),

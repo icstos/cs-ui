@@ -1,6 +1,6 @@
 """卡片 (Card) —— 把一组相关内容收进一块有边界、有层级的面板。
 
-卡片只提供「盒子」：背景、圆角、投影。标题、正文、操作按钮这些结构由
+卡片只提供「盒子」：背景、圆角、发丝描边。标题、正文、操作按钮这些结构由
 ``content`` 里的 :class:`flet.Column` / :class:`flet.Row` 组合出来 —— 组件不预设
 版式，所以同一套外观既能装统计数字，也能装一张确认单。
 
@@ -32,20 +32,24 @@ _LINE = ft.Colors.OUTLINE_VARIANT
 
 @ft.control
 class Card(ft.Card):
-    """内容面板：主题底色 + 8px 圆角 + 一层浅投影。
+    """内容面板：近白主题底 + 8px 圆角 + 1px 发丝描边，默认无投影。
 
     ``border_radius`` 是给圆角留的简写 —— flet 1.x 的 Card 只认 ``shape``，
     这里在 :meth:`init` 里把它翻成 :class:`flet.RoundedRectangleBorder`；
     显式传了 ``shape`` 就以 ``shape`` 为准。
     """
 
-    bgcolor: ft.ColorValue = ft.Colors.SURFACE_CONTAINER_LOW
+    bgcolor: ft.ColorValue = ft.Colors.SURFACE_CONTAINER_LOWEST
+    elevation: int | float = 0
     border_radius: int = RADIUS["lg"]
 
     def init(self):
         super().init()
         if self.shape is None:
-            self.shape = ft.RoundedRectangleBorder(radius=self.border_radius)
+            self.shape = ft.RoundedRectangleBorder(
+                radius=self.border_radius,
+                side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+            )
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +110,7 @@ def _basic() -> ft.Control:
                 ),
             ),
             caption(
-                "卡片只画边界和投影；标题、正文、数值都是 content 里的 Column 排的。"
+                "卡片用近白底和描边表达边界；标题、正文、数值都是 content 里的 Column 排的。"
             ),
         ],
     )
@@ -162,7 +166,7 @@ _ENTRIES = (
 
 @ft.component
 def _wall() -> ft.Control:
-    """三列可点卡片：悬停抬升投影，选中描主色边。"""
+    """三列可点卡片：悬停强调边框和底色，选中描主色边。"""
     hovered, set_hovered = ft.use_state("")
     picked, set_picked = ft.use_state("")
 
@@ -182,15 +186,19 @@ def _wall() -> ft.Control:
             on_click=on_click,
             on_hover=on_hover,
             content=Card(
-                elevation=4 if lit else 1,
+                elevation=0,
                 bgcolor=(
-                    ft.Colors.SURFACE_CONTAINER_HIGH
-                    if lit or active
+                    ft.Colors.PRIMARY_CONTAINER
+                    if active
                     else ft.Colors.SURFACE_CONTAINER_LOW
+                    if lit
+                    else ft.Colors.SURFACE_CONTAINER_LOWEST
                 ),
                 shape=ft.RoundedRectangleBorder(
                     radius=RADIUS["lg"],
-                    side=ft.BorderSide(2, ft.Colors.PRIMARY) if active else None,
+                    side=ft.BorderSide(2, ft.Colors.PRIMARY)
+                    if active
+                    else ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
                 ),
                 content=_pad(
                     ft.Column(
@@ -229,8 +237,8 @@ def _wall() -> ft.Control:
                 controls=[tile(k, t, d, i) for k, t, d, i in _ENTRIES],
             ),
             caption(
-                "Card 本身不接点击；外面那层透明 Container 才是热区。悬停只改 "
-                "elevation 与底色，选中才描主色边 —— 三种状态别用同一种视觉。"
+                "Card 本身不接点击；外面那层透明 Container 才是热区。悬停只提底色，"
+                "选中才换主色容器并描主色边 —— 三种状态别用同一种视觉。"
             ),
         ],
     )
@@ -264,17 +272,20 @@ Container(
 
 SPEC = Spec(
     name="Card",
-    summary="把一组相关信息收进一块带底色、圆角和投影的面板。",
+    summary="把一组相关信息收进一块带近白底色、圆角和发丝描边的扁平面板。",
     definition=(
-        "卡片是「一块内容」的最小边界：它用背景色和投影把相关信息从页面里切出来，"
-        "让人一眼看出哪些东西属于同一件事、哪几块是可以并列比较的。它刻意不提供"
-        "标题、操作、点击这些结构 —— 版式由 content 里的 Column / Row 组合，"
+        "卡片是「一块内容」的最小边界：它用近白背景和 1px 发丝描边把相关信息从页面里"
+        "切出来，让人一眼看出哪些东西属于同一件事、哪几块是可以并列比较的。它刻意"
+        "不提供标题、操作、点击这些结构 —— 版式由 content 里的 Column / Row 组合，"
         "所以同一套外观既能装统计数字，也能装一张待确认的单据。"
     ),
     anatomy=[
         (
             "面板",
-            "主题底色 + 8px 圆角（RADIUS['lg']）+ 一层浅投影；投影高度由 elevation 控制，默认 1。",
+            (
+                "SURFACE_CONTAINER_LOWEST 近白底 + 8px 圆角（RADIUS['lg']）+ 1px "
+                "OUTLINE_VARIANT 描边；默认无投影，需要浮起时再显式给 elevation。"
+            ),
         ),
         (
             "内容槽",
@@ -299,7 +310,7 @@ SPEC = Spec(
         "列表里每一项都是可独立阅读的实体，需要明确的边界",
     ],
     avoid=[
-        "只是给一块区域换底色：用 Container，别凭空多一层投影和圆角语义",
+        "只是给一块区域换底色：用 Container，别凭空多一层卡片圆角与描边语义",
         "整屏只有一个内容块：直接排版或用 Container，卡片的边界反而画蛇添足",
         "内容需要展开/收起：用 Expander，卡片不负责折叠",
     ],
@@ -318,7 +329,7 @@ SPEC = Spec(
         Example(
             "可点卡片墙",
             _wall,
-            hint="三列等宽：悬停抬投影、点击选中描边；热区来自外层的 Container。",
+            hint="三列等宽：悬停提底色、点击选中换主色容器并描边；热区来自外层 Container。",
         ),
     ],
     api=[
@@ -326,24 +337,23 @@ SPEC = Spec(
         Api(
             "bgcolor",
             "ColorValue",
-            "SURFACE_CONTAINER_LOW",
-            "面板底色；默认取主题容器色，明暗主题自动跟随",
+            "SURFACE_CONTAINER_LOWEST",
+            "面板底色；默认取主题近白面，明暗主题自动跟随",
         ),
         Api(
             "elevation",
-            "Number | None",
-            "None",
-            "投影高度，默认按主题取 1；悬停可抬到 3-4",
-        ),
-        Api(
-            "variant",
-            "CardVariant",
-            "ELEVATED",
-            "ELEVATED / FILLED / OUTLINED 三种形态",
+            "Number",
+            "0",
+            "投影高度；默认无投影，临时浮层可显式提高到 1-2",
         ),
         Api("shape", "OutlinedBorder | None", "None", "轮廓与描边；给了它就以它为准"),
         Api("border_radius", "int", "8", "圆角简写；未传 shape 时用它生成轮廓"),
-        Api("shadow_color", "ColorValue | None", "None", "投影颜色；默认跟随主题"),
+        Api(
+            "shadow_color",
+            "ColorValue | None",
+            "None",
+            "投影颜色；仅 elevation > 0 时生效",
+        ),
         Api("clip_behavior", "ClipBehavior | None", "None", "内容超出圆角时是否裁剪"),
     ],
     notes=[
@@ -353,8 +363,8 @@ SPEC = Spec(
             "各种内容，而不是被固定的三段式卡死。"
         ),
         tip(
-            "默认底色是 SURFACE_CONTAINER_LOW 而不是透明。透明卡只剩一圈投影，"
-            "铺在同色面板上时几乎看不见边界；真要嵌进同色区域，再显式传 bgcolor。"
+            "默认底色是 SURFACE_CONTAINER_LOWEST，并用 1px OUTLINE_VARIANT 描边，"
+            "不靠投影制造层级。透明卡会失去这层边界；真要嵌进同色区域，再显式传 bgcolor。"
         ),
         warn(
             "border_radius 不是 flet 1.x Card 的原生属性（原生只有 shape）。本组件在 "

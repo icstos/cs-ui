@@ -4,7 +4,7 @@ Flet 1.0.0 起，输入类控件的 ``border_radius`` / ``border_color`` /
 ``border_width`` / ``focused_border_*`` 等零散字段已废弃，
 统一收敛到 ``border`` 字段（``OutlineInputBorder`` / ``UnderlineInputBorder``）。
 
-本模块提供风格统一的构造器，供各输入组件复用，避免样式散落各处。
+本模块提供风格统一的构造器，供输入类控件与弹出菜单复用，避免样式散落各处。
 
 .. important::
     ``OutlineInputBorder.side`` 的类型是 **单个** ``BorderSide``，
@@ -35,11 +35,12 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.tokens import CONTROL_HEIGHT, RADIUS
+from ui.core.tokens import CONTROL_HEIGHT, RADIUS, SPACE
 
 __all__ = [
     "INPUT_HEIGHT",
     "INPUT_RADIUS",
+    "menu_surface",
     "outline_input",
     "underline_input",
 ]
@@ -56,6 +57,25 @@ DEFAULT_FOCUSED_COLOR = ft.Colors.PRIMARY
 
 #: 错误态边框默认颜色
 DEFAULT_ERROR_COLOR = ft.Colors.ERROR
+
+
+def menu_surface(
+    *,
+    alignment: ft.Alignment | None = None,
+    min_width: float = 0,
+    elevation: int | float = 3,
+) -> ft.MenuStyle:
+    """构造近白底、发丝描边与轻阴影的弹出菜单表面。"""
+    return ft.MenuStyle(
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+        shadow_color=ft.Colors.SHADOW,
+        elevation=elevation,
+        shape=ft.RoundedRectangleBorder(radius=RADIUS["lg"]),
+        side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+        padding=ft.Padding.symmetric(vertical=SPACE["1"]),
+        min_size=ft.Size(min_width, 0),
+        alignment=alignment,
+    )
 
 
 def _state_borders(

@@ -42,7 +42,7 @@ from ._look import SEMANTIC_ICON_SIZE, icon_chip, wash
 __all__ = ["AlertDialog", "show_alert_dialog"]
 
 #: 标题条的圆角，必须与对话框本体的圆角一致，否则上沿会露出白边
-BORDER_RADIUS = RADIUS["xl"]
+BORDER_RADIUS = RADIUS["lg"]
 #: 操作按钮的高度：对话框里的按钮比页面上的主按钮矮一档，避免抢标题
 ACTION_HEIGHT = 28
 
@@ -82,7 +82,14 @@ class AlertDialog(ft.AlertDialog):
             horizontal=SPACE["8"], vertical=SPACE["6"]
         )
         self.actions_alignment = ft.MainAxisAlignment.END
-        self.shape = ft.RoundedRectangleBorder(radius=BORDER_RADIUS)
+        if self.bgcolor is None:
+            self.bgcolor = ft.Colors.SURFACE_CONTAINER_LOWEST
+        if self.elevation is None:
+            self.elevation = 2
+        self.shape = ft.RoundedRectangleBorder(
+            radius=BORDER_RADIUS,
+            side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+        )
 
         # 自带标题才换成标题条；调用方传控件时保留原生标题的内边距
         if isinstance(self.title, str):
