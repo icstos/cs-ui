@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
 
 __all__ = ["Column"]
@@ -41,8 +41,6 @@ class Column(ft.Column):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _block(height: int = 26) -> ft.Control:
@@ -91,7 +89,7 @@ def _frame(
     return ft.Column(
         spacing=SPACE["2"],
         controls=[
-            _caption(label),
+            caption(label),
             ft.Container(
                 width=width,
                 height=height,
@@ -116,7 +114,7 @@ def _spacing() -> ft.Control:
             ft.Column(
                 spacing=SPACE["2"],
                 controls=[
-                    _caption(f"spacing {gap}"),
+                    caption(f"spacing {gap}"),
                     Column(spacing=gap, controls=[_block() for _ in range(3)]),
                 ],
             )
@@ -130,7 +128,7 @@ def _spacing() -> ft.Control:
                 vertical_alignment=ft.CrossAxisAlignment.START,
                 controls=strips,
             ),
-            _caption("间距属于父级，不属于子项：不要在块上挂 margin 去凑距离。"),
+            caption("间距属于父级，不属于子项：不要在块上挂 margin 去凑距离。"),
         ],
     )
 
@@ -188,7 +186,7 @@ def _axes() -> ft.Control:
                     ),
                     ft.Container(
                         width=340,
-                        content=_caption(
+                        content=caption(
                             "expand 是子项自己的属性，不是 Column 的参数："
                             "剩余高度按 1:2:1 分完，固定高度的子项先拿走自己那份。"
                         ),
@@ -231,7 +229,7 @@ def _scroll() -> ft.Control:
                     controls=rows,
                 ),
             ),
-            _caption(
+            caption(
                 "滚动要有个「框」：高度写死、由父级约束，或用 expand 占满剩余空间。"
             ),
         ],

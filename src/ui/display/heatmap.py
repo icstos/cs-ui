@@ -50,7 +50,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.color import ramp
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_line
 from ui.core.format import first_weekday as locale_first_weekday
 from ui.core.format import format_date, format_number, month_name, weekday_names
@@ -810,8 +810,8 @@ def _daily(start: _dt.date, days: int, *, scale: float = 1.0) -> list[HeatmapIte
     return out
 
 
-def _caption(text: str) -> ft.Text:
-    return ft.Text(text, size=FONT_SIZE["caption"], color=_MUTED)
+def _caption(text: str) -> ft.Control:
+    return caption(text, size=FONT_SIZE["caption"])
 
 
 def _summary(data: list[HeatmapItem]) -> str:

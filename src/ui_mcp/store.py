@@ -245,7 +245,7 @@ class ApiStore:
             for bucket in _BUCKETS:
                 for entry in self._data.get(bucket, []):
                     by_name.setdefault(entry["name"].lower(), []).append((bucket, entry))
-            # 别名（`Title` → Header_1、`单选` → Radio）追加在真名之后：
+            # 中文别名追加在真名之后，方便用户用口语查询。
             # 真名永远优先命中，别名只在没撞车时生效。
             for bucket in _BUCKETS:
                 for entry in self._data.get(bucket, []):

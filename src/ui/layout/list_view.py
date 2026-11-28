@@ -41,8 +41,6 @@ class ListView(ft.ListView):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _avatar(initial: str) -> ft.Control:

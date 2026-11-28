@@ -2,8 +2,7 @@
 
 背景
 ----
-flet 在把控件树交给 Flutter 之前，会从根控件开始**递归**配置整棵 dataclass 树
-（`flet.controls.object_patch.DiffBuilder._configure_dataclass`，1.0.0 约 1593-1690 行），
+flet 在把控件树交给 Flutter 之前，会从根控件开始**递归**配置整棵 dataclass 树，
 逐层走 `dataclass 字段 → 列表元素 → 子控件`。所以：
 
 - 正常控件树**极浅**（本仓库 demo 实测 16~24 层，递归上限 1000）；
@@ -19,7 +18,7 @@ flet 在把控件树交给 Flutter 之前，会从根控件开始**递归**配�
 
 用法::
 
-    python scripts/_config_depth_probe.py --app examples/demo.py
+    python scripts/_config_depth_probe.py --app docs/main.py
     python scripts/_config_depth_probe.py --app scripts/_shot_docs.py
     python scripts/_config_depth_probe.py --selftest      # 自检：造环给探针抓
 
@@ -202,7 +201,7 @@ def probe(app_path: str, page_name: str, wait: float) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--app", help="被测宿主应用（如 examples/demo.py）")
+    parser.add_argument("--app", help="被测宿主应用（如 docs/main.py）")
     parser.add_argument("--page", help="传给宿主的页面名（CS_UI_SHOT_PAGE，可选）")
     parser.add_argument("--wait", type=float, default=8.0, help="启动后观察秒数，默认 8")
     parser.add_argument("--selftest", action="store_true", help="自检：造环给探针抓")

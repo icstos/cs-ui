@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
 
 __all__ = ["GridView"]
@@ -44,8 +44,6 @@ class GridView(ft.GridView):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _panel(content: ft.Control) -> ft.Container:
@@ -215,7 +213,7 @@ def _gap_compare() -> ft.Control:
             ft.Column(
                 spacing=SPACE["1"],
                 controls=[
-                    _caption("spacing=4 / run_spacing=4：格子几乎连成一片"),
+                    caption("spacing=4 / run_spacing=4：格子几乎连成一片"),
                     GridView(
                         height=126,
                         runs_count=6,
@@ -229,7 +227,7 @@ def _gap_compare() -> ft.Control:
             ft.Column(
                 spacing=SPACE["1"],
                 controls=[
-                    _caption("spacing=16 / run_spacing=16：每格都能单独读"),
+                    caption("spacing=16 / run_spacing=16：每格都能单独读"),
                     GridView(
                         height=130,
                         runs_count=6,

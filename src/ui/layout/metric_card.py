@@ -32,6 +32,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
+    ACCENT_ROLES,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -47,18 +48,6 @@ __all__ = ["MetricCard"]
 #: 图标块的边长。与 ``FONT_SIZE["display"]`` 不是一回事：它是个"印章"，
 #: 小于 28 会显得飘，大于 32 会压过数值。
 CHIP = 30
-
-#: 可用语气（与 :class:`~ui.display.tag.Tag` 同一套角色名）
-ROLES: tuple[str, ...] = (
-    "primary",
-    "secondary",
-    "tertiary",
-    "success",
-    "warning",
-    "danger",
-    "info",
-    "neutral",
-)
 
 
 @ft.control
@@ -81,7 +70,7 @@ class MetricCard(ft.Container):
     hint: str = ""
 
     def init(self):
-        role = self.role if self.role in ROLES else "primary"
+        role = self.role if self.role in ACCENT_ROLES else "primary"
         icon = self.icon if self.icon is not None else DEFAULT_ICONS.get(role)
         accent = accent_text(role)
 

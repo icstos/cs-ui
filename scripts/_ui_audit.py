@@ -1,10 +1,8 @@
-"""逐个渲染 src/ui 下各组件的自带演示，捕获 flet 1.0.0 兼容性错误。
+"""逐个渲染 src/ui 下各组件的自带演示，捕获渲染期错误。
 
 用法（单模块）：
     python scripts/_ui_audit.py ui.input.button
     python scripts/_ui_audit.py ui.input.rating --entry main
-
-批量见 scripts/audit_ui.sh
 """
 
 from __future__ import annotations
@@ -66,7 +64,7 @@ def main() -> None:
                     await page.window.close()
                 except Exception:
                     pass
-                os._exit(0 if status == "OK" else 0)
+                os._exit(0 if status == "OK" else 1)
 
         page.run_task(scenario)
 

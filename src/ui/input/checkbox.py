@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.i18n import t
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer
 from ui.input.input import Label
@@ -229,8 +229,6 @@ class CheckboxGroup(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -251,7 +249,7 @@ def _single() -> ft.Control:
         controls=[
             agree.ui(),
             notice.ui(),
-            _caption(
+            caption(
                 f"协议：{'已同意' if agree.value else '未同意'} · "
                 f"邮件：{'订阅' if notice.value else '不订阅'}"
             ),
@@ -279,7 +277,7 @@ def _group() -> ft.Control:
         spacing=12,
         controls=[
             group.ui(),
-            _caption(f"已选 {len(group.value)} / {len(_OPTIONS)}：{picked}"),
+            caption(f"已选 {len(group.value)} / {len(_OPTIONS)}：{picked}"),
         ],
     )
 
@@ -302,7 +300,7 @@ def _disabled() -> ft.Control:
             signed.ui(),
             pending.ui(),
             group.ui(),
-            _caption("禁用不是隐藏：值仍然可读，只是不再响应操作。"),
+            caption("禁用不是隐藏：值仍然可读，只是不再响应操作。"),
         ],
     )
 

@@ -205,14 +205,8 @@ class NumberAnimation:
         )
 
     def _repaint(self) -> None:
-        """请求重绘。
-
-        名字**不能**叫 ``_notify``：``@ft.observable`` 自己注入了 ``_notify(name)``，
-        覆盖了会在构造期直接 ``TypeError``。
-        """
-        notify = getattr(self, "notify", None)
-        if callable(notify):
-            notify()
+        """请求重绘；不能叫 ``_notify``，那是 observable 注入的方法。"""
+        self.notify()
 
     def _show(self, value: float) -> None:
         """推进到某个值；**屏幕上那串字符没变就不重绘**。"""

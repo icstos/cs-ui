@@ -34,7 +34,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.constants import StyleType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.tokens import (
     FONT_SIZE,
@@ -296,8 +296,6 @@ class Notification:
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -347,7 +345,7 @@ def _basic() -> ft.Control:
                     ),
                 ],
             ),
-            _caption(
+            caption(
                 "默认贴右上角：有标题就把正文压到下一行并缩进，没有标题时图标、"
                 "正文、关闭按钮排成一行。"
             ),
@@ -406,7 +404,7 @@ def _with_actions() -> ft.Control:
                 plain=True,
                 on_click=open_card,
             ),
-            _caption(
+            caption(
                 "操作按钮放在 content 里（组件本身没有 actions 参数）："
                 "duration=0 常驻，点任意一个按钮后主动 close()。"
             ),
@@ -458,7 +456,7 @@ def _icon_and_time() -> ft.Control:
         spacing=12,
         controls=[
             Button("图标与时间", plain=True, on_click=open_card),
-            _caption("类型图标在标题左侧，时间这类次要信息放进正文的第一行。"),
+            caption("类型图标在标题左侧，时间这类次要信息放进正文的第一行。"),
         ],
     )
 

@@ -34,7 +34,5 @@ include = ["ui*"] # 匹配顶层包名 + 所有子包（*通配符）
 [tool.setuptools.package-data]
 ui_mcp = ["data/*.json"]
 
-# [tool.setuptools.package-dir]
-# ui = "cs_ui"
 [project.scripts]
 ui-mcp = "ui_mcp.cli:main"

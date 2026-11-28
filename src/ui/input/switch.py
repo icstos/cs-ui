@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, SPACE
 from ui.input.input import Label
 
@@ -153,8 +153,6 @@ class Switch(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=MUTED)
 
 
 @ft.component
@@ -180,7 +178,7 @@ def _basic() -> ft.Control:
                 label_width=180,
                 on_toggle=set_digest,
             ).ui(),
-            _caption(
+            caption(
                 f"桌面通知：{'开' if desktop else '关'} · "
                 f"每周摘要：{'开' if digest else '关'}"
             ),
@@ -211,7 +209,7 @@ def _variants() -> ft.Control:
             ).ui(),
             Switch(label="自动更新（策略锁定）", value=True, disabled=True).ui(),
             Switch(label="云同步（仅管理员可改）", value=True, readonly=True).ui(),
-            _caption("禁用整行降灰、点不动；只读外观不变，点了滑块会弹回。"),
+            caption("禁用整行降灰、点不动；只读外观不变，点了滑块会弹回。"),
         ],
     )
 
@@ -252,7 +250,7 @@ def _linked() -> ft.Control:
                     ],
                 ),
             ),
-            _caption(
+            caption(
                 f"总开关：{'开' if master else '关'} · "
                 f"邮件：{'开' if email else '关'} · "
                 f"短信：{'开' if sms else '关'}"

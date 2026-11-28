@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, overlay
 
 __all__ = ["Loading"]
@@ -71,8 +71,6 @@ class Loading(ft.ProgressRing):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 def _muted(text: str) -> ft.Control:
@@ -108,10 +106,10 @@ def _inline() -> ft.Control:
                     Loading(size_name="small"),
                     Loading(),
                     Loading(size_name="large"),
-                    _caption("small 20 · normal 32 · large 48"),
+                    caption("small 20 · normal 32 · large 48"),
                 ],
             ),
-            _caption(
+            caption(
                 "一行文字旁边的转圈用 small：20px 与 14px 正文的行高接近，"
                 "不会把这一行顶高。"
             ),
@@ -137,7 +135,7 @@ def _block() -> ft.Control:
                     controls=[Loading(), _muted("正在加载组件清单…")],
                 ),
             ),
-            _caption(
+            caption(
                 "占位区的高度按真实内容预估：加载完成后布局不跳，"
                 "转圈换成列表时也不会把下面的内容顶走。"
             ),
@@ -169,7 +167,7 @@ def _skeleton() -> ft.Control:
                 ],
             ),
             ft.Column(spacing=SPACE["2"], controls=[_bone(), _bone(320)]),
-            _caption(
+            caption(
                 "骨架块用 on-surface 的 8%：形状照着真实内容画，"
                 "行数与宽度都对得上，换上去时几乎没有跳动。"
             ),

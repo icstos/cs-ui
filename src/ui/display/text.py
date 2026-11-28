@@ -26,7 +26,6 @@ from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, disabled_layer
 
 __all__ = [
     "SPECS",
-    "Header",
     "Header_1",
     "Header_2",
     "Header_3",
@@ -36,10 +35,7 @@ __all__ = [
     "Link",
     "Markdown",
     "Quote",
-    "SubHeader",
-    "SubTitle",
     "Text",
-    "Title",
 ]
 
 Text = ft.Text
@@ -95,10 +91,6 @@ class Header_1(ft.Text):
         _apply_heading(self, self._LEVEL)
 
 
-Title = Header_1
-Header = Header_1
-
-
 @ft.control
 class Header_2(ft.Text):
     """二级标题：28px / 700，用于分区。"""
@@ -107,10 +99,6 @@ class Header_2(ft.Text):
 
     def init(self):
         _apply_heading(self, self._LEVEL)
-
-
-SubTitle = Header_2
-SubHeader = Header_2
 
 
 @ft.control
@@ -477,38 +465,6 @@ def _heading_scale() -> ft.Control:
 
 
 @ft.component
-def _heading_article() -> ft.Control:
-    """放进文章里：标题与正文之间的留白靠外层 spacing，而不是给标题加 margin。"""
-    return ft.Container(
-        width=560,
-        content=ft.Column(
-            spacing=SPACE["2"],
-            controls=[
-                Header_2("变更日志"),
-                Text(
-                    "0.1.1 起，分页器的每页条数改为受控状态，切换条数会回到第 1 页。",
-                    size=FONT_SIZE["body"],
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                ),
-                ft.Container(height=SPACE["3"]),
-                Header_4("升级方式"),
-                Text(
-                    "把 Pagination 的 state 换成 PaginationState，回调不变。",
-                    size=FONT_SIZE["body"],
-                ),
-                ft.Container(height=SPACE["3"]),
-                Header_6("兼容性"),
-                Text(
-                    "旧的 data_per_page_nums 字段保留，语义不变。",
-                    size=FONT_SIZE["body"],
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                ),
-            ],
-        ),
-    )
-
-
-@ft.component
 def _heading_override() -> ft.Control:
     """同一级标题也可以换颜色或字重，但字号不要动 —— 层级靠字阶传达。"""
     return ft.Column(
@@ -681,10 +637,7 @@ Header_2("分区标题")        # 28 / 700 / 行高 1.366
 Header_3("小节标题")        # 24 / 600 / 行高 1.438
 Header_4("段落组标题")      # 20 / 600 / 行高 1.510
 Header_5("卡片标题")        # 16 / 600 / 行高 1.582
-Header_6("最小一级")        # 14 / 600 / 行高 1.618
-
-# 别名：Title / Header → Header_1，SubTitle / SubHeader → Header_2
-SubTitle("仍然指向二级标题")"""
+Header_6("最小一级")        # 14 / 600 / 行高 1.618"""
 
 _QUOTE_CODE = """Quote("引文正文，可以多行。", attribution="出处 · 作者")
 
@@ -841,10 +794,6 @@ _HEADING_SPEC = Spec(
             "H5 / H6",
             "16px 与 14px，字重 600；最贴近正文的两档，H6 与正文同号只靠字重区分。",
         ),
-        (
-            "别名",
-            "Title / Header 指向 H1，SubTitle / SubHeader 指向 H2。",
-        ),
     ],
     when=[
         "页面、分区、小节需要一眼可辨的三级结构",
@@ -862,11 +811,6 @@ _HEADING_SPEC = Spec(
             _heading_scale,
             hint="从 36px 到 16px，字号与字重成对下降；右侧标出实际像素。",
             code=_HEADING_CODE,
-        ),
-        Example(
-            "放进文章",
-            _heading_article,
-            hint="标题与正文的距离由外层 spacing 决定，标题自己不背 margin。",
         ),
         Example(
             "覆盖颜色与字重",
@@ -896,10 +840,6 @@ _HEADING_SPEC = Spec(
         warn(
             "H6 与正文同为 14px，只靠 600 的字重区分。正文很长时它会被读成「加粗的"
             "一段」，需要明确层级就退回 H5。"
-        ),
-        tip(
-            "别名是同一个类（Title is Header_1），改一处的默认字重，别名一起变 —— "
-            "不要给别名再包一层子类。"
         ),
     ],
     tags=("标题", "heading", "h1", "h2", "title", "字阶"),

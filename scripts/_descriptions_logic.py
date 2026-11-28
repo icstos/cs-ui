@@ -1,7 +1,7 @@
 """Descriptions 纯逻辑单测（不需要窗口）。
 
 覆盖：列打包与末行补齐、span 夹取、横 / 纵两种排布的控件结构（边框只画右/下、
-标签格底色、控件值不被拉满）、尺寸档位与别名、冒号规则、空数据与多种入参写法。
+标签格底色、控件值不被拉满）、尺寸档位、冒号规则、空数据与多种入参写法。
 
 用法::
 
@@ -182,8 +182,9 @@ check(
 section("尺寸与入参")
 check("默认档位内边距", (Descriptions()._pad_h, Descriptions()._pad_v), (12, 8))
 check("small 档位内边距", (Descriptions(size="small")._pad_h, Descriptions(size="small")._pad_v), (8, 5))
-check("Element 的 mini 别名", Descriptions(size="mini")._pad_h, 8)
-check("Element 的 medium 别名", Descriptions(size="medium")._pad_h, 12)
+check("旧 mini 不再映射到 small", Descriptions(size="mini")._pad_h, 12)
+check("medium 按默认档位处理", Descriptions(size="medium")._pad_h, 12)
+check("旧 large 按默认档位处理", Descriptions(size="large")._pad_h, 12)
 check("非法档位兜底 default", Descriptions(size="huge")._pad_h, 12)
 check("字典入参", Descriptions(items=[{"label": "a", "value": "b"}])._items[0].value, "b")
 check("二元组入参", Descriptions(items=[("a", "b")])._items[0].label, "a")

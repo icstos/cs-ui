@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.styles import INPUT_RADIUS, outline_input
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, SPACE
@@ -164,8 +164,6 @@ class SelectBox(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -182,7 +180,7 @@ def _basic() -> ft.Control:
                 width=220,
                 on_change=lambda e: set_city(e.control.value),
             ).ui(),
-            _caption(f"当前值：{city or '未选'}（可直接输入关键字筛选）"),
+            caption(f"当前值：{city or '未选'}（可直接输入关键字筛选）"),
         ],
     )
 
@@ -218,7 +216,7 @@ def _many() -> ft.Control:
                 width=240,
                 on_change=lambda e: set_region(e.control.value),
             ).ui(),
-            _caption(f"提交的值：{region or '未选'}（显示文本不进 value）"),
+            caption(f"提交的值：{region or '未选'}（显示文本不进 value）"),
         ],
     )
 
@@ -250,7 +248,7 @@ def _disabled_and_empty() -> ft.Control:
                 on_change=lambda e: set_project(e.control.value),
             ).ui(),
             ft.Button(content="清空负责项目", on_click=clear),
-            _caption(f"禁用项的值仍可读：{dept.value}；空态：{project or '未选'}"),
+            caption(f"禁用项的值仍可读：{dept.value}；空态：{project or '未选'}"),
         ],
     )
 

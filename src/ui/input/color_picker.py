@@ -58,12 +58,12 @@ from dataclasses import dataclass
 import flet as ft
 from flet import canvas as fcanvas
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_OPEN
 from ui.core.styles import outline_input
-from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS
+from ui.core.tokens import ICON_SIZE, RADIUS
 from ui.input.input import Label
 from ui.input.panel_field import (
     DISABLED_FG,
@@ -1467,12 +1467,7 @@ class ColorPicker(PanelField, Label):
 # 独立运行：组件介绍 + 示例 + API
 # ---------------------------------------------------------------------------
 def _caption(text: str) -> ft.Control:
-    return ft.Text(
-        text,
-        size=FONT_SIZE["small"],
-        color=ft.Colors.ON_SURFACE_VARIANT,
-        style=ft.TextStyle(height=1.6),
-    )
+    return caption(text, height=1.6)
 
 
 @ft.component

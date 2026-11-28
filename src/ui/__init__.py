@@ -38,16 +38,13 @@ from .version import require_flet as require_flet
 ft = flet
 
 # 版本守卫：装错 flet 时把问题说清楚，而不是在若干层之后抛 AttributeError。
-# 这里用 ``strict=False`` —— 跨版本系列只警告不中断（同系列补丁版行为一致），
-# 需要硬门槛的应用自己调 ``require_flet()``。
-require_flet(strict=False)
+require_flet()
 
 #: ui 自己的子模块（``ui.layout`` 等）。必须显式登记：flet 的 ``__all__`` 里也有
 #: 同名项（``icons`` / ``padding`` …），不能靠「flet 没有再试子模块」判定。
 _SUBMODULES: tuple[str, ...] = (
     "app",
     "chart",
-    "cli",
     "core",
     "display",
     "feedback",

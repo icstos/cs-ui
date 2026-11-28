@@ -18,8 +18,7 @@ from typing import Any
 from ui_mcp import aliases, docs, examples, introspect, paths
 
 #: 索引的输入：任一文件比 ``api.json`` 新，索引就算过期。
-#: ``examples/**`` 必须整目录盯住 —— 示例早已从单个 demo.py 拆成 test_*.py，
-#: 只盯 ``examples/demo.py``（那个文件已经不存在）等于没盯。
+#: ``examples/**`` 必须整目录盯住，新增或删除示例都要让索引失效。
 WATCHED_GLOBS = (
     "src/ui/**/*.py",
     "examples/**/*.py",
@@ -58,7 +57,7 @@ def build(
         for entry in api[bucket]
     }
 
-    # 中文别名：手写表 + 源码里的别名（`Title = Header_1`）
+    # 中文别名：手写表 + 源码里的别名
     for bucket in ("components", "types", "functions", "enums", "constants"):
         for entry in api[bucket]:
             extra = aliases.for_name(entry["name"])

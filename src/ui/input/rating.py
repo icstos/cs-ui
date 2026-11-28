@@ -35,10 +35,9 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    FONT_SIZE,
     ICON_SIZE,
     SPACE,
     disabled_layer,
@@ -265,8 +264,6 @@ class Rating(ft.Row):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=MUTED)
 
 
 def _score_text(score: float) -> str:
@@ -287,7 +284,7 @@ def _basic() -> ft.Control:
                 on_change=set_score,
                 on_preview=set_preview,
             ),
-            _caption(f"当前评分：{_score_text(score)}（点同一颗星可取消）"),
+            caption(f"当前评分：{_score_text(score)}（点同一颗星可取消）"),
         ],
     )
 
@@ -307,7 +304,7 @@ def _half() -> ft.Control:
                 on_change=set_score,
                 on_preview=set_preview,
             ),
-            _caption(f"当前评分：{_score_text(score)}（precision=0.5）"),
+            caption(f"当前评分：{_score_text(score)}（precision=0.5）"),
         ],
     )
 
@@ -319,7 +316,7 @@ def _readonly() -> ft.Control:
         spacing=SPACE["2"],
         controls=[
             Rating(value=4.5, precision=0.5, readonly=True),
-            _caption("综合评分 4.5 / 5，来自 128 条评价（只读）"),
+            caption("综合评分 4.5 / 5，来自 128 条评价（只读）"),
         ],
     )
 

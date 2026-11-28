@@ -36,7 +36,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.constants import StyleType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.tokens import (
     FONT_SIZE,
@@ -290,8 +290,6 @@ class Message:
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -322,7 +320,7 @@ def _semantics() -> ft.Control:
                     for label, text, style in _SEMANTIC_DEMOS
                 ],
             ),
-            _caption(
+            caption(
                 "点任意一个：提示从顶部居中落下，3 秒后自己走开；"
                 "期间鼠标停在上面会暂停计时。"
             ),
@@ -364,7 +362,7 @@ def _close_and_merge() -> ft.Control:
                     Button("全部关闭", on_click=lambda _e: Message.close_all(page)),
                 ],
             ),
-            _caption(
+            caption(
                 "duration=0 的提示不会自己走，所以必须给关闭按钮；"
                 "grouping 把内容与类型都相同的合并成「×3」，计时也重新开始。"
             ),
@@ -390,7 +388,7 @@ def _long_text() -> ft.Control:
                     page
                 ),
             ),
-            _caption("360 的定宽让多行提示折行；图标跟着文本块垂直居中，不贴第一行。"),
+            caption("360 的定宽让多行提示折行；图标跟着文本块垂直居中，不贴第一行。"),
         ],
     )
 

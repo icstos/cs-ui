@@ -56,7 +56,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.config import logger
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block
 from ui.core.i18n import t, use_t
 from ui.core.theme import use_theme
@@ -287,14 +287,8 @@ class Carousel:
             self.on_change(old, target)
 
     def _repaint(self) -> None:
-        """请求重绘。
-
-        名字**不能**叫 ``_notify``：``@ft.observable`` 自己注入了
-        ``_notify(name)``，覆盖了会在构造期直接 ``TypeError``。
-        """
-        notify = getattr(self, "notify", None)
-        if callable(notify):
-            notify()
+        """请求重绘；不能叫 ``_notify``，那是 observable 注入的方法。"""
+        self.notify()
 
     def _hover_matters(self) -> bool:
         """悬停状态会不会影响画面 —— 不影响就别挂监听，省一轮重绘。"""
@@ -679,8 +673,8 @@ def _deck(count: int) -> list[ft.Control]:
     return [_sample(i, title, sub) for i, (title, sub) in enumerate(_CARDS[:count])]
 
 
-def _caption(text: str) -> ft.Text:
-    return ft.Text(text, size=FONT_SIZE["caption"], color=_MUTED)
+def _caption(text: str) -> ft.Control:
+    return caption(text, size=FONT_SIZE["caption"])
 
 
 @ft.component

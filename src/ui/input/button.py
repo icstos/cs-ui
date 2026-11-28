@@ -21,7 +21,7 @@ from dataclasses import field
 import flet as ft
 
 from ui.core.constants import ButtonShape, StyleType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,
@@ -182,8 +182,6 @@ class Button(ft.Button):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -214,7 +212,7 @@ def _variants() -> ft.Control:
                     ),
                 ],
             ),
-            _caption("实底只有一个；描边用于并列的次要动作；文字按钮不抢任何注意力。"),
+            caption("实底只有一个；描边用于并列的次要动作；文字按钮不抢任何注意力。"),
         ],
     )
 
@@ -225,7 +223,7 @@ def _icons_sizes() -> ft.Control:
     return ft.Column(
         spacing=16,
         controls=[
-            _caption("28 / 36 / 44 三档，内边距同步调整"),
+            caption("28 / 36 / 44 三档，内边距同步调整"),
             ft.Row(
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -247,7 +245,7 @@ def _icons_sizes() -> ft.Control:
                     ),
                 ],
             ),
-            _caption("图标在左（flet 只提供前导图标）；纯图标按钮记得给 tooltip"),
+            caption("图标在左（flet 只提供前导图标）；纯图标按钮记得给 tooltip"),
             ft.Row(
                 spacing=12,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -310,7 +308,7 @@ def _states() -> ft.Control:
                     Button("禁用文字按钮", disabled=True),
                 ],
             ),
-            _caption("点「保存」看加载态；右边两个是禁用态，颜色随主题自动变灰。"),
+            caption("点「保存」看加载态；右边两个是禁用态，颜色随主题自动变灰。"),
         ],
     )
 

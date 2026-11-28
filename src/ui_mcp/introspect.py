@@ -181,10 +181,6 @@ def _enum_value(value: Any, limit: int = 5) -> str:
     return default_str(value, 60) or str(value)
 
 
-def _short_module(module: str) -> str:
-    return module.rsplit(".", 1)[-1] if module else ""
-
-
 # ---------------------------------------------------------------------------
 # 类内省
 # ---------------------------------------------------------------------------
@@ -417,19 +413,15 @@ def _describe_callable(name: str, func: Any, is_method: bool = False) -> dict[st
     return entry
 
 
-def _base_key(base: type, ui_class_names: set[str]) -> str:
-    """基类键：ui 内部用裸类名，外部用 ``包名.类名``。
-
-    不能只按"类名是否出现在 ui 里"判断 —— cs-ui 的 ``Button`` 与
-    ``flet.Button`` 同名，只看名字会把外部基类误认成自家兄弟类。
-    """
+def _base_key(base: type) -> str:
+    """基类键：ui 内部用裸类名，外部用 ``包名.类名``。"""
     module = base.__module__ or ""
     if module.split(".")[0] == "ui":
         return base.__name__
     return f"{module.split('.')[0]}.{base.__name__}"
 
 
-def _bases_of(cls: type, ui_class_names: set[str]) -> list[str]:
+def _bases_of(cls: type) -> list[str]:
     keys = []
     for base in cls.__bases__:
         if base is object:
@@ -440,7 +432,7 @@ def _bases_of(cls: type, ui_class_names: set[str]) -> list[str]:
             continue
         if base.__name__ in ("Observable", "BaseControl", "object"):
             continue
-        keys.append(_base_key(base, ui_class_names))
+        keys.append(_base_key(base))
     return keys
 
 
@@ -489,7 +481,6 @@ def describe_class(
     cls: type,
     *,
     module: str,
-    ui_class_names: set[str],
     exported: bool,
     category: list[str],
 ) -> dict[str, Any]:
@@ -532,7 +523,7 @@ def describe_class(
     properties = [e for e in instance_fields if not _is_event_field(e)]
     events = [e for e in instance_fields if _is_event_field(e)]
 
-    bases = _bases_of(cls, ui_class_names)
+    bases = _bases_of(cls)
 
     notes = []
     pattern_note = _pattern_note(kind, cls.__name__)
@@ -625,20 +616,14 @@ def build_meta(module_count: int, counts: dict[str, int]) -> dict[str, Any]:
 
 def scan() -> dict[str, Any]:
     """扫描 ``ui`` 包，返回完整索引字典。"""
-    import ui
     import flet as ft  # noqa: F401  (确保 ft 已导入，供 _classify 使用)
+
+    import ui
 
     module_names = _ui_module_names()
     modules = [m for m in (_import(n) for n in module_names) if m is not None]
     packages = _module_packages(modules)
     exported_names = set(dir(ui))
-
-    # 先收集 ui 自己声明的类名，供基类键解析用
-    ui_class_names: set[str] = set()
-    for mod in modules:
-        for name, obj in vars(mod).items():
-            if inspect.isclass(obj) and getattr(obj, "__module__", "") == mod.__name__:
-                ui_class_names.add(name)
 
     components: list[dict[str, Any]] = []
     types_: list[dict[str, Any]] = []
@@ -657,9 +642,8 @@ def scan() -> dict[str, Any]:
             if getattr(obj, "__module__", "") != mod.__name__:
                 continue  # 别把 re-export 进来的 flet 符号算成自研组件
 
-            # 同一个对象绑了多个名字（`Title = Header_1`、`SubHeader = Header_2`、
-            # `RadioGroup = Radio`）时，只留一条，其余记为别名 —— 否则一次扫描
-            # 会产出三份 Header_1，搜出来还以为有三个不同的组件。
+            # 同一个对象绑了多个名字时，只留一条，其余记为别名 —— 否则一次扫描
+            # 会产出多份同名组件，搜出来还以为有多个不同组件。
             existing = seen_objects.get(id(obj))
             if existing is not None:
                 if name != existing["name"] and name not in existing.setdefault("aliases", []):
@@ -670,7 +654,6 @@ def scan() -> dict[str, Any]:
                 entry = describe_class(
                     obj,
                     module=mod.__name__,
-                    ui_class_names=ui_class_names,
                     exported=name in exported_names,
                     category=category,
                 )

@@ -1,6 +1,6 @@
-"""CS UI Demo 真机 UI 探针（一次性驱动脚本）。
+"""CS UI 真机 UI 探针（一次性驱动脚本）。
 
-在一次执行内完成：启动 examples/demo.py → 定位窗口 → 抢前台 →
+在一次执行内完成：启动指定应用 → 定位窗口 → 抢前台 →
 按给定逻辑坐标点击 → PrintWindow 截图存档。
 
 用法::
@@ -75,7 +75,7 @@ gdi32.GetDIBits.argtypes = [
 ]
 
 
-TITLE = "CS UI Demo"
+TITLE = "cs-ui · 用 Python 构建桌面界面"
 SWP_SHOWWINDOW = 0x0040
 SWP_NOSIZE = 0x0001
 HWND_TOP = 0
@@ -338,7 +338,7 @@ def main() -> None:
     )
     parser.add_argument("--boot", type=float, default=6.0, help="启动后等待秒数")
     parser.add_argument("--out", default=str(ROOT / "output/_probe/probe.png"))
-    parser.add_argument("--app", default=str(ROOT / "examples" / "demo.py"))
+    parser.add_argument("--app", default=str(ROOT / "docs" / "main.py"))
     parser.add_argument("--title", default=TITLE)
     parser.add_argument("--keep", action="store_true", help="保留进程（调试用）")
     parser.add_argument(

@@ -56,9 +56,9 @@ for active, want in (
 check("空数据当前步为 -1", Step()._current, -1)
 
 # ---------------------------------------------------------------------------
-section("状态推导：显式覆盖与别名")
-pinned = Step(steps=[StepItem("a", status="fail"), StepItem("b")], active=0)
-check("status='fail' 归一为 error", pinned._status(0), "error")
+section("状态推导：显式覆盖与非法值")
+pinned = Step(steps=[StepItem("a", status="error"), StepItem("b")], active=0)
+check("status='error' 保持显式状态", pinned._status(0), "error")
 check("未钉死的仍按 active 推导", pinned._status(1), "wait")
 
 swapped = Step(steps=ITEMS, active=1, process_status="error", finish_status="error")
@@ -68,8 +68,10 @@ check("finish_status 可整体改写", swapped._status(0), "error")
 bogus = Step(steps=ITEMS, active=1, process_status="nonsense")
 check("非法状态名回落 process", bogus._status(1), "process")
 
-check("status='success' 归一为 finish",
-      Step(steps=[StepItem("a", status="success")], active=0)._status(0), "finish")
+check("旧 status='fail' 不再映射，回落 process",
+      Step(steps=[StepItem("a", status="fail")], active=0)._status(0), "process")
+check("旧 status='success' 不再映射，回落 process",
+      Step(steps=[StepItem("a", status="success")], active=0)._status(0), "process")
 
 # ---------------------------------------------------------------------------
 section("连接线：只给走过的段上色")

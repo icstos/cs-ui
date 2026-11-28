@@ -17,7 +17,7 @@ from pathlib import Path
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import ICON_SIZE
 
 __all__ = ["Image", "ImgView"]
@@ -102,15 +102,11 @@ _SAMPLE = (
 _MISSING = "cover-not-found.png"
 
 
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-
-
 def _tile(image: ft.Control, label: str) -> ft.Control:
     return ft.Column(
         spacing=8,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        controls=[image, _caption(label)],
+        controls=[image, caption(label)],
     )
 
 
@@ -200,7 +196,7 @@ def _broken() -> ft.Control:
                     size=ICON_SIZE["2xl"],
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
-                _caption("图还没上传"),
+                caption("图还没上传"),
             ],
         ),
     )

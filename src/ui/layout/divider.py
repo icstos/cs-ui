@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import FONT_SIZE
 
 __all__ = ["Divider", "VerticalDivider"]
@@ -33,8 +33,6 @@ class VerticalDivider(ft.VerticalDivider):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=12, color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -43,11 +41,11 @@ def _horizontal() -> ft.Control:
     return ft.Column(
         spacing=10,
         controls=[
-            _caption("默认：1px 线，上下各留 16px"),
+            caption("默认：1px 线，上下各留 16px"),
             Divider(),
-            _caption("两端缩进 24px：线和正文左边缘对齐"),
+            caption("两端缩进 24px：线和正文左边缘对齐"),
             Divider(leading_indent=24, trailing_indent=24),
-            _caption("2px + 圆角：只在需要强调分段时用"),
+            caption("2px + 圆角：只在需要强调分段时用"),
             Divider(thickness=2, radius=2),
         ],
     )
@@ -85,7 +83,7 @@ def _labeled() -> ft.Control:
                     Divider(expand=1),
                 ],
             ),
-            _caption("两侧各 expand=1，文字自然落在中间；换语言、换字号都不用重算。"),
+            caption("两侧各 expand=1，文字自然落在中间；换语言、换字号都不用重算。"),
         ],
     )
 

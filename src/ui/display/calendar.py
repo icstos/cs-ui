@@ -49,7 +49,7 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.format import (
     calendar_title,
     first_weekday,
@@ -299,15 +299,8 @@ class Calendar:
     # 内部工具
     # ==================================================================
     def _repaint(self) -> None:
-        """请求重绘。
-
-        名字**不能**叫 ``_notify``：``@ft.observable`` 自己注入了
-        ``_notify(name)``，用它做属性变更通知（签名不同，覆盖了会直接
-        ``TypeError``）。
-        """
-        notify = getattr(self, "notify", None)
-        if callable(notify):
-            notify()
+        """请求重绘；不能叫 ``_notify``，那是 observable 注入的方法。"""
+        self.notify()
 
     def _panel_changed(self) -> None:
         if self.on_panel_change is not None:
@@ -718,8 +711,8 @@ _EVENTS: dict[_dt.date, str] = {
 }
 
 
-def _caption(text: str) -> ft.Text:
-    return ft.Text(text, size=FONT_SIZE["caption"], color=_MUTED)
+def _caption(text: str) -> ft.Control:
+    return caption(text, size=FONT_SIZE["caption"])
 
 
 def _badge(label: str) -> ft.Control:

@@ -147,8 +147,7 @@ def active_family() -> str:
 def apply_fonts(page: ft.Page, family: str | None = None) -> str:
     """记录页面平台并返回正文字体族，不注册字体资源。
 
-    保留旧函数名以兼容现有调用。系统字体由操作系统提供，因此本函数只记录当前
-    平台；``family`` 可用于返回应用显式指定的字体。
+    系统字体由操作系统提供；``family`` 可用于返回应用显式指定的字体。
     """
     global _platform
     _platform = (

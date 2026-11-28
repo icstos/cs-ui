@@ -27,7 +27,7 @@ from pathlib import Path
 import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.styles import outline_input
 from ui.core.tokens import (
     FONT_SIZE,
@@ -367,8 +367,6 @@ class Input(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -398,7 +396,7 @@ def _basic() -> ft.Control:
         controls=[
             username.ui(),
             password.ui(),
-            _caption(
+            caption(
                 f"用户名「{username.value or ''}」 · 密码 {len(str(password.value or ''))} 位"
             ),
         ],
@@ -455,7 +453,7 @@ def _affixes() -> ft.Control:
                     ".com", size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT
                 ),
             ),
-            _caption("前缀写协议或图标；后缀只做展示与清空，不进入 value。"),
+            caption("前缀写协议或图标；后缀只做展示与清空，不进入 value。"),
         ],
     )
 
@@ -518,7 +516,7 @@ def _validation() -> ft.Control:
             ft.Row(
                 controls=[ft.Button(content="重置", on_click=reset)],
             ),
-            _caption("失焦或回车才校验：空值报「请填写邮箱」，缺域名报格式错误。"),
+            caption("失焦或回车才校验：空值报「请填写邮箱」，缺域名报格式错误。"),
         ],
     )
 

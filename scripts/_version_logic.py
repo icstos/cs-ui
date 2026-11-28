@@ -1,7 +1,7 @@
 """版本判定纯逻辑断言（不启窗口）。
 
-覆盖：版本串解析（含预发布 / 垃圾输入）、受支持范围判定、跨系列硬失败与
-同系列补丁版降级为警告、依赖上界生成。
+覆盖：版本串解析（含预发布 / 垃圾输入）、受支持范围判定、跨系列与低于下限硬失败、
+依赖上界生成。
 
 真机上的观感与启动耗时属于渲染期，交给 smoke_test 与探针。
 
@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import sys
 import tomllib
-import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -39,21 +38,17 @@ def check(name: str, got: object, want: object) -> None:
 def gate(text: str) -> tuple[str, str]:
     """把守卫跑一遍，返回 (结论, 完整提示语)。
 
-    结论取值：``ok`` / ``warn`` / ``error``。返回**完整**文本而不是首行 ——
+    结论取值：``ok`` / ``error``。返回**完整**文本而不是首行 ——
     "照着做"的安装命令在第二行，只比首行会漏掉它。
     """
     original = v.FLET_VERSION
     v.FLET_VERSION = text
     try:
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            try:
-                v.require_flet()
-            except ImportError as exc:
-                return "error", str(exc)
-            if caught:
-                return "warn", str(caught[0].message)
-            return "ok", ""
+        try:
+            v.require_flet()
+        except ImportError as exc:
+            return "error", str(exc)
+        return "ok", ""
     finally:
         v.FLET_VERSION = original
 
@@ -76,9 +71,9 @@ print()
 print("=== 守卫：本系列 ===")
 check("当前受支持版本放行", gate(v.FLET_MIN)[0], "ok")
 check("更高补丁版放行", gate("1.1.9")[0], "ok")
-check("旧下限降级为警告", gate("1.1.3")[0], "warn")
-check("低于下限只警告", gate("1.1.0")[0], "warn")
-check("警告里带当前下限", v.FLET_MIN in gate("1.1.0")[1], True)
+check("旧下限硬失败", gate("1.1.3")[0], "error")
+check("低于下限硬失败", gate("1.1.0")[0], "error")
+check("错误里带当前下限", v.FLET_MIN in gate("1.1.0")[1], True)
 
 print()
 print("=== 守卫：跨系列 ===")

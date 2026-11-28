@@ -25,8 +25,8 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.constants import LayoutType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.tokens import FONT_SIZE, SPACE
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.tokens import SPACE
 from ui.input.input import Label
 
 __all__ = ["RangeSlider", "Slider"]
@@ -247,8 +247,6 @@ class RangeSlider(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=MUTED)
 
 
 @ft.component
@@ -269,7 +267,7 @@ def _basic() -> ft.Control:
         spacing=10,
         controls=[
             slider.ui(),
-            _caption(f"当前音量 {volume:.0f}%"),
+            caption(f"当前音量 {volume:.0f}%"),
         ],
     )
 
@@ -302,9 +300,9 @@ def _steps() -> ft.Control:
         spacing=12,
         controls=[
             stepped.ui(),
-            _caption(f"当前第 {level:.0f} 档（divisions=5，拖动会吸附到整数档）"),
+            caption(f"当前第 {level:.0f} 档（divisions=5，拖动会吸附到整数档）"),
             locked.ui(),
-            _caption("亮度按策略锁定：降灰、拖不动，值仍然是 40%"),
+            caption("亮度按策略锁定：降灰、拖不动，值仍然是 40%"),
         ],
     )
 
@@ -334,7 +332,7 @@ def _range() -> ft.Control:
         spacing=10,
         controls=[
             price.ui(),
-            _caption(f"¥{start:.0f} — ¥{end:.0f}（两端不会交叉）"),
+            caption(f"¥{start:.0f} — ¥{end:.0f}（两端不会交叉）"),
         ],
     )
 

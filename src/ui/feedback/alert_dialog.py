@@ -32,7 +32,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.constants import StyleType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, scrim
 from ui.input.button import Button
@@ -221,8 +221,6 @@ def show_alert_dialog(page: ft.Page, alert_dialog: ft.AlertDialog):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -248,7 +246,7 @@ def _confirm() -> ft.Control:
                 plain=True,
                 on_click=open_dialog,
             ),
-            _caption(result or "点按钮：标题条染色、正文一行，底部「取消 / 确定」。"),
+            caption(result or "点按钮：标题条染色、正文一行，底部「取消 / 确定」。"),
         ],
     )
 
@@ -277,7 +275,7 @@ def _danger() -> ft.Control:
                 plain=True,
                 on_click=open_dialog,
             ),
-            _caption(
+            caption(
                 result
                 or "红色只出现在标题条、图标和确定按钮上：整框染红会让人先看见颜色，"
                 "后看见字。"
@@ -324,7 +322,7 @@ def _custom_content() -> ft.Control:
         spacing=12,
         controls=[
             Button("打开自定义正文", plain=True, on_click=open_dialog),
-            _caption(result or "content 自己带内边距与排版，组件只负责外壳与按钮。"),
+            caption(result or "content 自己带内边距与排版，组件只负责外壳与按钮。"),
         ],
     )
 

@@ -41,7 +41,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, disabled_layer, state_layer
 from ui.input.input import Label
@@ -546,8 +546,6 @@ class NumberInput(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -576,7 +574,7 @@ def _stepper() -> ft.Control:
         controls=[
             qty.ui(),
             duration.ui(),
-            _caption(
+            caption(
                 f"数量 {qty.value} 件 · 时长 {duration.display_text} 时"
                 "（只落在 0.5 的网格上）"
             ),
@@ -616,7 +614,7 @@ def _precision() -> ft.Control:
         controls=[
             price.ui(),
             percent.ui(),
-            _caption(
+            caption(
                 f"{price.display_text} 元 · {percent.value}% —— 在「完成度」里输入 1000，"
                 "失焦或回车后会被夹到 100"
             ),
@@ -638,7 +636,7 @@ def _readonly() -> ft.Control:
         controls=[
             frozen.ui(),
             off.ui(),
-            _caption(
+            caption(
                 f"只读 {frozen.value}（可点加减、不能键入） · 禁用 {off.value}（全不可用）"
             ),
         ],

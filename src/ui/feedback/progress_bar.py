@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE, semantic_text
 
 __all__ = ["ProgressBar"]
@@ -61,8 +61,6 @@ class ProgressBar(ft.ProgressBar):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 def _label(text: str) -> ft.Control:
@@ -106,7 +104,7 @@ def _determinate() -> ft.Control:
                 label="{value}%",
                 on_change=on_change,
             ),
-            _caption("整数按百分比解释：0 是空条、100 是满格，1 就是 1%。"),
+            caption("整数按百分比解释：0 是空条、100 是满格，1 就是 1%。"),
         ],
     )
 
@@ -119,7 +117,7 @@ def _indeterminate() -> ft.Control:
         controls=[
             _label("正在连接服务器…"),
             ProgressBar(),
-            _caption(
+            caption(
                 "progress=None：一段来回滑动的动画，不表达进度。"
                 "既然不知道还要多久，就别在旁边写百分比。"
             ),
@@ -136,7 +134,7 @@ def _semantic_colors() -> ft.Control:
             _tone("主色 · 默认", 42, None),
             _tone("成功 · 已完成", 100, semantic_text("success")),
             _tone("警告 · 接近配额", 86, semantic_text("warning")),
-            _caption(
+            caption(
                 "color 只改前景，轨道自动取同色的 15%；"
                 "亮色与深色主题下都不会出现一条突兀的灰底。"
             ),

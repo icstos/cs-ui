@@ -71,7 +71,6 @@ HIDDEN = ft.Colors.TRANSPARENT
 
 #: 步骤状态：``wait`` 未开始 / ``process`` 进行中 / ``finish`` 已完成 / ``error`` 出错。
 STATUSES = ("wait", "process", "finish", "error")
-STATUS_ALIASES = {"fail": "error", "success": "finish"}
 
 #: 状态 → 文字色（``finish`` 落回常规前景色）。
 TEXT_COLORS: dict[str, ft.ColorValue] = {
@@ -89,8 +88,8 @@ class StepItem:
         title: 步骤标题（一句话说清这一步做什么）。
         description: 次要说明，显示在标题下方。
         icon: 圆点里的图标。不给时按状态自动取：已完成对勾、出错叉、其余用序号。
-        status: 钉死该步状态（``wait`` / ``process`` / ``finish`` / ``error``，
-            也接受 ``fail`` / ``success``），不给则跟随 :attr:`Step.active` 推导。
+        status: 钉死该步状态（``wait`` / ``process`` / ``finish`` / ``error``），
+            不给则跟随 :attr:`Step.active` 推导。
     """
 
     title: str
@@ -475,11 +474,10 @@ def _as_item(raw: StepItem | dict[str, Any]) -> StepItem:
 
 
 def _norm_status(value: str | None) -> str | None:
-    """归一状态名：``fail`` → ``error``、``success`` → ``finish``；非法返回 ``None``。"""
+    """非法状态返回 ``None``。"""
     if not value:
         return None
-    name = STATUS_ALIASES.get(value, value)
-    return name if name in STATUSES else None
+    return value if value in STATUSES else None
 
 
 def _default_icon(status: str) -> ft.IconData | None:

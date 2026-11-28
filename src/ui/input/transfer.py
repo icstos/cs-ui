@@ -77,7 +77,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block, empty_line
 from ui.core.i18n import t, use_t
 from ui.core.styles import outline_input
@@ -433,14 +433,8 @@ class Transfer(Label):
             self.on_select_change(self.picked("left"), self.picked("right"))
 
     def _repaint(self) -> None:
-        """请求重绘。
-
-        名字**不能**叫 ``_notify``：``@ft.observable`` 自己注入了
-        ``_notify(name)`` 做属性变更通知（签名不同，覆盖了会直接 ``TypeError``）。
-        """
-        notify = getattr(self, "notify", None)
-        if callable(notify):
-            notify()
+        """请求重绘；不能叫 ``_notify``，那是 observable 注入的方法。"""
+        self.notify()
 
     def _hover_row(self, key: str, on: bool) -> None:
         """悬停换行才重绘：划一列会有几十次 enter/exit。"""
@@ -867,15 +861,11 @@ _FIELDS = [
 ]
 
 
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
-
-
 @ft.component
 def _echo(tr: Transfer) -> ft.Control:
     """回显 target_keys：右侧看得见顺序，这一行看得见值。"""
     titles = "、".join(item.title for item in tr.selected_items)
-    return _caption(f"已选 {len(tr.target_keys)} 项：{titles or '空'}")
+    return caption(f"已选 {len(tr.target_keys)} 项：{titles or '空'}")
 
 
 @ft.component

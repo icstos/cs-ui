@@ -504,14 +504,8 @@ class Menu:
     # 内部：归一与查找
     # ------------------------------------------------------------------
     def _repaint(self) -> None:
-        """请求重绘。
-
-        名字**不能**叫 ``_notify``：``@ft.observable`` 自己注入了 ``_notify(name)``，
-        覆盖了会在构造期直接 ``TypeError``。
-        """
-        notify = getattr(self, "notify", None)
-        if callable(notify):
-            notify()
+        """请求重绘；不能叫 ``_notify``，那是 observable 注入的方法。"""
+        self.notify()
 
     def _effective_expanded(self, path: Sequence[str] | None = None) -> tuple[str, ...]:
         """真正生效的展开集合：``expanded_keys`` + 选中项的祖先链。

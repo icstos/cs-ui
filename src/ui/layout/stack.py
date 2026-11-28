@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
 
 __all__ = ["Stack"]
@@ -41,8 +41,6 @@ class Stack(ft.Stack):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _hero() -> ft.Control:
@@ -97,7 +95,7 @@ def _overlay() -> ft.Control:
                     ),
                 ],
             ),
-            _caption(
+            caption(
                 "前景卡片给了 left / bottom，就脱离了 alignment 自己贴角；"
                 "它不占位，所以背景仍然铺满整块。"
             ),
@@ -215,17 +213,17 @@ def _badge() -> ft.Control:
             ft.Column(
                 spacing=SPACE["2"],
                 controls=[
-                    _caption("clip_behavior = NONE"),
+                    caption("clip_behavior = NONE"),
                     _avatar(with_clip=False),
-                    _caption("角标完整"),
+                    caption("角标完整"),
                 ],
             ),
             ft.Column(
                 spacing=SPACE["2"],
                 controls=[
-                    _caption("默认 HARD_EDGE"),
+                    caption("默认 HARD_EDGE"),
                     _avatar(with_clip=True),
-                    _caption("探出的那一角被切平"),
+                    caption("探出的那一角被切平"),
                 ],
             ),
         ],

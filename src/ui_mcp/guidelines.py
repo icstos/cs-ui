@@ -496,16 +496,15 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
 真机 / 截图（要开窗，分批跑）：
 
     python scripts/_ui_audit.py <module>        # 单模块渲染审计（输出 @@OK@@）
-    python scripts/smoke_test.py examples.test_form main --routes /,...
-    python scripts/_demo_route_probe.py         # 路由 + 关键控件归属
-    python scripts/_visual_check.py --pages HomePage GeneralPage
+    python scripts/smoke_test.py docs.main main --routes /,/docs/quickstart,/components
+    python scripts/_visual_check.py --routes /components/form/button /components/form/rating
 
 真机交互验证要按 PID 清场（`taskkill /F /T /PID`），**绝不** `taskkill /IM flet.exe`。
 截图坐标别靠肉眼估：界面缩略图与实际图像尺寸差 2 倍多，用
 `scripts/_locate.py` 按像素特征定位。
 
-Python 解释器用 `C:/Softwares/Python-V3.12.10.x64/python.exe`（或 `py -3.12`）；
-shell 里裸 `python` 指向另一个没装 flet 的版本。""",
+Python 解释器优先用 `py -3.12`；若 shell 里的 `python` 指向未安装 flet 的版本，
+改用明确的 Python 3.12 解释器路径。""",
     },
 ]
 

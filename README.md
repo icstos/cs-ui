@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-A component library for [Flet](https://flet.dev/): 74 components, a computed palette, and a
+A component library for [Flet](https://flet.dev/): 96 components, a computed palette, and a
 typographic law.
 
 ## Features
@@ -430,7 +430,7 @@ python scripts/check_all.py --stage visual  # real screenshots + grey-block dete
 
 | Check | What it protects |
 |---|---|
-| `ruff --select F821,F811,F841,F401` | undefined names / duplicates / unused locals and imports |
+| `ruff --select F821,F811,F841` | undefined names / duplicates / unused locals |
 | `audit_consistency.py` | raw colors, out-of-range sizes / icons / radii, odd padding, `OUTLINE` as text color, colors that break in dark mode, static color names |
 | `_tokens_logic.py` | token contract: one facade, monotonic scales, state layers in order, accent quartet sourced from `SEMANTIC` |
 | `_palette_logic.py` | palette contract: all 46 roles, 11 evenly spaced steps with no hue drift, 17 contrast pairs passing (8 seeds × 2 modes), equal weight across semantic colors |
@@ -439,7 +439,7 @@ python scripts/check_all.py --stage visual  # real screenshots + grey-block dete
 | `_responsive_logic.py` | breakpoints identical to `ResponsiveRow`, classes monotonic and boundary-closed-left, no repaint within a class, width limit takes `min()`, private fields never leak into the serialized tree |
 | `_*_logic.py` | per-component pure logic (state derivation, value bounds, callbacks, frozen-tree degradation) |
 | `_ui_mcp_logic.py` | MCP index contract: paradigm matches code, only base-module constants, same-name lookups resolvable, Chinese aliases never point at deleted symbols |
-| `_doc_check.py` | SPEC / examples / API completeness for 74 components (examples are actually executed) |
+| `_doc_check.py` | SPEC / examples / API completeness for 73 component pages (examples are actually executed) |
 | `gen_ui_registry.py --check` | `ui.__all__` and the registry do not drift |
 | `build_docs_i18n.py --check` | the three site locales stay in sync |
 
@@ -448,7 +448,7 @@ the hue changes; assert invariants such as "the lightness spread across four sem
 
 ## Docs site and examples
 
-The docs site is the example library: 74 components, each with runnable examples and an API table.
+The docs site is the example library: 73 component pages, each with runnable examples and an API table.
 
 ```bash
 python docs/main.py
@@ -471,7 +471,7 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 ```
 
 `examples/` holds minimal runnable hosts (`test_form.py` / `test_feedback.py` / `test_i18n.py` /
-`test_chart.py` …); `scripts/ui_demo.py` is the older single-file full demo.
+`test_chart.py` …).
 
 ## MCP server (ui-mcp)
 
@@ -485,7 +485,7 @@ files ship with the package; the server never imports `ui`:
 
 | Artifact | Contents |
 |---|---|
-| `data/api.json` | 96 components, 28 data classes, 185 functions, 8 enums, 52 token constants, plus member tables for 44 inherited external classes |
+| `data/api.json` | 96 components, 33 data classes, 204 functions, 8 enums, 52 token constants, plus member tables for 46 inherited external classes |
 | `data/examples.json` | `examples/` split by page + a real call snippet for every component |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 

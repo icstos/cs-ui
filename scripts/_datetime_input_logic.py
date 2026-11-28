@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -94,6 +95,13 @@ check("自定义 display_format", DateTimeInput(
 ).display_text, "2026/09/26 09:30")
 check("空值 display_text", DateTimeInput(value=datetime.datetime(2026, 1, 1)).display_text,
       "2026-01-01 00:00")
+
+d._on_text_change(SimpleNamespace(data="不是日期时间"))
+d._on_text_submit(SimpleNamespace(data=None))
+check("非法回车标红", d._invalid, True)
+d._on_text_blur(SimpleNamespace(data=None))
+check("失焦清除非法状态", (d._text, d._invalid), (None, False))
+check("失焦不修改已提交值", d.value, datetime.datetime(2026, 9, 26, 9, 30))
 
 lo = datetime.datetime(2026, 9, 5, 8, 0)
 hi = datetime.datetime(2026, 9, 20, 18, 0)

@@ -33,6 +33,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
+    ACCENT_ROLES,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -50,18 +51,6 @@ __all__ = ["Tag"]
 #: "有个边界"，但仍远低于实线 —— 标签不该比它标注的内容更抢眼。
 EDGE = 0.16
 
-#: 标签的可用语气：M3 的三个强调角色 + 框架补的五个语义角色。
-ROLES: tuple[str, ...] = (
-    "primary",
-    "secondary",
-    "tertiary",
-    "success",
-    "warning",
-    "danger",
-    "info",
-    "neutral",
-)
-
 
 @ft.control
 class Tag(ft.Container):
@@ -69,7 +58,7 @@ class Tag(ft.Container):
 
     Args:
         text: 标签文字。首位置参数传字符串也可以（``Tag("main")``）。
-        role: 语气，取 :data:`ROLES`；未知值退回 ``neutral``。
+        role: 语气，取 :data:`ui.core.tokens.ACCENT_ROLES`；未知值退回 ``neutral``。
         icon: 文字左侧的小图标。图标与文字同色，尺寸跟 ``dense`` 走。
         dense: 紧凑档：字号 11、图标 12、左右 10px。用于卡片内的标签行。
         solid: 实底档：``accent_fill`` 打底 + ``accent_on`` 文字。只在必须一眼
@@ -88,7 +77,7 @@ class Tag(ft.Container):
         if not self.text and isinstance(self.content, str):
             self.text = self.content
 
-        role = self.role if self.role in ROLES else "neutral"
+        role = self.role if self.role in ACCENT_ROLES else "neutral"
         size = FONT_SIZE["caption"] if self.dense else FONT_SIZE["small"]
         icon_size = ICON_SIZE["xs"] if self.dense else ICON_SIZE["sm"]
         fg = accent_on(role) if self.solid else accent_text(role)
@@ -145,7 +134,7 @@ def _roles() -> ft.Control:
             ft.Row(
                 spacing=SPACE["2"],
                 wrap=True,
-                controls=[Tag(role, role=role) for role in ROLES],
+                controls=[Tag(role, role=role) for role in ACCENT_ROLES],
             ),
             ft.Row(
                 spacing=SPACE["2"],

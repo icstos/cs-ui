@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer, selected_layer
 from ui.input.input import Label
 
@@ -222,8 +222,6 @@ class Radio(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=MUTED)
 
 
 @ft.component
@@ -250,7 +248,7 @@ def _basic() -> ft.Control:
                 label_width=90,
                 on_select=set_plan,
             ).ui(),
-            _caption(f"性别：{gender} · 付费方式：{plan}"),
+            caption(f"性别：{gender} · 付费方式：{plan}"),
         ],
     )
 
@@ -279,7 +277,7 @@ def _cards() -> ft.Control:
                 label_width=90,
                 on_select=set_plan,
             ).ui(),
-            _caption(f"当前套餐：{plan}"),
+            caption(f"当前套餐：{plan}"),
         ],
     )
 
@@ -298,7 +296,7 @@ def _disabled() -> ft.Control:
         spacing=12,
         controls=[
             level.ui(),
-            _caption(f"禁用组的 value 仍可读：{level.value}"),
+            caption(f"禁用组的 value 仍可读：{level.value}"),
         ],
     )
 

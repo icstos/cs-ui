@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
 
 __all__ = ["Row"]
@@ -41,8 +41,6 @@ class Row(ft.Row):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _block(width: int, height: int, text: str = "") -> ft.Control:
@@ -101,7 +99,7 @@ def _spacing() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             *rows,
-            _caption("间距属于父级，不属于子项：不要在块上挂 margin 去凑距离。"),
+            caption("间距属于父级，不属于子项：不要在块上挂 margin 去凑距离。"),
         ],
     )
 
@@ -137,7 +135,7 @@ def _alignment() -> ft.Control:
             cross_strip(ft.CrossAxisAlignment.CENTER, "CENTER（默认）"),
             cross_strip(ft.CrossAxisAlignment.END, "END"),
             ft.Container(height=SPACE["2"]),
-            _caption("主轴：SPACE_BETWEEN 把首尾顶到两端，中间空档自动均分。"),
+            caption("主轴：SPACE_BETWEEN 把首尾顶到两端，中间空档自动均分。"),
             _frame(
                 Row(
                     alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -176,7 +174,7 @@ def _wrap_and_expand() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            _caption(
+            caption(
                 "wrap=True，宽度 340：一行放不下就折行，行距由 run_spacing 决定。"
             ),
             ft.Container(
@@ -191,7 +189,7 @@ def _wrap_and_expand() -> ft.Control:
                     controls=chips,
                 ),
             ),
-            _caption("expand 1 : 2 : 1，固定宽的项先占 80，剩下的才按份数分。"),
+            caption("expand 1 : 2 : 1，固定宽的项先占 80，剩下的才按份数分。"),
             _frame(
                 Row(
                     spacing=SPACE["2"],

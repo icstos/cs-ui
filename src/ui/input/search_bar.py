@@ -30,9 +30,8 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
-from ui.core.tokens import FONT_SIZE
 
 __all__ = ["SearchBar"]
 
@@ -85,12 +84,7 @@ class SearchBar(ft.SearchBar):
 # 独立运行：组件介绍 + 示例 + API
 # ---------------------------------------------------------------------------
 def _caption(text: str) -> ft.Control:
-    return ft.Text(
-        text,
-        size=FONT_SIZE["small"],
-        color=ft.Colors.ON_SURFACE_VARIANT,
-        style=ft.TextStyle(height=1.6),
-    )
+    return caption(text, height=1.6)
 
 
 @ft.component

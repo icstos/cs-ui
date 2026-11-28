@@ -22,7 +22,8 @@
 - ``notify()`` / ``_hover`` / ``_hover_day``：``@ft.observable`` 提供 + 本层维护；
 - ``_views: list[tuple[int, int]]``：每列正在显示的年月，**由宿主在
   ``__post_init__`` 里初始化**（长度 = :meth:`_cal_view_count`）；
-- ``_mode``：``"day"`` / ``"month"`` / ``"year"``。
+- ``_mode``：``"day"`` / ``"month"`` / ``"year"``；
+- ``_text`` / ``_invalid``：未提交的键入内容与非法状态（仅日期 / 时间输入框使用）。
 
 外壳的尺寸与配色一律从 :mod:`ui.input.panel_field` 取；本模块只定义月历特有的
 几何（``CAL_*`` / ``HEADER_H`` / ``FOOTER_H`` / ``CELL_*``）与 ``DayMark``。
@@ -147,6 +148,14 @@ class CalendarPanel(PanelField):
     # ------------------------------------------------------------------
     # 钩子：宿主覆写
     # ------------------------------------------------------------------
+    def _discard_text_input(self) -> None:
+        """日期 / 时间输入框失焦时放弃键入，并清除非法状态。"""
+        if self._text is None and not self._invalid:
+            return
+        self._text = None
+        self._invalid = False
+        self.notify()
+
     def _cal_view_count(self) -> int:
         """面板要并排渲染几列：单值 / 多值 1 列，区间 2 列。"""
         return 1
@@ -201,11 +210,6 @@ class CalendarPanel(PanelField):
     # ------------------------------------------------------------------
     # 视图状态
     # ------------------------------------------------------------------
-    @property
-    def _cal_view(self) -> tuple[int, int]:
-        """第 0 列正在显示的年月（单面板组件最常用的一对）。"""
-        return self._views[0]
-
     @property
     def _view_year(self) -> int:
         return self._views[0][0]
@@ -657,7 +661,6 @@ class CalendarPanel(PanelField):
                 controls=[inner],
             ),
         )
-
 
 
     def _cal_month_cell(self, year: int, month: int, col: int = 0) -> ft.Control:

@@ -42,7 +42,7 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_line
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
@@ -399,10 +399,6 @@ class Cascader(PanelField, Label):
                 return
             self._active = None
         self._write_back()
-
-    def clear_checked_nodes(self) -> None:
-        """清空多选勾选（Element 同名方法的别名）。"""
-        self.clear()
 
     def _show_clear(self) -> bool:
         """框内 × 只在真有选中时出现。
@@ -1157,10 +1153,6 @@ _REGIONS = [
 ]
 
 
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
-
-
 def _as_text(value: Any) -> str:
     """把对外 value 折成一行可读文本（单选是路径，多选是路径的列表）。"""
     if value is None or value == [] or value == "":
@@ -1175,7 +1167,7 @@ def _as_text(value: Any) -> str:
 @ft.component
 def _echo(select: Cascader) -> ft.Control:
     """回显对外值：这一行才是提交给后端的形状，框里的路径只是展示。"""
-    return _caption(f"提交值：{_as_text(select.value)}")
+    return caption(f"提交值：{_as_text(select.value)}")
 
 
 @ft.component

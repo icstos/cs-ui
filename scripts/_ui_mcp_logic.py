@@ -145,7 +145,7 @@ check_true("常量渲染带 value 行", "value: {" in render_text(api_store.get(
 print()
 print("=== 查询层 ===")
 check("不存在符号返回 None", api_store.get("NopeWidget"), None)
-check("别名 Title 解析到 Header_1", api_store.get("Title")["name"], "Header_1")
+check("中文别名解析到 Radio", api_store.get("单选")["name"], "Radio")
 check("模块限定名可查", api_store.get("ui.input.button.Button")["name"], "Button")
 check("外部基类可查", api_store.get("flet.Button")["kind"], "control")
 
@@ -214,7 +214,6 @@ print()
 print("=== 示例与文档 ===")
 examples = ExamplesIndex()
 pages = {e["id"] for e in examples.all()}
-# examples/demo.py 早已拆成 examples/test_*.py，这里跟到现存的表单示例
 check_true("test_form/App 已索引", "test_form/App" in pages)
 form = examples.get("test_form/App")
 check_true("示例带源码", "def App" in form["code"])

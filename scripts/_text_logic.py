@@ -28,8 +28,6 @@ from ui.display.text import (
     Header_5,
     Header_6,
     Quote,
-    SubTitle,
-    Title,
 )
 
 _fails: list[str] = []
@@ -129,10 +127,7 @@ check("调用方给的底色不被覆盖", custom.bgcolor, ft.Colors.ERROR)
 check("调用方给的圆角不被覆盖", custom.border_radius, 12)
 
 # ---------------------------------------------------------------------------
-section("Heading：别名与六档层级")
-check("Title 就是 Header_1", Title is Header_1, True)
-check("SubTitle 就是 Header_2", SubTitle is Header_2, True)
-
+section("Heading：六档层级")
 heads = [cls() for cls in (Header_1, Header_2, Header_3, Header_4, Header_5, Header_6)]
 sizes = [h.size for h in heads]
 # 这一条曾经是红的：H2 走 M3 的 headline_large 槽、H3 走 headline_medium，而主题把

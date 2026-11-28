@@ -297,7 +297,6 @@ def kbd(text: str) -> ft.Control:
 #: 语言只用在标题栏文字（``filename or language.upper()``）。纯 Flet 渲染
 #: 不做语法高亮，因此这里不需要语言枚举表。
 
-_LINE_HEIGHT = 24
 _CODE_PAD = 10
 _CODE_SIZE = 12.5
 _CODE_SIZE_MIN = 10.4

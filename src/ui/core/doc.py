@@ -71,6 +71,7 @@ __all__ = [
     "action",
     "api_rows",
     "callout",
+    "caption",
     "danger",
     "info",
     "outline",
@@ -95,6 +96,22 @@ def _mono_style() -> ft.TextStyle:
         font_family=fonts.monospace_family(),
         font_family_fallback=fonts.monospace_font_fallback(),
     )
+
+
+def caption(
+    text: str,
+    *,
+    size: float = FONT_SIZE["small"],
+    height: float | None = None,
+) -> ft.Text:
+    """组件示例共用的弱化说明文字。"""
+    return ft.Text(
+        text,
+        size=size,
+        color=_MUTED,
+        style=ft.TextStyle(height=height) if height is not None else None,
+    )
+
 
 #: 分类键 → 中文名。文档站有完整的三语导航，这里只服务独立窗口的眉标。
 _GROUP_LABEL: dict[str, str] = {

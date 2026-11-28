@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.empty import empty_line
 from ui.core.float_layer import overlay_usable, use_float_layer
 from ui.core.format import format_list
@@ -744,8 +744,6 @@ class MultiSelect(Label):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 @ft.component
@@ -758,7 +756,7 @@ def _echo(select: MultiSelect, limit: int | None = None) -> ft.Control:
         tail = " · 已达上限，其余选项不可点"
     else:
         tail = f" · 还可选 {limit - len(select.value)} 项"
-    return _caption(f"已选 {len(select.value)} 项：{picked}{tail}")
+    return caption(f"已选 {len(select.value)} 项：{picked}{tail}")
 
 
 _TECH = [

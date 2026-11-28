@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer
 
 __all__ = ["Segment", "SegmentedButton"]
@@ -119,8 +119,6 @@ class SegmentedButton(ft.SegmentedButton):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=MUTED)
 
 
 def _picked(e: ft.ControlEvent) -> list[str]:
@@ -197,7 +195,7 @@ def _icons_multi() -> ft.Control:
                 show_selected_icon=False,
                 on_change=handle_change,
             ),
-            _caption(
+            caption(
                 f"提醒日：{'、'.join(days) or '未选择'}（allow_multiple_selection=True）"
             ),
         ],
@@ -216,7 +214,7 @@ def _disabled() -> ft.Control:
                 allow_empty_selection=False,
                 disabled=True,
             ),
-            _caption("当前档位是「中」，由上级设置锁定，不能在这里改"),
+            caption("当前档位是「中」，由上级设置锁定，不能在这里改"),
         ],
     )
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
 
 __all__ = ["Container"]
@@ -40,8 +40,6 @@ class Container(ft.Container):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _label(text: str) -> ft.Control:
@@ -63,7 +61,7 @@ def _padding() -> ft.Control:
             ft.Column(
                 spacing=SPACE["2"],
                 controls=[
-                    _caption(f"padding = {pad}"),
+                    caption(f"padding = {pad}"),
                     ft.Container(
                         width=190,
                         height=110,
@@ -85,7 +83,7 @@ def _padding() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             ft.Row(spacing=SPACE["4"], controls=boxes),
-            _caption(
+            caption(
                 "外框尺寸不变，内边距越大可用面积越小。8 用于紧凑的行内块，"
                 "16 是面板默认，24 只给需要「喘气」的独立区块。"
             ),
@@ -142,7 +140,7 @@ def _surface() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             ft.Row(spacing=SPACE["3"], controls=tiles),
-            _caption(
+            caption(
                 "底色用角色色（SURFACE_CONTAINER_* / PRIMARY_CONTAINER），不要写十六进制 —— "
                 "同一个值在深色主题下会失去对比。"
             ),
@@ -187,7 +185,7 @@ def _aligned() -> ft.Control:
                     horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
                         ft.Text("固定宽 340", size=FONT_SIZE["title"]),
-                        _caption("由外层 Column 的 horizontal_alignment 居中"),
+                        caption("由外层 Column 的 horizontal_alignment 居中"),
                     ],
                 ),
             ),

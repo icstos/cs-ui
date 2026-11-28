@@ -576,13 +576,8 @@ class FileStore:
             logger.warning(f"语言选择写入失败 {self.path}：{exc}")
 
 
-def config_dir() -> Path:
-    """配置文件目录（跟随平台惯例）。实现在 :mod:`ui.core.paths`，此处保留别名。"""
-    return _config_dir()
-
-
 def default_config_path() -> Path:
-    return config_dir() / "i18n.json"
+    return _config_dir() / "i18n.json"
 
 
 def system_locale() -> str | None:
@@ -966,19 +961,13 @@ def _bind(
 def _apply(page: ft.Page, state: I18nState) -> None:
     """把语言同步到 Flutter 侧（内置控件跟着翻译 / RTL），并落盘。"""
     language = state.language
-    try:
-        page.rtl = language.is_rtl
-    except Exception:  # noqa: BLE001 - 个别渲染后端没有 rtl
-        logger.debug("当前后端不支持 page.rtl，跳过")
-    try:
-        # 让 Flutter 自带的 Material 组件（日期选择器、文本选择菜单…）也用同一种语言，
-        # 否则自绘文案是英文、系统控件还是中文，看着像半成品。
-        page.locale_configuration = ft.LocaleConfiguration(
-            supported_locales=[_to_ft_locale(item) for item in state.languages()],
-            current_locale=_to_ft_locale(language),
-        )
-    except Exception:  # noqa: BLE001 - 老版本 flet 没有这个字段，只影响系统控件
-        logger.debug("page.locale_configuration 不可用，跳过系统控件语言同步")
+    page.rtl = language.is_rtl
+    # 让 Flutter 自带的 Material 组件（日期选择器、文本选择菜单…）也用同一种语言，
+    # 否则自绘文案是英文、系统控件还是中文，看着像半成品。
+    page.locale_configuration = ft.LocaleConfiguration(
+        supported_locales=[_to_ft_locale(item) for item in state.languages()],
+        current_locale=_to_ft_locale(language),
+    )
 
     if state._dirty:
         state._dirty = False

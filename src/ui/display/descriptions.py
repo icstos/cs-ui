@@ -48,14 +48,11 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_line
-from ui.core.responsive import resolve, size_class, viewport
 from ui.core.i18n import t
+from ui.core.responsive import resolve, size_class, viewport
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, semantic_text
 
 __all__ = ["Descriptions", "DescriptionsItem"]
-
-#: 三档各自的行切分上限 —— 只用于文档与测试断言（列数由调用方给）。
-_TIERS: dict[str, int] = {"compact": 1, "medium": 2, "expanded": 3}
 
 # ---------------------------------------------------------------------------
 # 视觉常量
@@ -75,9 +72,6 @@ SIZES: dict[str, tuple[int, int, float]] = {
     "default": (12, 8, 13.0),
     "small": (8, 5, 12.5),
 }
-
-#: 兼容 Element 的档位命名，避免迁移时踩空。
-_SIZE_ALIASES = {"medium": "default", "large": "default", "mini": "small"}
 
 #: 「画哪两条边」只有四种组合，边线值也就只有一条 —— 建一次共享到底。
 #: ``ft.Border`` 是纯值对象（序列化出去就完事），共享实例不会互相影响。
@@ -122,8 +116,7 @@ class Descriptions(ft.Container):
             **在构建时**选档（换档 = 换行切分，属于结构变化；见下方 Notes）。
         direction: ``horizontal``（标签在左，默认）或 ``vertical``（标签在上）。
         bordered: 是否带边框与分隔线，**默认 ``True``**。
-        size: ``default`` / ``small``，只影响内边距与字号；``medium`` / ``mini``
-            按 Element 的写法也能用。
+        size: ``default`` / ``small``，只影响内边距与字号。
         title: 左上角标题。
         extra: 右上角操作区，字符串或任意控件。
         colon: 无边框模式是否给标签补冒号（带边框时不补 —— 底色已经分开了）。
@@ -540,8 +533,7 @@ def _label_text(label: str, *, colon: bool) -> str:
 
 
 def _size_metrics(size: str) -> tuple[int, int, float]:
-    key = _SIZE_ALIASES.get(size, size)
-    return SIZES.get(key, SIZES["default"])
+    return SIZES.get(size, SIZES["default"])
 
 
 # ---------------------------------------------------------------------------

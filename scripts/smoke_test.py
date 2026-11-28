@@ -104,7 +104,7 @@ async def _probe(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Flet headless smoke test")
-    parser.add_argument("module", help="模块路径，如 examples.demo")
+    parser.add_argument("module", help="模块路径，如 docs.main")
     parser.add_argument("attr", nargs="?", default="App", help="组件名，默认 App")
     parser.add_argument(
         "--routes",

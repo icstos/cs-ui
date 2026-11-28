@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
 
 __all__ = ["Card"]
@@ -51,8 +51,6 @@ class Card(ft.Card):
 # ---------------------------------------------------------------------------
 # 示例零件
 # ---------------------------------------------------------------------------
-def _caption(text: str) -> ft.Control:
-    return ft.Text(text, size=FONT_SIZE["small"], color=_MUTED)
 
 
 def _pad(content: ft.Control, space: int = SPACE["4"]) -> ft.Control:
@@ -107,7 +105,7 @@ def _basic() -> ft.Control:
                     )
                 ),
             ),
-            _caption(
+            caption(
                 "卡片只画边界和投影；标题、正文、数值都是 content 里的 Column 排的。"
             ),
         ],
@@ -230,7 +228,7 @@ def _wall() -> ft.Control:
                 vertical_alignment=ft.CrossAxisAlignment.START,
                 controls=[tile(k, t, d, i) for k, t, d, i in _ENTRIES],
             ),
-            _caption(
+            caption(
                 "Card 本身不接点击；外面那层透明 Container 才是热区。悬停只改 "
                 "elevation 与底色，选中才描主色边 —— 三种状态别用同一种视觉。"
             ),

@@ -52,12 +52,11 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.float_layer import use_float_layer
 from ui.core.format import format_datetime
 from ui.core.i18n import t, use_t
 from ui.core.icons import STEP_DOWN, STEP_UP
-from ui.core.tokens import FONT_SIZE
 from ui.input.calendar_panel import (
     CAL_GRID_H,
     CAL_GRID_W,
@@ -766,16 +765,8 @@ class DateTimeInput(CalendarPanel, Label):
         self.notify()  # type: ignore[attr-defined]
 
     def _on_text_blur(self, e: ft.ControlEvent) -> None:
-        """失焦即放弃未提交的键入（回到格式化值）。
-
-        非法输入回车后 ``_text`` 已经是 ``None``，但红边还在 —— 失焦是这次
-        输入的终点，把 ``_invalid`` 一并清掉。
-        """
-        if self._text is None and not self._invalid:
-            return
-        self._text = None
-        self._invalid = False
-        self.notify()  # type: ignore[attr-defined]
+        """失焦即放弃未提交的键入，并清除非法状态。"""
+        self._discard_text_input()
 
     def _parse(self, text: str | None) -> datetime.datetime | None:
         """解析键入文本 → 规整 → 钳制；不在可选范围内返回 ``None``。"""
@@ -791,12 +782,7 @@ class DateTimeInput(CalendarPanel, Label):
 # 独立运行：组件介绍 + 示例 + API
 # ---------------------------------------------------------------------------
 def _caption(text: str) -> ft.Control:
-    return ft.Text(
-        text,
-        size=FONT_SIZE["small"],
-        color=ft.Colors.ON_SURFACE_VARIANT,
-        style=ft.TextStyle(height=1.6),
-    )
+    return caption(text, height=1.6)
 
 
 @ft.component

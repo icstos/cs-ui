@@ -25,7 +25,6 @@
 from __future__ import annotations
 
 import re
-import warnings
 
 __all__ = [
     "FLET_MIN",
@@ -89,10 +88,10 @@ def ui_version() -> str:
     优先读安装元数据（``pip install -e .`` 与打包产物都对）；从源码目录直接跑
     （没装过）时退回 :data:`_FALLBACK_UI_VERSION`。
 
-    ``importlib.metadata`` 在这里**才**导入：它是 ``ui_version`` / ``flet_version``
-    唯一需要它的地方，而模块级的 ``from importlib.metadata import ...`` 会连带加载
-    ``email`` / ``zipfile`` / ``importlib.resources``（实测 36ms）。版本号不是启动
-    关键路径，不该由它为整个框架的导入买单。
+    ``importlib.metadata`` 在这里**才**导入：它是 ``ui_version`` 唯一需要它的地方，
+    模块级的 ``from importlib.metadata import ...`` 会连带加载 ``email`` / ``zipfile`` /
+    ``importlib.resources``（实测 36ms）。版本号不是启动关键路径，不该由它为整个框架的
+    导入买单。
     """
     from importlib.metadata import PackageNotFoundError
 
@@ -103,30 +102,10 @@ def ui_version() -> str:
 
 
 def flet_version() -> str:
-    """当前**已安装**的 flet 版本；没装返回空串。
+    """当前已加载的 flet 版本；取不到时返回空串，交给 :func:`require_flet` 报错。"""
+    import flet as _flet
 
-    首选 ``flet.__version__`` —— 这是一次普通属性读取，**零成本**，而且此刻 flet
-    必然已经在 ``sys.modules`` 里（``ui`` 的全部功能都建立在它之上）。
-
-    历史写法走 ``importlib.metadata.version("flet")``，看起来"更权威"，实际代价是
-    拖进整个 ``importlib.metadata`` 机制（连带 ``email.parser`` / ``zipfile``）——
-    实测 ``import ui`` 130ms 里有 38ms 花在这里，为了一句版本号。只有拿不到
-    ``flet.__version__``（极老的 flet、或被裁剪过的发行版）时才退回去问元数据。
-
-    Returns:
-        版本串（``"1.1.4"``）；两条路都失败返回空串 —— 交给 :func:`require_flet`
-        去报，而不是在这里抛。
-    """
-    try:
-        import flet as _flet
-
-        return str(getattr(_flet, "__version__", "") or "")
-    except Exception:  # noqa: BLE001, S110 - flet 未安装时 import 就会抛，走下面的兜底
-        pass
-    try:
-        return _dist_version("flet")
-    except Exception:  # noqa: BLE001 - 元数据里没有这个发行版
-        return ""
+    return str(getattr(_flet, "__version__", "") or "")
 
 
 #: 运行时实际 flet 版本（模块导入时取一次，够用；flet 不会在进程内变版本）。
@@ -161,20 +140,11 @@ def _next_minor(series: str) -> str:
         return f"{series}.999"
 
 
-def require_flet(*, strict: bool = True) -> None:
+def require_flet() -> None:
     """校验 flet 版本，不合格就抛出**能照着做**的错误。
 
-    Args:
-        strict: ``True`` 时把跨系列（非 1.1.x）当作致命错误；``False`` 时只警告。
-            工具脚本（例如批量生成文档）可以传 ``False``，避免因为环境里装了个
-            更新的大版本就整批停下。
-
     Raises:
-        ImportError: flet 未安装，或装的是未经验证的系列。
-
-    版本在该系列内但低于 :data:`FLET_MIN` 时只发一次 :class:`UserWarning` ——
-    1.1.0 ~ 1.1.2 大多数组件跑得起来，只是带着已知缺陷（富文本省略号、原地
-    通知、大表 virtualization 等），不该拦死使用者。
+        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.1.x 且 >= 1.1.4 范围内。
     """
     found = _parse(FLET_VERSION)
     if found is None:
@@ -183,24 +153,10 @@ def require_flet(*, strict: bool = True) -> None:
             f"请先安装：pip install 'flet[all]>={FLET_MIN},<{_next_minor(FLET_SERIES)}'"
         )
 
-    series = f"{found[0]}.{found[1]}"
-    if series != FLET_SERIES:
-        msg = (
-            f"cs-ui 只验证过 flet {FLET_SERIES}.x（>= {FLET_MIN}），"
+    if found < _parse(FLET_MIN) or f"{found[0]}.{found[1]}" != FLET_SERIES:
+        raise ImportError(
+            f"cs-ui 只支持 flet {FLET_SERIES}.x（>= {FLET_MIN}），"
             f"当前装的是 {FLET_VERSION}。\n"
             f"请安装受支持的范围：pip install 'flet[all]>={FLET_MIN},"
             f"<{_next_minor(FLET_SERIES)}'"
-        )
-        if strict:
-            raise ImportError(msg)
-        warnings.warn(msg, UserWarning, stacklevel=2)
-        return
-
-    if found < _parse(FLET_MIN):
-        warnings.warn(
-            f"flet {FLET_VERSION} 低于受支持的 {FLET_MIN}，"
-            "已知缺陷可能在富文本省略号、observable 原地通知与大数据表滚动上表现出来。"
-            f"建议升级：pip install -U 'flet[all]>={FLET_MIN}'",
-            UserWarning,
-            stacklevel=2,
         )
