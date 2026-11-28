@@ -227,7 +227,7 @@ class MultiSelect(Label):
     @property
     def _fg(self) -> ft.ColorValue:
         """主文字色：禁用时整体压灰。"""
-        return ft.Colors.OUTLINE if self.disabled else ft.Colors.ON_SURFACE
+        return DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE
 
     @property
     def _visible_options(self) -> list[str]:
@@ -435,7 +435,7 @@ class MultiSelect(Label):
             ft.Icon(
                 ft.Icons.ARROW_DROP_UP if self.is_open else ft.Icons.ARROW_DROP_DOWN,
                 size=20,
-                color=ft.Colors.ON_SURFACE_VARIANT,
+                color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
             )
         )
 
@@ -446,12 +446,16 @@ class MultiSelect(Label):
                 padding=ft.Padding.symmetric(
                     horizontal=FIELD_PAD_H, vertical=FIELD_PAD_V
                 ),
-                bgcolor=ft.Colors.SURFACE_CONTAINER
+                bgcolor=disabled_layer("container")
                 if self.disabled
                 else ft.Colors.SURFACE,
                 border=ft.Border.all(
                     1,
-                    ft.Colors.PRIMARY if self.is_open else ft.Colors.OUTLINE_VARIANT,
+                    ft.Colors.OUTLINE_VARIANT
+                    if self.disabled
+                    else ft.Colors.PRIMARY
+                    if self.is_open
+                    else ft.Colors.OUTLINE_VARIANT,
                 ),
                 border_radius=ft.BorderRadius.all(BORDER_RADIUS),
                 on_size_change=None if self.disabled else self._on_field_resize,
@@ -471,7 +475,9 @@ class MultiSelect(Label):
                 ft.Text(
                     self.placeholder or t("ui.common.placeholder"),
                     size=TEXT_SIZE,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    color=DISABLED_FG
+                    if self.disabled
+                    else ft.Colors.ON_SURFACE_VARIANT,
                     no_wrap=True,
                     overflow=ft.TextOverflow.ELLIPSIS,
                 )
@@ -500,7 +506,9 @@ class MultiSelect(Label):
 
         return ft.Container(
             padding=ft.Padding.only(left=8, right=4, top=2, bottom=2),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+            bgcolor=disabled_layer("container")
+            if self.disabled
+            else ft.Colors.SURFACE_CONTAINER_HIGH,
             border_radius=ft.BorderRadius.all(CHIP_RADIUS),
             content=ft.Row(
                 tight=True,
@@ -664,7 +672,7 @@ class MultiSelect(Label):
     ) -> ft.Control:
         """选项行的公共骨架：整行可点，图标即复选框。"""
         blocked = self.disabled or option_disabled
-        if highlighted:
+        if highlighted and not blocked:
             bgcolor: ft.ColorValue | None = SELECTED_BG
         elif not blocked and self._hover == key:
             bgcolor = HOVER_BG
@@ -689,15 +697,15 @@ class MultiSelect(Label):
                         icon,
                         size=18,
                         color=LOCKED_FG
-                        if option_disabled
+                        if blocked
                         else ft.Colors.PRIMARY
                         if highlighted
-                        else ft.Colors.OUTLINE,
+                        else ft.Colors.ON_SURFACE_VARIANT,
                     ),
                     ft.Text(
                         label,
                         size=TEXT_SIZE,
-                        color=LOCKED_FG if option_disabled else self._fg,
+                        color=LOCKED_FG if blocked else self._fg,
                         expand=True,
                         no_wrap=True,
                         overflow=ft.TextOverflow.ELLIPSIS,

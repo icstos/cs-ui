@@ -43,7 +43,7 @@
 
 配色：圆点在 ``inside`` 时用白色（压在图片上，只有白色可靠），并带一层极淡的
 投影 —— 浅色图片上也能看见；``outside`` 时改用主题角色（``primary`` /
-``outline``），因为它落在页面底色上。箭头是一层半透明黑 + 白图标，与内容解耦。
+``onsurface`` / ``onsurfacevariant``），因为它落在页面底色上。箭头是一层半透明黑 + 白图标，与内容解耦。
 """
 
 from __future__ import annotations
@@ -60,7 +60,14 @@ from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_block
 from ui.core.i18n import t, use_t
 from ui.core.theme import use_theme
-from ui.core.tokens import DURATION, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, overlay
+from ui.core.tokens import (
+    DURATION,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    RADIUS,
+    SPACE,
+    overlay,
+)
 
 __all__ = [
     "ARROW_MODES",
@@ -542,7 +549,11 @@ class Carousel:
         elif active:
             color = ft.Colors.PRIMARY
         else:
-            color = ft.Colors.OUTLINE if hovered else ft.Colors.OUTLINE_VARIANT
+            color = (
+                ft.Colors.ON_SURFACE
+                if hovered
+                else ft.Colors.ON_SURFACE_VARIANT
+            )
 
         width, height = DOT_W, DOT_H
         if self.radius_dot:

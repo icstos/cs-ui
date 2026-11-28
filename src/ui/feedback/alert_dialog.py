@@ -34,7 +34,7 @@ import flet as ft
 from ui.core.constants import StyleType
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import t
-from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
+from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, scrim
 from ui.input.button import Button
 
 from ._look import SEMANTIC_ICON_SIZE, icon_chip, wash
@@ -74,11 +74,9 @@ class AlertDialog(ft.AlertDialog):
             horizontal=SPACE["1"], vertical=SPACE["2"]
         )
         self.actions_overflow_button_spacing = SPACE["2"]
-        # 遮罩：不写就走 Flutter 的默认值，而在这套 Flet 里默认值是**全透明** ——
-        # 弹窗像一张纸贴在页面上，用户分不清哪部分还能点。0.45 的黑足够压住背景，
-        # 又留着轮廓看得出"后面是什么"，比纯灰更接近系统弹窗的质感。
+        # 遮罩沿用框架的 scrim 角色，跟随主题而不是固定叠一层黑纱。
         if self.barrier_color is None:
-            self.barrier_color = ft.Colors.with_opacity(0.45, ft.Colors.BLACK)
+            self.barrier_color = scrim(0.45)
         #: 对话框与窗口边缘的最小距离。写 0 时窄窗口下对话框会直接贴住窗口边。
         self.inset_padding = ft.Padding.symmetric(
             horizontal=SPACE["8"], vertical=SPACE["6"]

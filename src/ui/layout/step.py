@@ -47,7 +47,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip
-from ui.core.tokens import FONT_SIZE, accent_soft
+from ui.core.tokens import FONT_SIZE, accent_soft, state_layer
 
 __all__ = ["Step", "StepItem"]
 
@@ -77,7 +77,7 @@ STATUS_ALIASES = {"fail": "error", "success": "finish"}
 TEXT_COLORS: dict[str, ft.ColorValue] = {
     "process": ft.Colors.PRIMARY,
     "error": ft.Colors.ERROR,
-    "wait": ft.Colors.OUTLINE,
+    "wait": ft.Colors.ON_SURFACE_VARIANT,
 }
 
 
@@ -191,11 +191,13 @@ class Step(ft.Container):
         common = {"width": size, "height": size, "border_radius": radius}
 
         if status in ("finish", "error"):
+            fill = ft.Colors.PRIMARY if status == "finish" else ft.Colors.ERROR
+            on_fill = ft.Colors.ON_PRIMARY if status == "finish" else ft.Colors.ON_ERROR
             return ft.Container(
                 **common,
-                bgcolor=(ft.Colors.PRIMARY if status == "finish" else ft.Colors.ERROR),
+                bgcolor=fill,
                 alignment=ft.Alignment.CENTER,
-                content=_glyph(icon, size, index, ft.Colors.ON_PRIMARY),
+                content=_glyph(icon, size, index, on_fill),
             )
         if status == "process":
             return ft.Container(
@@ -209,7 +211,7 @@ class Step(ft.Container):
             **common,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             alignment=ft.Alignment.CENTER,
-            content=_glyph(icon, size, index, ft.Colors.OUTLINE),
+            content=_glyph(icon, size, index, ft.Colors.ON_SURFACE_VARIANT),
         )
 
     # ------------------------------------------------------------------
@@ -409,7 +411,7 @@ class Step(ft.Container):
                     ft.Icon(
                         ft.Icons.CHEVRON_RIGHT,
                         size=16,
-                        color=ft.Colors.OUTLINE_VARIANT,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
                     )
                 )
         # 不用 ``wrap``：Row 交给 Flutter 的是 Wrap，宽度约束是 loose 时会塌成
@@ -433,7 +435,7 @@ class Step(ft.Container):
             return box
         # 水波纹与悬停高亮交给 Material ink，不需要 Python 侧重绘。
         box.ink = True
-        box.ink_color = ft.Colors.with_opacity(0.06, ft.Colors.PRIMARY)
+        box.ink_color = state_layer("hover", role=ft.Colors.PRIMARY)
         box.on_click = lambda _e, i=index: self._select(i)
         return box
 

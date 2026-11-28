@@ -29,7 +29,15 @@ import flet as ft
 from ui.core.constants import DEFAULT_FORM_HEIGHT
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.styles import outline_input
-from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, ICON_SIZE, RADIUS, SPACE
+from ui.core.tokens import (
+    FONT_SIZE,
+    FONT_WEIGHT,
+    ICON_SIZE,
+    RADIUS,
+    SPACE,
+    disabled_layer,
+    state_layer,
+)
 
 __all__ = ["Input", "Label", "field_label"]
 
@@ -56,6 +64,7 @@ def field_label(
     required: bool = False,
     align: ft.TextAlign = ft.TextAlign.END,
     colon: bool = True,
+    disabled: bool = False,
 ) -> ft.Text:
     """一行表单标签：星号 + 文案 + 冒号，颜色取次级前景。
 
@@ -80,7 +89,7 @@ def field_label(
         width=width,
         size=LABEL_SIZE,
         weight=LABEL_WEIGHT,
-        color=ft.Colors.ON_SURFACE_VARIANT,
+        color=disabled_layer() if disabled else ft.Colors.ON_SURFACE_VARIANT,
     )
 
 
@@ -116,6 +125,7 @@ class Label:
             required=self.is_required,
             align=ft.TextAlign.START if self.is_vertical else ft.TextAlign.END,
             colon=not self.is_vertical,
+            disabled=getattr(self, "disabled", False),
         )
 
 
@@ -257,14 +267,20 @@ class Input(Label):
                     if self.data_type == "file"
                     else ft.Icons.FOLDER_OPEN_OUTLINED,
                     size=FIELD_ICON_SIZE,
-                    color=ft.Colors.ON_PRIMARY if is_pick else None,
+                    color=ft.Colors.PRIMARY if not self.disabled else disabled_layer(),
                 ),
-                on_click=handle_file_picker
+                on_click=None
+                if self.disabled
+                else handle_file_picker
                 if self.data_type == "file"
                 else handle_dir_picker,
-                bgcolor=ft.Colors.PRIMARY if is_pick else None,
+                bgcolor=state_layer("hover", role=ft.Colors.PRIMARY)
+                if is_pick and not self.disabled
+                else None,
                 # e.data 是 "true"/"false" 字符串，直接塞进 state 会让"离开"也被当成 True
-                on_hover=lambda e: set_is_pick(_is_true(e.data)),
+                on_hover=None
+                if self.disabled
+                else lambda e: set_is_pick(_is_true(e.data)),
                 border_radius=ft.BorderRadius(
                     top_left=BORDER_RADIUS,
                     top_right=0,
@@ -301,7 +317,7 @@ class Input(Label):
             value=self._text(),
             cursor_color=ft.Colors.PRIMARY,
             selection_color=ft.Colors.with_opacity(0.24, ft.Colors.PRIMARY),
-            hover_color=ft.Colors.with_opacity(0.08, ft.Colors.PRIMARY),
+            hover_color=state_layer("hover", role=ft.Colors.PRIMARY),
             border=outline_input(
                 BORDER_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
             ),

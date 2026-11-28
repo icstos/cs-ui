@@ -120,8 +120,11 @@ class Radio(Label):
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["2"]),
             border_radius=RADIUS["lg"],
-            border=ft.Border.all(1, CARD_BORDER_SELECTED if selected else CARD_BORDER),
-            bgcolor=CARD_BG_SELECTED if selected else None,
+            border=ft.Border.all(
+                1,
+                CARD_BORDER_SELECTED if selected and not disabled else CARD_BORDER,
+            ),
+            bgcolor=None if disabled else CARD_BG_SELECTED if selected else None,
             on_click=None if disabled else lambda _e: self._pick(card.value),
             content=ft.Row(
                 spacing=SPACE["2"],

@@ -153,7 +153,7 @@ class StatusBar(ft.Container):
             width=DOT,
             height=DOT,
             border_radius=RADIUS["full"],
-            bgcolor=ft.Colors.OUTLINE if tone == "neutral" else accent_fill(tone),
+            bgcolor=accent_fill(tone),
         )
 
 

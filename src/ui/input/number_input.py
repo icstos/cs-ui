@@ -407,7 +407,7 @@ class NumberInput(Label):
     def _border_color(self) -> ft.ColorValue:
         """描边色：禁用 > 聚焦 > 悬停 > 常态。"""
         if self.disabled:
-            return ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE_VARIANT)
+            return ft.Colors.OUTLINE_VARIANT
         if self._focused:
             return ft.Colors.PRIMARY
         if self._hover == "field":
@@ -439,7 +439,10 @@ class NumberInput(Label):
                 focused_bgcolor=ft.Colors.TRANSPARENT,
                 content_padding=ft.Padding.symmetric(horizontal=2, vertical=0),
                 hint_text=self.hint_text,
-                hint_style=ft.TextStyle(size=spec["text"], color=ft.Colors.OUTLINE),
+                hint_style=ft.TextStyle(
+                    size=spec["text"],
+                    color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
+                ),
                 keyboard_type=ft.KeyboardType.NUMBER,
                 read_only=self.read_only or self.disabled,
                 on_change=None if self.disabled else self._on_text_change,

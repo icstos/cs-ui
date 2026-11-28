@@ -16,6 +16,8 @@
    非单调的色阶会让"第 3 档比第 4 档还深"，读图的人会把量级看反。
 6. **兜底不抛** —— 非法色串 / 非法种子一律退到中性灰。配色是装饰性问题，
    错一个色不该让整页崩掉。
+7. **组件角色不越界** —— 描边角色不能当正文前景，禁用态必须压过选中态；
+   语义实底必须配自己的反色前景。
 
 用法::
 
@@ -24,6 +26,8 @@
 
 from __future__ import annotations
 
+import ast
+import datetime as dt
 import math
 import sys
 from pathlib import Path
@@ -32,8 +36,27 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 sys.path.insert(0, str(SRC))
 
+import flet as ft  # noqa: E402
+
+from _harness import build  # noqa: E402
+from ui.core.constants import StyleType  # noqa: E402
 from ui.core import color  # noqa: E402
-from ui.core.tokens import PRIMARY_SEEDS  # noqa: E402
+from ui.core.tokens import (  # noqa: E402
+    FONT_WEIGHT,
+    PRIMARY_SEEDS,
+    accent_wash,
+    disabled_layer,
+    scrim,
+)
+from ui.display.calendar import Calendar  # noqa: E402
+from ui.display.carousel import Carousel  # noqa: E402
+from ui.feedback import AlertDialog  # noqa: E402
+from ui.input.auto_complete import AutoComplete  # noqa: E402
+from ui.input.checkbox import _box as checkbox_box  # noqa: E402
+from ui.input.segmented_button import SegmentedButton  # noqa: E402
+from ui.input.transfer import Transfer, TransferItem  # noqa: E402
+from ui.layout.step import Step, StepItem  # noqa: E402
+from ui.navigation.menu import Menu, MenuItem  # noqa: E402
 
 _fails: list[str] = []
 _passed = 0
@@ -180,6 +203,187 @@ ok(
     f"L={color.oklch(color.mix('#FFFFFF', '#000000', 0.5))[0]:.3f}",
 )
 check("mix 越界夹住", color.mix("#DC2626", "#1F6FEB", 9.0), "#1F6FEB")
+
+# ---------------------------------------------------------------------------
+# 组件角色：前景、禁用优先级与语义实底
+# ---------------------------------------------------------------------------
+print("\n== 前景角色 ==")
+
+
+def _outline(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr in {"OUTLINE", "OUTLINE_VARIANT"}
+    )
+
+
+foreground_violations: list[str] = []
+for path in sorted((SRC / "ui").rglob("*.py")):
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = (
+                node.func.id
+                if isinstance(node.func, ast.Name)
+                else node.func.attr
+                if isinstance(node.func, ast.Attribute)
+                else ""
+            )
+            if name not in {"Text", "Icon", "TextStyle"}:
+                continue
+            if any(kw.arg == "color" and _outline(kw.value) for kw in node.keywords):
+                foreground_violations.append(f"{path.relative_to(SRC)}:{node.lineno}")
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names = [target.id for target in targets if isinstance(target, ast.Name)]
+            if node.value is not None and _outline(node.value) and any(
+                marker in name for name in names for marker in ("FG", "MUTED", "HINT")
+            ):
+                foreground_violations.append(f"{path.relative_to(SRC)}:{node.lineno}")
+check("描边角色不直接用作文字 / 图标前景", foreground_violations, [])
+
+print("\n== 禁用态压过选中态 ==")
+disabled_fg = disabled_layer()
+disabled_bg = disabled_layer("container")
+
+box = checkbox_box(None, True, lambda _e: None, disabled=True)
+check("禁用勾选框填充", box.active_color, disabled_bg)
+check("禁用勾选框对勾", box.check_color, disabled_fg)
+check("禁用勾选框边框", box.border_side.color, disabled_fg)
+
+segment = SegmentedButton(options=["A"], selected=["A"])
+check("禁用分段按钮文字", segment.style.color[ft.ControlState.DISABLED], disabled_fg)
+check("禁用分段按钮填充", segment.style.bgcolor[ft.ControlState.DISABLED], disabled_bg)
+check(
+    "禁用分段按钮描边",
+    segment.style.side[ft.ControlState.DISABLED].color,
+    ft.Colors.OUTLINE_VARIANT,
+)
+check("分段按钮选中图标不写死前景", segment.selected_icon.color, None)
+check("分段按钮选中图标由状态样式着色",
+      segment.style.icon_color[ft.ControlState.DISABLED], disabled_fg)
+segment.disabled = True
+check("动态禁用分段按钮仍解析禁用图标色",
+      segment.style.icon_color[ft.ControlState.DISABLED], disabled_fg)
+
+menu_item = MenuItem("audit", "审计", disabled=True, dot=True, badge=3)
+menu = Menu(items=[menu_item], selected_key="audit")
+row = menu._row(menu_item, 0, selected=True, in_path=False, expanded=False)
+check("禁用选中菜单行填充", row.bgcolor, disabled_bg)
+check("禁用选中菜单圆点", row.content.controls[0].bgcolor, disabled_fg)
+check("禁用选中菜单文字", row.content.controls[1].color, disabled_fg)
+check("禁用选中菜单徽标填充", row.content.controls[2].bgcolor, "onsurface,0.08")
+check("禁用选中菜单徽标文字", row.content.controls[2].content.color, disabled_fg)
+check("禁用选中水平菜单下划线", menu._tab(menu_item, True, False).border.bottom.color,
+      ft.Colors.TRANSPARENT)
+check("禁用选中水平菜单文字不加粗", menu._tab(menu_item, True, False).content.controls[0].weight,
+      None)
+hovered_row = menu._row(
+    menu_item, 0, selected=False, in_path=False, expanded=False, hovered=True
+)
+check("动态禁用菜单不保留悬停底", hovered_row.bgcolor, None)
+
+disabled_group = MenuItem(
+    "group", "分组", disabled=True, children=[MenuItem("leaf", "子项")]
+)
+group_row = menu._row(
+    disabled_group, 0, selected=False, in_path=False, expanded=False, hovered=True
+)
+check("动态禁用菜单分组不保留悬停底", group_row.bgcolor, None)
+check("禁用菜单分组文字不加粗", group_row.content.controls[0].weight, None)
+check("禁用菜单分组箭头使用禁用前景", group_row.content.controls[1].content.color,
+      disabled_fg)
+
+collapsed_item = MenuItem("audit", "审计", disabled=True, icon=ft.Icons.LOCK)
+collapsed = Menu(items=[collapsed_item], selected_key="audit", collapsed=True)
+collapsed_row = collapsed._row(
+    collapsed_item, 0, selected=True, in_path=False, expanded=False
+)
+check("禁用选中折叠菜单填充", collapsed_row.bgcolor, disabled_bg)
+check("禁用选中折叠菜单图标", collapsed_row.content.color, disabled_fg)
+
+transfer = Transfer(
+    data_source=[TransferItem("name", "姓名")], target_keys=["name"], disabled=True
+)
+transfer_box = transfer._box("checked", enabled=False)
+check("禁用穿梭框勾选填充", transfer_box.bgcolor, disabled_bg)
+check("禁用穿梭框勾选标记", transfer_box.content.color, disabled_fg)
+transfer_search = transfer._search("left").content
+check("禁用穿梭框搜索文字", transfer_search.text_style.color, disabled_fg)
+check("禁用穿梭框搜索提示", transfer_search.hint_style.color, disabled_fg)
+check("禁用穿梭框搜索图标", transfer_search.prefix.content.color, disabled_fg)
+check(
+    "禁用穿梭框搜索描边",
+    transfer_search.border[ft.ControlState.DISABLED].side.color,
+    ft.Colors.OUTLINE_VARIANT,
+)
+transfer_row = transfer._row(TransferItem("name", "姓名"), "right")
+check("禁用穿梭框已选行不保留主色底", transfer_row.bgcolor, None)
+check("禁用穿梭框已选行文字", transfer_row.content.controls[1].controls[0].color,
+      disabled_fg)
+
+selected_day = dt.date(2026, 11, 5)
+calendar = Calendar(
+    value=selected_day, disabled_date=lambda day: day == selected_day
+)
+day_cell = calendar._day_cell(selected_day, True).content.controls[0]
+check("禁用选中日期填充", day_cell.bgcolor, disabled_bg)
+check("禁用选中日期文字", day_cell.content.color, disabled_fg)
+check("禁用选中日期不加粗", day_cell.content.weight, FONT_WEIGHT["regular"])
+calendar = Calendar(value=selected_day)
+cross_month = calendar._day_cell(dt.date(2026, 10, 31), False).content.controls[0]
+check("跨月日期使用次要前景而非描边色", cross_month.content.color,
+      ft.Colors.ON_SURFACE_VARIANT)
+
+print("\n== 语义实底与反色前景 ==")
+step = Step(steps=[StepItem("失败", status="fail")], active=0)
+error_dot = step._dot(0, "error")
+check("步骤错误实底", error_dot.bgcolor, ft.Colors.ERROR)
+check("步骤错误前景", error_dot.content.color, ft.Colors.ON_ERROR)
+simple_step = Step(steps=[StepItem("一"), StepItem("二")], simple=True)
+check("简洁步骤分隔图标使用次要前景", simple_step.content.controls[1].color,
+      ft.Colors.ON_SURFACE_VARIANT)
+
+carousel = Carousel(
+    slides=[ft.Text("一"), ft.Text("二")], height=120, dots="outside"
+)
+check("轮播当前圆点使用主色", carousel._dot(0).content.bgcolor, ft.Colors.PRIMARY)
+check("轮播普通非当前圆点使用次要前景", carousel._dot(1).content.bgcolor,
+      ft.Colors.ON_SURFACE_VARIANT)
+carousel._hover_key = "d1"
+check("轮播悬停非当前圆点使用常态前景", carousel._dot(1).content.bgcolor,
+      ft.Colors.ON_SURFACE)
+
+dialog = AlertDialog(title="注意", msg="请确认", style_type=StyleType.WARNING)
+check("对话框遮罩走 scrim", dialog.barrier_color, scrim(0.45))
+check("对话框标题走语义 wash", dialog.title.bgcolor, accent_wash("warning"))
+
+print("\n== 输入外壳禁用态 ==")
+field_tree = build(
+    lambda: AutoComplete(
+        label="城市",
+        value="北京",
+        leading_icon=ft.Icons.SEARCH,
+        helper_text="请选择城市",
+        disabled=True,
+    )
+)
+field_shell = field_tree.controls[1].content
+field_row = field_shell.content
+field_stack = field_row.controls[1]
+check("禁用自动补全外壳不靠整体透明度", field_shell.opacity, 1.0)
+check("禁用自动补全外壳填充", field_shell.bgcolor, disabled_bg)
+check("禁用自动补全标签", field_tree.controls[0].style.color, disabled_fg)
+check("禁用自动补全图标", field_row.controls[0].color, disabled_fg)
+check("禁用自动补全提示", field_stack.controls[0].content.style.color, disabled_fg)
+check("禁用自动补全正文", field_stack.controls[1].theme.text_theme.body_medium.color,
+      disabled_fg)
+check("禁用自动补全辅助文字", field_tree.controls[2].style.color, disabled_fg)
+
+error_tree = build(lambda: AutoComplete(label="城市", error_text="无效城市"))
+error_shell = error_tree.controls[1].content
+check("错误态输入描边仍是语义色", error_shell.border.top.color, ft.Colors.ERROR)
+check("错误态辅助文字仍是语义色", error_tree.controls[2].style.color, ft.Colors.ERROR)
 
 # ---------------------------------------------------------------------------
 print()

@@ -81,6 +81,7 @@ from ui.input.calendar_panel import (
 )
 from ui.input.input import Label
 from ui.input.panel_field import (
+    DISABLED_FG,
     FIELD_HEIGHT,
     FIELD_WIDTH,
     PANEL_GAP,
@@ -718,7 +719,7 @@ class DateInput(CalendarPanel, Label):
         return ft.Icon(
             icon,
             size=18,
-            color=ft.Colors.OUTLINE if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
+            color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
         )
 
     def _text_field(self) -> ft.Control:
@@ -730,10 +731,13 @@ class DateInput(CalendarPanel, Label):
             filled=False,
             dense=True,
             text_size=TEXT_SIZE,
-            color=ft.Colors.ON_SURFACE if not self.disabled else ft.Colors.OUTLINE,
+            color=self._fg,
             content_padding=ft.Padding.symmetric(vertical=6),
             hint_text=self.placeholder or t(f"ui.date.ph.{self.type}"),
-            hint_style=ft.TextStyle(size=TEXT_SIZE, color=ft.Colors.OUTLINE),
+            hint_style=ft.TextStyle(
+                size=TEXT_SIZE,
+                color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
+            ),
             keyboard_type=ft.KeyboardType.DATETIME,
             read_only=not editable,
             # 关键：收起（或禁用）时不吃指针事件，否则外层 GestureDetector 拿不到点击。

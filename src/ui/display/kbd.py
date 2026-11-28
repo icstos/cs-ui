@@ -27,7 +27,7 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip
-from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
+from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, disabled_layer
 
 __all__ = ["Kbd"]
 
@@ -59,7 +59,7 @@ class Kbd(ft.Container):
 
         self.bgcolor = ft.Colors.TRANSPARENT
         parts = [part for part in self.text.split("+") if part] or [""]
-        color = ft.Colors.OUTLINE if self.dim else ft.Colors.ON_SURFACE_VARIANT
+        color = disabled_layer() if self.dim else ft.Colors.ON_SURFACE_VARIANT
 
         controls: list[ft.Control] = []
         for index, part in enumerate(parts):

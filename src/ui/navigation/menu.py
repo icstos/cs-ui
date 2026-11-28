@@ -46,7 +46,8 @@
     2. **水平菜单只画一层**。下拉浮层需要锚点的**绝对坐标**，而 Flet 只给
        ``on_size_change``（尺寸），不给位置（见 ``core/float_layer.py``）。
        与其做一个位置会飘的假浮层，不如老实只画一层。
-    3. **图标比文字淡半档**。一列里八枚图标与八行文字同深度，整块会发糊。
+    3. **图标与文字同档**。一列里八枚图标与八行文字同深度并不会发糊；
+       靠图标本身的线重形成层次，不借用只负责描边的 OUTLINE 角色。
 """
 
 from __future__ import annotations
@@ -118,8 +119,10 @@ GROUP_TOP = SPACE["3"]  # 12  分组标题上方的空档
 # 照 Arco Menu 的分工（``item_default`` / ``bg_item_hover`` / ``bg_item_selected``
 # / ``item_selected`` / ``icon_default``）落到 M3 角色上：
 #
-#   行文字   on_surface_variant       行图标  outline（比文字淡一档）
+#   行文字   on_surface_variant       行图标  on_surface_variant
 #   悬停     on_surface 字 + 8% 底    选中    主色字 + 12% 主色底
+#
+# 禁用优先于选中：主色底换成禁用容器层，主色字 / 图标换成禁用前景层。
 #
 # 三个决定：
 #   * **选中不铺主色实底**。侧边栏一屏几十行，满饱和的蓝会压过页面正文；
@@ -133,8 +136,8 @@ GROUP_TOP = SPACE["3"]  # 12  分组标题上方的空档
 FG = ft.Colors.ON_SURFACE_VARIANT
 #: 悬停行文字：抬到正文色
 FG_ACTIVE = ft.Colors.ON_SURFACE
-#: 普通行图标：比文字再淡一档（Arco 的 ``icon_default = text-3``，文字是 text-2）
-FG_ICON = ft.Colors.OUTLINE
+#: 普通行图标：与文字同档，靠更轻的线宽形成层次，不借用描边角色
+FG_ICON = ft.Colors.ON_SURFACE_VARIANT
 #: 悬停行图标：跟进到次要正文色，但不必到正文色（图标比文字"轻"是常态）
 FG_ICON_HOVER = ft.Colors.ON_SURFACE_VARIANT
 #: 选中项 / 选中项祖先：主色。文字与图标同色 —— 这条链是"当前所在位置"，
@@ -143,7 +146,8 @@ FG_SELECTED = ft.Colors.PRIMARY
 BG_SELECTED = selected_layer()
 BG_HOVER = state_layer("hover")
 FG_DISABLED = disabled_layer()
-FG_MUTED = ft.Colors.OUTLINE  # 展开箭头 / 分组标题
+DISABLED_BG = disabled_layer("container")
+FG_MUTED = ft.Colors.ON_SURFACE_VARIANT  # 展开箭头 / 分组标题
 #: 行状态的过渡：悬停底色硬切会"啪"地跳一下，120ms 让它是"漫过来"的
 ROW_ANIM = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
 
@@ -710,7 +714,9 @@ class Menu:
             border=ft.Border.only(
                 bottom=ft.BorderSide(
                     3,
-                    ft.Colors.PRIMARY if selected else ft.Colors.TRANSPARENT,
+                    ft.Colors.PRIMARY
+                    if selected and not item.disabled
+                    else ft.Colors.TRANSPARENT,
                 )
             ),
             content=ft.Row(
@@ -723,7 +729,9 @@ class Menu:
                         item.text,
                         size=ROW_TEXT[size],
                         color=self._fg(item, selected, False, hovered),
-                        weight=FONT_WEIGHT["medium"] if selected else None,
+                        weight=FONT_WEIGHT["medium"]
+                        if selected and not item.disabled
+                        else None,
                         no_wrap=True,
                     ),
                     *(
@@ -767,14 +775,16 @@ class Menu:
                 height=row_height(size),
                 alignment=ft.Alignment.CENTER,
                 border_radius=RADIUS["lg"],
-                bgcolor=BG_SELECTED if lit else (BG_HOVER if hovered else None),
+                bgcolor=BG_SELECTED
+                if lit and not item.disabled
+                else DISABLED_BG
+                if lit
+                else None,
                 animate=ROW_ANIM,
                 content=ft.Icon(
                     item.icon or ft.Icons.CIRCLE_OUTLINED,
                     size=ROW_ICON[size],
-                    color=FG_SELECTED
-                    if lit
-                    else self._icon_fg(item, False, False, hovered),
+                    color=self._icon_fg(item, lit, False, hovered),
                 ),
                 tooltip=hint,
                 data=item.key,
@@ -788,7 +798,7 @@ class Menu:
         # 一眼就能看出歪），而扣掉之后圆点正好落在缩进的空当里，像条目标记。
         pad_left = LEAD + depth * self._indent
         if self._show_dot(item):
-            leading.append(self._dot())
+            leading.append(self._dot(item.disabled))
             pad_left = max(0, pad_left - DOT_SIZE - ICON_GAP)
         if item.icon is not None:
             leading.append(
@@ -822,7 +832,11 @@ class Menu:
                     animate_rotation=ft.Animation(
                         DURATION["fast"], ft.AnimationCurve.EASE_OUT
                     ),
-                    content=ft.Icon(ft.Icons.EXPAND_MORE, size=CHEVRON, color=FG_MUTED),
+                    content=ft.Icon(
+                        ft.Icons.EXPAND_MORE,
+                        size=CHEVRON,
+                        color=FG_DISABLED if item.disabled else FG_MUTED,
+                    ),
                 )
             )
 
@@ -831,7 +845,7 @@ class Menu:
             size=ROW_TEXT[size],
             color=self._fg(item, selected, in_path, hovered),
             weight=FONT_WEIGHT["medium"]
-            if (selected or in_path or item.children)
+            if not item.disabled and (selected or in_path or item.children)
             else None,
             no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
@@ -842,7 +856,11 @@ class Menu:
             height=row_height(size),
             padding=ft.Padding.only(left=pad_left, right=LEAD),
             border_radius=RADIUS["lg"],
-            bgcolor=BG_SELECTED if selected else (BG_HOVER if hovered else None),
+            bgcolor=BG_SELECTED
+            if selected and not item.disabled
+            else DISABLED_BG
+            if selected
+            else (BG_HOVER if hovered and not item.disabled else None),
             animate=ROW_ANIM,
             tooltip=hint,
             data=item.key,
@@ -903,14 +921,13 @@ class Menu:
         """圆点只在"叶子 + 没有图标"时出现，避免一个位置两个前导符号。"""
         return bool((item.dot or self.dot) and item.is_leaf and item.icon is None)
 
-    def _dot(self) -> ft.Control:
-        """小圆点：始终主色 —— 它在选中行上落在 12% 主色底里，主色依然读得出来，
-        换成反相色反而会变成一块"比周围更暗"的杂点。"""
+    def _dot(self, disabled: bool = False) -> ft.Control:
+        """小圆点：可用时跟选中文字同色，禁用时退到禁用前景。"""
         return ft.Container(
             width=DOT_SIZE,
             height=DOT_SIZE,
             border_radius=RADIUS["full"],
-            bgcolor=FG_SELECTED,
+            bgcolor=FG_DISABLED if disabled else FG_SELECTED,
         )
 
     def _badge(self, item: MenuItem, *, lit: bool = False) -> ft.Control:
@@ -923,11 +940,17 @@ class Menu:
         return ft.Container(
             padding=ft.Padding.symmetric(horizontal=SPACE["1"] + 2, vertical=1),
             border_radius=RADIUS["full"],
-            bgcolor=overlay(0.16, role=ft.Colors.PRIMARY) if lit else overlay(0.08),
+            bgcolor=overlay(0.08)
+            if item.disabled or not lit
+            else overlay(0.16, role=ft.Colors.PRIMARY),
             content=ft.Text(
                 str(item.badge),
                 size=FONT_SIZE["caption"],
-                color=FG_SELECTED if lit else FG,
+                color=FG_DISABLED
+                if item.disabled
+                else FG_SELECTED
+                if lit
+                else FG,
                 weight=FONT_WEIGHT["medium"],
                 no_wrap=True,
             ),
@@ -1255,7 +1278,7 @@ SPEC = Spec(
         (
             "tip",
             "选中用 12% 主色底而不是主色实底：一屏几十行，满饱和的色会压过页面正文。"
-            "图标比文字淡一档（outline），否则一列图标与文字同深度会发糊。",
+            "图标与文字同用次要前景，靠图标本身的线重形成层次。",
         ),
         (
             "info",

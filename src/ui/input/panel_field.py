@@ -171,9 +171,7 @@ class PanelField:
     @property
     def _fg(self) -> ft.ColorValue:
         """框内文字色：禁用时压灰。"""
-        return (
-            ft.Colors.OUTLINE if self.disabled else ft.Colors.ON_SURFACE  # type: ignore[attr-defined]
-        )
+        return DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE  # type: ignore[attr-defined]
 
     @property
     def _border_color(self) -> ft.ColorValue:
@@ -207,7 +205,9 @@ class PanelField:
                 bgcolor=HOVER_BG if self._hover == "clear" else None,  # type: ignore[attr-defined]
                 on_hover=lambda e: self._hover_key("clear", _truthy(e.data)),
                 tooltip=ft.Tooltip(message=t("ui.common.clear")),
-                content=ft.Icon(ft.Icons.CLOSE, size=14, color=ft.Colors.OUTLINE),
+                content=ft.Icon(
+                    ft.Icons.CLOSE, size=14, color=ft.Colors.ON_SURFACE_VARIANT
+                ),
             ),
         )
 
@@ -225,7 +225,7 @@ class PanelField:
         box = ft.Container(
             width=self.width,  # type: ignore[attr-defined]
             height=self.height,  # type: ignore[attr-defined]
-            bgcolor=ft.Colors.SURFACE_CONTAINER
+            bgcolor=disabled_layer("container")
             if self.disabled  # type: ignore[attr-defined]
             else ft.Colors.SURFACE,
             border=ft.Border.all(1, self._border_color),

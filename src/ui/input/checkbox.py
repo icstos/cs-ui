@@ -38,7 +38,7 @@ CHECK_BG = ft.Colors.PRIMARY
 CHECK_FG = ft.Colors.ON_PRIMARY
 CHECK_BORDER = ft.Colors.OUTLINE
 DISABLED_FG = disabled_layer()
-DISABLED_BG = disabled_layer()
+DISABLED_BG = disabled_layer("container")
 
 
 def _box(
@@ -49,14 +49,14 @@ def _box(
     disabled: bool = False,
     tristate: bool = False,
 ) -> ft.Checkbox:
-    """一个勾选框：选中填充主色、对勾反白；禁用时整体降到 38% 的两档灰。"""
+    """一个勾选框：选中填充主色、对勾反白；禁用时统一退到灰阶两档。"""
     return ft.Checkbox(
         label=label,
         value=value,
         tristate=tristate,
         disabled=disabled,
         on_change=on_change,
-        check_color=ft.Colors.SURFACE if disabled else CHECK_FG,
+        check_color=DISABLED_FG if disabled else CHECK_FG,
         active_color=DISABLED_BG if disabled else CHECK_BG,
         border_side=ft.BorderSide(1, DISABLED_FG if disabled else CHECK_BORDER),
         label_style=ft.TextStyle(

@@ -63,6 +63,7 @@ from ui.core.tokens import (
     SEMANTIC_TINT,
     SPACE,
     accent_text,
+    disabled_layer,
 )
 
 __all__ = ["DENSITIES", "VARIANTS", "Expander"]
@@ -120,7 +121,7 @@ _ANIM = ft.AnimationStyle(
     duration=DURATION["normal"], curve=ft.AnimationCurve.EASE_OUT_CUBIC
 )
 
-MUTED_FG = ft.Colors.with_opacity(0.38, ft.Colors.ON_SURFACE)
+MUTED_FG = disabled_layer()
 DIVIDER_COLOR = ft.Colors.OUTLINE_VARIANT
 
 
@@ -228,9 +229,8 @@ class Expander(ft.Container):
         得到主题角色（换主色自动跟随），其余得到语义色的文字档。"""
         role = self.accent or "primary"
         if role == "neutral":
-            # 中性档要的是**结构性**的灰（描边色），不是语义上的"无状态"灰：
-            # 前者由主题解析、深色下自动变浅，后者是固定 hex。
-            return ft.Colors.OUTLINE
+            # 中性档用次要前景，不借用只负责描边的 OUTLINE 角色。
+            return ft.Colors.ON_SURFACE_VARIANT
         return accent_text(role)
 
     def _build_leading(
@@ -245,7 +245,7 @@ class Expander(ft.Container):
         if not isinstance(lead, (str, ft.IconData)):
             return lead
 
-        color = ft.Colors.OUTLINE if muted else self._accent_color()
+        color = MUTED_FG if muted else self._accent_color()
         chip = d["chip"]
         return ft.Container(
             width=chip,
@@ -405,8 +405,8 @@ class Expander(ft.Container):
             maintain_state=True,
             text_color=ft.Colors.ON_SURFACE,
             collapsed_text_color=ft.Colors.ON_SURFACE,
-            icon_color=ft.Colors.OUTLINE,
-            collapsed_icon_color=ft.Colors.OUTLINE,
+            icon_color=ft.Colors.ON_SURFACE_VARIANT,
+            collapsed_icon_color=ft.Colors.ON_SURFACE_VARIANT,
             # 只画圆角、不画边框（边框由外层 Container 负责）——
             # 这样标题行的 ink 高亮才会被圆角裁住，不会从四角溢出。
             shape=ft.RoundedRectangleBorder(

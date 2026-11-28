@@ -75,7 +75,7 @@ CURRENT_BG = ft.Colors.PRIMARY
 
 #: 禁用 / 省略号：两档更弱的灰，靠透明度拉开层次
 FG_DISABLED = disabled_layer()
-FG_MUTED = ft.Colors.OUTLINE
+FG_MUTED = ft.Colors.ON_SURFACE_VARIANT
 
 #: 标签类文字（"前往""每页""项"）与总数同色
 LABEL_FG = ft.Colors.ON_SURFACE_VARIANT

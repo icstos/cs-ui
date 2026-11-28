@@ -345,7 +345,7 @@ class CalendarPanel(PanelField):
             ft.Icon(
                 ft.Icons.ARROW_DROP_UP if self._mode == "year" else ft.Icons.ARROW_DROP_DOWN,  # type: ignore[attr-defined]
                 size=16,
-                color=ft.Colors.OUTLINE,
+                color=ft.Colors.ON_SURFACE_VARIANT,
             )
             if zoomable
             else None
@@ -495,7 +495,7 @@ class CalendarPanel(PanelField):
         elif in_month:
             color = ft.Colors.ON_SURFACE
         else:
-            color = ft.Colors.OUTLINE
+            color = ft.Colors.ON_SURFACE_VARIANT
 
         text = ft.Text(
             str(day.day),

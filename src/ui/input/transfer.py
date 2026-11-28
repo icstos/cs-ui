@@ -527,7 +527,11 @@ class Transfer(Label):
         counter = ft.Text(
             f"{picked} / {len(visible)}",
             size=FONT_SIZE["caption"],
-            color=ft.Colors.PRIMARY if picked else DISABLED_FG,
+            color=disabled_layer()
+            if self.disabled
+            else ft.Colors.PRIMARY
+            if picked
+            else DISABLED_FG,
             weight=FONT_WEIGHT["semibold"] if picked else None,
         )
 
@@ -583,22 +587,30 @@ class Transfer(Label):
                 # 圆角只能经 border 传，用 NoInputBorder 会得到一个生硬的直角矩形。
                 border=outline_input(
                     radius=RADIUS["md"],
-                    color=disabled_layer("container")
-                    if self.disabled
-                    else ft.Colors.OUTLINE_VARIANT,
+                    color=ft.Colors.OUTLINE_VARIANT,
                     focused_color=ft.Colors.PRIMARY,
                 ),
                 text_size=FONT_SIZE["small"],
+                text_style=ft.TextStyle(
+                    size=FONT_SIZE["small"],
+                    color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE,
+                ),
                 content_padding=ft.Padding.symmetric(horizontal=SPACE["2"], vertical=0),
                 prefix=ft.Container(
                     width=20,
                     alignment=ft.Alignment.CENTER_LEFT,
-                    content=ft.Icon(ft.Icons.SEARCH, size=ICON_SIZE["md"], color=ft.Colors.ON_SURFACE_VARIANT),
+                    content=ft.Icon(
+                        ft.Icons.SEARCH,
+                        size=ICON_SIZE["md"],
+                        color=DISABLED_FG
+                        if self.disabled
+                        else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
                 ),
                 hint_text=t("ui.transfer.search"),
                 hint_style=ft.TextStyle(
                     size=FONT_SIZE["small"],
-                    color=overlay(0.30) if self.disabled else ft.Colors.OUTLINE,
+                    color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 read_only=self.disabled,
                 on_change=lambda e, s=side: self.set_query(s, e.control.value or ""),
@@ -652,7 +664,7 @@ class Transfer(Label):
         hovered = self._hover == f"{side}:{item.key}" and not blocked
 
         bgcolor = None
-        if picked:
+        if picked and not blocked:
             bgcolor = PICKED_BG
         elif hovered:
             bgcolor = HOVER_BG
@@ -773,15 +785,27 @@ class Transfer(Label):
         bgcolor = None
         # 禁用时框线也要退一档：整体 disabled 的穿梭框里如果复选框和平时一样
         # 清楚，用户会反复去点它，然后觉得"点了没反应"。
-        border_color = overlay(0.45) if enabled else overlay(0.26)
+        border_color = overlay(0.45) if enabled else DISABLED_FG
         if filled:
-            bgcolor = ft.Colors.PRIMARY if enabled else overlay(0.26)
+            bgcolor = (
+                ft.Colors.PRIMARY
+                if enabled
+                else disabled_layer("container")
+            )
             border_color = bgcolor
         icon: ft.Control | None = None
         if state == "checked":
-            icon = ft.Icon(ft.Icons.CHECK, size=12, color=ft.Colors.ON_PRIMARY)
+            icon = ft.Icon(
+                ft.Icons.CHECK,
+                size=12,
+                color=DISABLED_FG if not enabled else ft.Colors.ON_PRIMARY,
+            )
         elif state == "some":
-            icon = ft.Icon(ft.Icons.REMOVE, size=12, color=ft.Colors.ON_PRIMARY)
+            icon = ft.Icon(
+                ft.Icons.REMOVE,
+                size=12,
+                color=DISABLED_FG if not enabled else ft.Colors.ON_PRIMARY,
+            )
         return ft.Container(
             width=BOX,
             height=BOX,

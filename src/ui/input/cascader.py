@@ -47,7 +47,7 @@ from ui.core.empty import empty_line
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
-from ui.core.tokens import FONT_SIZE, ICON_SIZE
+from ui.core.tokens import FONT_SIZE, ICON_SIZE, disabled_layer
 from ui.input.input import Label
 from ui.input.panel_field import (
     DISABLED_FG,
@@ -922,7 +922,13 @@ class Cascader(PanelField, Label):
                 )
             )
         elif not self.multiple and path == self._active:
-            controls.append(ft.Icon(ft.Icons.CHECK, size=16, color=ft.Colors.PRIMARY))
+            controls.append(
+                ft.Icon(
+                    ft.Icons.CHECK,
+                    size=16,
+                    color=DISABLED_FG if disabled else ft.Colors.PRIMARY,
+                )
+            )
 
         hover_key = f"row:{path}"
         row = ft.Container(
@@ -962,13 +968,15 @@ class Cascader(PanelField, Label):
                 if (state is _HALF and not disabled)
                 else ft.Colors.PRIMARY
                 if (state is _CHECKED and not disabled)
+                else disabled_layer("container")
+                if state is not _UNCHECKED
                 else None
             ),
             content=(
                 ft.Icon(
                     ft.Icons.CHECK if state is _CHECKED else ft.Icons.REMOVE,
                     size=12,
-                    color=ft.Colors.ON_PRIMARY,
+                    color=DISABLED_FG if disabled else ft.Colors.ON_PRIMARY,
                 )
                 if state is not _UNCHECKED
                 else None
@@ -1001,7 +1009,7 @@ class Cascader(PanelField, Label):
                 ft.Container(
                     width=8,
                     height=8,
-                    bgcolor=ft.Colors.PRIMARY,
+                    bgcolor=DISABLED_FG if disabled else ft.Colors.PRIMARY,
                     border_radius=ft.BorderRadius.all(4),
                 )
                 if selected
@@ -1035,6 +1043,7 @@ class Cascader(PanelField, Label):
         rows: list[ft.Control] = []
         for path in paths:
             label = self._path_label(path)
+            disabled = self._by_path[path].disabled or self.disabled
             lower = label.casefold()
             idx = lower.find(keyword)
             spans: list[ft.TextSpan] = []
@@ -1047,14 +1056,23 @@ class Cascader(PanelField, Label):
                     ft.TextSpan(
                         label[idx : idx + len(self._query.strip())],
                         style=ft.TextStyle(
-                            color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600
+                            color=DISABLED_FG if disabled else ft.Colors.PRIMARY, weight=ft.FontWeight.W_600
                         ),
                     )
                 )
                 rest = idx + len(self._query.strip())
                 if rest < len(label):
                     spans.append(ft.TextSpan(label[rest:]))
-            rows.append(self._filter_row(path, ft.Text(spans=spans, size=ITEM_SIZE)))
+            rows.append(
+                self._filter_row(
+                    path,
+                    ft.Text(
+                        spans=spans,
+                        size=ITEM_SIZE,
+                        color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE,
+                    ),
+                )
+            )
         return ft.Container(
             width=COL_W,
             height=height,

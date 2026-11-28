@@ -33,7 +33,15 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, FONT_WEIGHT, ICON_SIZE, RADIUS, SPACE
+from ui.core.tokens import (
+    CONTROL_HEIGHT,
+    FONT_SIZE,
+    FONT_WEIGHT,
+    ICON_SIZE,
+    RADIUS,
+    SPACE,
+    disabled_layer,
+)
 from ui.core.typography import text_style
 
 __all__ = [
@@ -335,12 +343,14 @@ def AutoComplete(
     core._option_map = option_map
 
     row: list[ft.Control] = []
+    disabled_fg: ft.ColorValue = disabled_layer()
+    disabled_bg: ft.ColorValue = disabled_layer("container")
     if leading_icon is not None:
         row.append(
             ft.Icon(
                 leading_icon,
                 size=ICON_SIZE["md"],
-                color=p.accent if not disabled else p.hint,
+                color=disabled_fg if disabled else p.accent,
             )
         )
 
@@ -354,14 +364,17 @@ def AutoComplete(
         alignment=ft.Alignment.CENTER_LEFT,
         content=ft.Text(
             placeholder,
-            style=text_style("small", color=p.hint),
+            style=text_style(
+                "small",
+                color=disabled_fg if disabled else p.hint,
+            ),
             opacity=1 if not query else 0,
         ),
     )
     # 原生 TextField 没有 height：content_padding=0 时行盒只有 text_style("body")
     # 的 22.65px，顶在 36px 的外壳里会偏上。用装饰的垂直内边距把行盒补到外壳
     # 高度，文字才和占位层（Alignment.CENTER_LEFT）落在同一条基线上。
-    body = text_style("body", color=p.text)
+    body = text_style("body", color=disabled_fg if disabled else p.text)
     pad_y = input_padding_y(body.size, body.height)
     themed = ft.Container(
         theme=ft.Theme(
@@ -399,11 +412,17 @@ def AutoComplete(
 
     shell = ft.Container(
         height=CONTROL_HEIGHT["md"],
-        bgcolor=p.fill_hover if hovered and not disabled else p.fill,
-        border=ft.Border.all(1, p.error if error_text else p.border),
+        bgcolor=disabled_bg
+        if disabled
+        else p.fill_hover
+        if hovered
+        else p.fill,
+        border=ft.Border.all(
+            1,
+            p.border if disabled else p.error if error_text else p.border,
+        ),
         border_radius=RADIUS["md"],
         padding=ft.Padding.symmetric(horizontal=SPACE["3"]),
-        opacity=0.6 if disabled else 1,
         content=ft.Row(
             controls=row,
             spacing=SPACE["2"],
@@ -417,7 +436,9 @@ def AutoComplete(
             ft.Text(
                 label,
                 style=text_style(
-                    "small", color=p.text, weight=FONT_WEIGHT["medium"]
+                    "small",
+                    color=disabled_fg if disabled else p.text,
+                    weight=FONT_WEIGHT["medium"],
                 ),
             )
         )
@@ -434,7 +455,12 @@ def AutoComplete(
             ft.Text(
                 footer,
                 style=text_style(
-                    "caption", color=p.error if error_text else p.hint
+                    "caption",
+                    color=disabled_fg
+                    if disabled
+                    else p.error
+                    if error_text
+                    else p.hint,
                 ),
             )
         )

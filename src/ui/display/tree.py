@@ -51,7 +51,13 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.empty import EMPTY_HEIGHT, empty_line
 from ui.core.i18n import t, use_t
-from ui.core.tokens import FONT_SIZE, RADIUS, selected_layer, state_layer
+from ui.core.tokens import (
+    FONT_SIZE,
+    RADIUS,
+    disabled_layer,
+    selected_layer,
+    state_layer,
+)
 
 __all__ = ["Tree", "TreeNode"]
 
@@ -70,14 +76,16 @@ TRAILING_SIZE = FONT_SIZE["caption"]
 # ---- 配色（全部走主题角色，明暗自动跟随）-----------------------------------
 SELECTED_BG = selected_layer()  # 选中行：主色 12%
 HOVER_BG = state_layer("hover")  # 悬停：onsurface 8%（M3 规范值）
+DISABLED_FG = disabled_layer()
+DISABLED_BG = disabled_layer("container")
 GUIDE_COLOR = ft.Colors.OUTLINE_VARIANT
 
 # 复选框未选中态的边框只有"常态 / 禁用"两种。逐行新建 ``ft.Border`` + ``with_opacity``
 # 实测约 10µs，可勾选的树几百行就要白扔几毫秒 —— 缓存成两个值。
-# 值是令牌串（``"outline"`` / ``"outline,0.4"``），由 Flutter 按当前主题解析，
+# 值是令牌串（``"outline"`` / ``"onsurface,0.38"``），由 Flutter 按当前主题解析，
 # 所以提前建好不会把配色固定在浅色主题上。
 _CHECK_BORDER = ft.Border.all(1.5, ft.Colors.OUTLINE)
-_CHECK_BORDER_OFF = ft.Border.all(1.5, ft.Colors.with_opacity(0.4, ft.Colors.OUTLINE))
+_CHECK_BORDER_OFF = ft.Border.all(1.5, DISABLED_FG)
 _CHECK_RADIUS = ft.BorderRadius.all(3)  # 同上：三种状态共用一个圆角值
 _HALF_BAR_RADIUS = ft.BorderRadius.all(1)  # 半选短横的圆角，同上
 _CHECK_MARGIN = ft.Margin.only(right=2)  # 复选框与标签之间的固定间距
@@ -610,7 +618,7 @@ class Tree:
         state = self._states.get(row.key, _Check.UNCHECKED)
         selected = self.highlight_current and self.current == row.key
 
-        if selected:
+        if selected and not disabled:
             bgcolor: ft.ColorValue | None = SELECTED_BG
         elif hovered and not disabled:
             bgcolor = HOVER_BG
@@ -633,7 +641,9 @@ class Tree:
                     content=ft.Text(
                         row.node.trailing,
                         size=TRAILING_SIZE,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        color=DISABLED_FG
+                        if disabled
+                        else ft.Colors.ON_SURFACE_VARIANT,
                         no_wrap=True,
                     ),
                 )
@@ -709,7 +719,7 @@ class Tree:
                 if expanded
                 else ft.Icons.KEYBOARD_ARROW_RIGHT,
                 size=18,
-                color=ft.Colors.OUTLINE if disabled else ft.Colors.ON_SURFACE_VARIANT,
+                color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
             ),
         )
         if self.disabled:
@@ -725,22 +735,26 @@ class Tree:
                 width=CHECK_BOX,
                 height=CHECK_BOX,
                 border_radius=_CHECK_RADIUS,
-                bgcolor=ft.Colors.OUTLINE if disabled else ft.Colors.PRIMARY,
+                bgcolor=DISABLED_BG if disabled else ft.Colors.PRIMARY,
                 alignment=ft.Alignment.CENTER,
-                content=ft.Icon(ft.Icons.CHECK, size=12, color=ft.Colors.ON_PRIMARY),
+                content=ft.Icon(
+                    ft.Icons.CHECK,
+                    size=12,
+                    color=DISABLED_FG if disabled else ft.Colors.ON_PRIMARY,
+                ),
             )
         elif state is _Check.HALF:
             box = ft.Container(
                 width=CHECK_BOX,
                 height=CHECK_BOX,
                 border_radius=_CHECK_RADIUS,
-                bgcolor=ft.Colors.OUTLINE if disabled else ft.Colors.PRIMARY,
+                bgcolor=DISABLED_BG if disabled else ft.Colors.PRIMARY,
                 alignment=ft.Alignment.CENTER,
                 content=ft.Container(
                     width=8,
                     height=2,
                     border_radius=_HALF_BAR_RADIUS,
-                    bgcolor=ft.Colors.ON_PRIMARY,
+                    bgcolor=DISABLED_FG if disabled else ft.Colors.ON_PRIMARY,
                 ),
             )
         else:
@@ -776,14 +790,14 @@ class Tree:
             content=ft.Icon(
                 row.node.icon,
                 size=16,
-                color=ft.Colors.OUTLINE if disabled else ft.Colors.ON_SURFACE_VARIANT,
+                color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
             ),
         )
 
     def _label(self, row: _Row, selected: bool, disabled: bool) -> ft.Control:
         """节点文本；有过滤词时把命中的那一段染色加粗。"""
         if disabled:
-            color: ft.ColorValue = ft.Colors.OUTLINE
+            color: ft.ColorValue = DISABLED_FG
         elif selected:
             color = ft.Colors.PRIMARY
         else:
@@ -810,7 +824,8 @@ class Tree:
                 ft.TextSpan(
                     row.node.label[at:end],
                     style=ft.TextStyle(
-                        color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600
+                        color=DISABLED_FG if disabled else ft.Colors.PRIMARY,
+                        weight=ft.FontWeight.W_600,
                     ),
                 ),
                 ft.TextSpan(row.node.label[end:]),

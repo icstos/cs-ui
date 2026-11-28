@@ -65,6 +65,7 @@ from ui.core.tokens import (
     FONT_WEIGHT,
     RADIUS,
     SPACE,
+    disabled_layer,
     hairline,
     overlay,
     state_layer,
@@ -489,21 +490,24 @@ class Calendar:
         today = day == _today()
         hovered = enabled and self._hover == day
 
-        if picked:
-            color: ft.ColorValue = ft.Colors.ON_PRIMARY
-        elif not enabled:
-            color = ft.Colors.OUTLINE_VARIANT
+        if not enabled:
+            color: ft.ColorValue = disabled_layer()
+        elif picked:
+            color = ft.Colors.ON_PRIMARY
         elif today:
             color = ft.Colors.PRIMARY
         elif in_month:
             color = ft.Colors.ON_SURFACE
         else:
-            # 跨月的日子要**明显**比本月淡一档：只差一个色阶（on_surface_variant）
-            # 在浅色主题下几乎看不出来，网格会读成"这个月有 42 天"。
-            color = ft.Colors.OUTLINE
+            # 跨月的日子要明显比本月淡一档，但仍保持可读的前景层级。
+            color = ft.Colors.ON_SURFACE_VARIANT
 
-        if picked:
-            bg: ft.ColorValue | None = ft.Colors.PRIMARY
+        if not enabled:
+            bg: ft.ColorValue | None = (
+                disabled_layer("container") if picked else None
+            )
+        elif picked:
+            bg = ft.Colors.PRIMARY
         elif hovered:
             bg = state_layer("hover")
         else:
@@ -527,7 +531,7 @@ class Calendar:
                 size=FONT_SIZE["body"],
                 color=color,
                 weight=FONT_WEIGHT["semibold"]
-                if picked or (today and enabled)
+                if enabled and (picked or today)
                 else FONT_WEIGHT["regular"],
             ),
         )

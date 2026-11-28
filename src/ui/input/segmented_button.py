@@ -19,13 +19,15 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, warn
-from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
+from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer
 
 __all__ = ["Segment", "SegmentedButton"]
 
 #: 选中段的图标与描边；未选中段交给主题的默认外观（不铺底色）
 SELECTED_FG = ft.Colors.ON_PRIMARY
 SELECTED_BG = ft.Colors.PRIMARY
+DISABLED_FG = disabled_layer()
+DISABLED_BG = disabled_layer("container")
 MUTED = ft.Colors.ON_SURFACE_VARIANT
 
 #: 分段圆角：与输入框同一档，工具栏里不会显得比旁边的按钮更圆
@@ -64,11 +66,7 @@ class SegmentedButton(ft.SegmentedButton):
     def init(self):
         # 每个按钮各建一个图标：把它写成字段默认值会让所有实例共用同一个 Control
         if self.selected_icon is None:
-            self.selected_icon = ft.Icon(
-                icon=ft.Icons.CHECK,
-                size=18,
-                color=SELECTED_FG,
-            )
+            self.selected_icon = ft.Icon(icon=ft.Icons.CHECK, size=18)
 
         if self.options is not None:
             self.segments = [
@@ -89,9 +87,24 @@ class SegmentedButton(ft.SegmentedButton):
         # 调用方传了 style 就用它，别覆盖自定义样式
         if self.style is None:
             self.style = ft.ButtonStyle(
-                color={ft.ControlState.SELECTED: SELECTED_FG},
-                bgcolor={ft.ControlState.SELECTED: SELECTED_BG},
-                side={ft.ControlState.SELECTED: ft.BorderSide(1, SELECTED_BG)},
+                color={
+                    ft.ControlState.DISABLED: DISABLED_FG,
+                    ft.ControlState.SELECTED: SELECTED_FG,
+                },
+                bgcolor={
+                    ft.ControlState.DISABLED: DISABLED_BG,
+                    ft.ControlState.SELECTED: SELECTED_BG,
+                },
+                icon_color={
+                    ft.ControlState.DISABLED: DISABLED_FG,
+                    ft.ControlState.SELECTED: SELECTED_FG,
+                },
+                side={
+                    ft.ControlState.DISABLED: ft.BorderSide(
+                        1, ft.Colors.OUTLINE_VARIANT
+                    ),
+                    ft.ControlState.SELECTED: ft.BorderSide(1, SELECTED_BG),
+                },
                 shape={
                     ft.ControlState.DEFAULT: ft.RoundedRectangleBorder(
                         radius=RADIUS_PX
