@@ -316,6 +316,28 @@ def _danger() -> ft.Control:
     )
 
 
+def _export_body() -> ft.Control:
+    """「导出为 CSV」的正文：四行摘要。
+
+    ``tight=True`` 是必须的：对话框的正文槽位会把剩余高度全部给出来，
+    不收紧的 Column 会一路把对话框撑到窗口边。
+    """
+    return ft.Column(
+        spacing=SPACE["2"] + 2,
+        tight=True,
+        controls=[
+            ft.Text(
+                "导出范围",
+                size=FONT_SIZE["small"],
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+            _fact(ft.Icons.TABLE_ROWS_OUTLINED, "当前页 · 第 3 页"),
+            _fact(ft.Icons.TAG_OUTLINED, "共 128 行，含表头"),
+            _fact(ft.Icons.DESCRIPTION_OUTLINED, "组件清单-2026-11-06.csv"),
+        ],
+    )
+
+
 @ft.component
 def _custom_content() -> ft.Control:
     """自定义正文：传 content 就完全接管中间那块，msg 不再生效。"""
@@ -325,27 +347,7 @@ def _custom_content() -> ft.Control:
     def open_dialog(_e: Any) -> None:
         AlertDialog(
             title="导出为 CSV",
-            content=ft.Container(
-                content=ft.Column(
-                    spacing=SPACE["2"] + 2,
-                    controls=[
-                        ft.Text(
-                            "导出范围",
-                            size=FONT_SIZE["small"],
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                        ),
-                        _fact(ft.Icons.TABLE_ROWS_OUTLINED, "当前页 · 第 3 页"),
-                        _fact(ft.Icons.TAG_OUTLINED, "共 128 行，含表头"),
-                        _fact(ft.Icons.DESCRIPTION_OUTLINED, "组件清单-2026-11-06.csv"),
-                    ],
-                ),
-                padding=ft.Padding.only(
-                    left=SPACE["4"],
-                    right=SPACE["4"],
-                    top=SPACE["3"],
-                    bottom=SPACE["3"],
-                ),
-            ),
+            content=_export_body(),
             on_yes_click=lambda _ev: set_result("文件已开始下载"),
             on_no_click=lambda _ev: set_result("已取消导出"),
         ).show(page)
@@ -354,7 +356,9 @@ def _custom_content() -> ft.Control:
         spacing=12,
         controls=[
             Button("打开自定义正文", plain=True, on_click=open_dialog),
-            caption(result or "content 自己带内边距与排版，组件只负责外壳与按钮。"),
+            caption(
+                result or "content 接管中间那块：组件保留 24px 原生留白，正文按自己的排布组织。"
+            ),
         ],
     )
 
@@ -543,7 +547,7 @@ SPEC = Spec(
             (
                 "14px 的次要色文字，一行说明「会发生什么」。有图标时与标题文字"
                 "左对齐，长文案有完整阅读宽度。传 content 时这一整块由调用方接管，"
-                "msg 不再生效。"
+                "msg 不再生效；正文用 Column 时要设 tight=True，高度才跟着内容走。"
             ),
         ),
         (
@@ -613,7 +617,12 @@ SPEC = Spec(
             "StyleType.DEFAULT",
             "语义类型，决定图标与确定按钮色",
         ),
-        Api("content", "Control | None", "None", "自定义正文；传了就忽略 msg"),
+        Api(
+            "content",
+            "Control | None",
+            "None",
+            "自定义正文；传了就忽略 msg，正文是 Column 时需设 tight=True",
+        ),
         Api(
             "on_yes_click",
             "Callable | None",
@@ -652,6 +661,10 @@ SPEC = Spec(
             "按钮文案固定走语言包的「取消 / 确定」。要「删除」「稍后再说」这类"
             "动词，请自己传 actions —— 一旦 actions 非空，内置按钮就不再生成；"
             "自定义按钮需要在回调里调用 dialog.close(page)。"
+        ),
+        tip(
+            "传 content 时高度也归调用方：对话框会把正文的剩余高度全部给出来，"
+            "正文用 Column 时要设 tight=True，否则会一路撑到窗口边、把操作区推远。"
         ),
         info(
             "图标、图标底座与确定按钮共用 style_type：危险操作用 ERROR，三处会一起"

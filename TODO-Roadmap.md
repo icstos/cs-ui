@@ -96,6 +96,7 @@ error：红色：发生错误
 禁止蓝紫渐变、发光阴影
 docs/ 官网介绍程序的组件
 ## UI框架
+- [ ] 2026-11-29：[AgnosticUI](https://www.agnosticui.com/)
 [HeroUI - Never start from scratch again](https://heroui.com/)
 [Arco Design - 企业级产品的完整设计和开发解决方案](https://arco.design/)
 [BoardUI - React Design System for Dashboards](https://www.boardui.com/)：有不错的AI交互的组件

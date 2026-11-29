@@ -33,6 +33,7 @@ from ui.feedback.alert_dialog import (
     ACTION_HEIGHT,
     ICON_BOX,
     ICON_SIZE_DIALOG,
+    _export_body,
     show_alert_dialog,
 )
 from ui.input.button import Button
@@ -204,6 +205,10 @@ check("自定义操作时只保留一个动作", len(custom.actions), 1)
 msg_control = ft.Text("控件正文")
 with_msg_control = AlertDialog(title="标题", msg=msg_control)
 check("msg 控件原样成为正文", with_msg_control.content.content is msg_control, True)
+
+export_body = _export_body()
+check("导出示例正文是 Column", isinstance(export_body, ft.Column), True)
+check("导出示例正文收紧高度", export_body.tight, True)
 
 print()
 print("=== 调用方外壳覆盖 ===")
