@@ -1,4 +1,4 @@
-"""评分 (Rating) —— 点星星打分，支持半星、悬停预览与只读展示。
+"""评分 (Rating) —— 点星星打分，支持半星、悬停放大预览与只读展示。
 
 评分是「用图形代替数字」的输入：五颗星比一个 1-5 的输入框更快，也更像一次表态。
 组件把每一颗星做成一整块可点区域，悬停时先把分数预览出来，移开就恢复 —— 用户
@@ -19,7 +19,7 @@
 --------------------------
 
 ``Rating`` 是 ``ft.Control`` 子类，可以直接 ``page.add``，此时悬停预览由组件自己
-重绘那五颗星（最省：只下发五个图标更新）。
+重绘那五颗星（最省：只下发整排图标与缩放更新）。
 
 但在 ``@ft.component`` 渲染出的树里，flet 1.1.x（含 1.1.4）给**整棵子树**打了冻结标记，
 之后 ``icon.icon = ...`` 直接抛 ``Frozen controls cannot be updated``，而 patch
@@ -38,6 +38,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
     CONTROL_HEIGHT,
+    DURATION,
     ICON_SIZE,
     SPACE,
     disabled_layer,
@@ -49,6 +50,7 @@ __all__ = ["Rating"]
 #: 半星的左右判定也刚好以格子中线为界（图标居中，中线即星心）。
 STAR_ICON_SIZE = ICON_SIZE["2xl"]
 CELL = CONTROL_HEIGHT["md"]
+HOVER_SCALE = 1.5
 
 #: 三档图标：整星 / 半星 / 空星
 STAR_FULL = ft.Icons.STAR_ROUNDED
@@ -127,7 +129,15 @@ class Rating(ft.Row):
         self.preview = self._normalize(self.preview)
         self.on_change = self.on_change or (lambda _score: None)
         self._local_preview: float | None = None
+        self._hovered: int | None = (
+            int(self.preview) - 1
+            if self._interactive
+            and self.preview is not None
+            and self.preview.is_integer()
+            else None
+        )
         self._icons: list[ft.Icon] = []
+        self._zooms: list[ft.Container] = []
         self.controls = [self._build_star(index) for index in range(self.elements)]
         self.spacing = 0
         self._paint(self._shown())
@@ -160,9 +170,15 @@ class Rating(ft.Row):
 
     # -- 构建 ---------------------------------------------------------------
     def _build_star(self, index: int) -> ft.Container:
-        """一颗星：整块可点，``data`` 记住下标，半星判定靠点击的横向位置。"""
+        """一颗星：外层固定 36px 可点，内层图标悬停放大到 115%。"""
         icon = ft.Icon(icon=STAR_EMPTY, size=STAR_ICON_SIZE, color=EMPTY)
         self._icons.append(icon)
+        zoom = ft.Container(
+            content=icon,
+            scale=HOVER_SCALE if index == self._hovered else 1.0,
+            animate_scale=DURATION["fast"],
+        )
+        self._zooms.append(zoom)
         return ft.Container(
             width=CELL,
             height=CELL,
@@ -175,7 +191,7 @@ class Rating(ft.Row):
             # 于是在 @ft.component 树里悬停只读示例就会撞上冻结树抛异常。
             on_hover=None if not self._interactive else self._handle_hover,
             on_tap_down=None if not self._interactive else self._handle_tap,
-            content=icon,
+            content=zoom,
         )
 
     def _paint(self, score: float) -> None:
@@ -186,36 +202,49 @@ class Rating(ft.Row):
 
         **只在未冻结的树上调用** —— 冻结树里这个写入会抛异常。
         """
-        for index, icon in enumerate(self._icons):
+        for index, (icon, zoom) in enumerate(
+            zip(self._icons, self._zooms, strict=True)
+        ):
             icon.icon = _icon(score, index)
             icon.color = (
-                DIMMED if self.disabled else (FILLED if _fill(score, index) >= 0.5 else EMPTY)
+                DIMMED
+                if self.disabled
+                else (FILLED if _fill(score, index) >= 0.5 else EMPTY)
+            )
+            zoom.scale = (
+                HOVER_SCALE if self._interactive and index == self._hovered else 1.0
             )
 
     # -- 交互 ---------------------------------------------------------------
     def _handle_hover(self, e: ft.ControlEvent) -> None:
-        """悬停预览：进入第 n 颗就先画 n 分，移出恢复真实分数。
+        """悬停预览：进入第 n 颗先放大并画 n 分，移出恢复真实分数。
 
         只重置自己那一档的预览 —— 从第 3 颗滑到第 4 颗时，第 3 颗的移出事件
         不该把第 4 颗刚点亮的预览抹掉。
         """
         if not self._interactive:
             return
-        index = float(int(e.control.data)) + 1.0
+        index = int(e.control.data)
         current = self.preview if self.preview is not None else self._local_preview
-        if _is_true(e.data):
-            wanted: float | None = index
-        elif current == index:
-            wanted = None
+        entering = _is_true(e.data)
+        if entering:
+            wanted: float | None = index + 1.0
+            preview_changed = True
         else:
-            return
+            wanted = None
+            preview_changed = current == index + 1.0
+            if not preview_changed and self._hovered != index:
+                return
         # 受控优先：外部给了 on_preview 就由它重渲染，组件不自己动。
         if self.on_preview is not None:
-            self.on_preview(wanted)
+            if preview_changed:
+                self.on_preview(wanted)
             return
         if self._frozen_tree:
             return  # 冻结树里写不了也刷不动，静默降级（不预览，但不崩）
-        self._local_preview = wanted
+        self._hovered = index if entering else None
+        if preview_changed:
+            self._local_preview = wanted
         self._paint(self._shown())
         self.update()
 
@@ -333,22 +362,25 @@ Rating(value=4.5, precision=0.5, readonly=True)"""
 
 SPEC = Spec(
     name="Rating",
-    summary="点星星打分：五颗星、半星精度，悬停先预览、点击再落分。",
+    summary="点星星打分：半星精度，悬停放大预览、点击再落分。",
     definition=(
         "评分把「打几分」这件事画成排成一行的星：比数字输入快，也比下拉框更像一次"
-        "表态。组件负责三件容易做漏的事 —— 悬停时预览将要选中的分数、按点击落在"
+        "表态。组件负责三件容易做漏的事 —— 悬停时放大并预览将要选中的分数、按点击落在"
         "星星的哪半边决定半星、以及把分数写回 ``value`` 供调用方读取。只读模式保留"
         "完整外观，用于商品卡片、评价列表这类「只展示结果」的位置。"
     ),
     anatomy=[
-        ("星标", "每颗星占 36px 的可点区域，整星 / 半星 / 空星三种图标按分数切换。"),
+        (
+            "星标",
+            "每颗星占 36px 的固定可点区域，24px 图标悬停放大到 115%，不挤动邻星。",
+        ),
         (
             "填色",
             "已得分走主色，空星走次要文字色；两者都跟随主题，不在代码里写死灰蓝。",
         ),
         (
             "悬停预览",
-            "指针移到第 n 颗先把整排画成 n 分，移开恢复真实分数；按下前就能看到结果。",
+            "指针移到第 n 颗先放大并预览 n 分，移开恢复；缩放只作用于内层图标，外层点击区不变。",
         ),
         (
             "半星落点",
@@ -373,7 +405,7 @@ SPEC = Spec(
         Example(
             "基础五星",
             _basic,
-            hint="悬停预览、点击落分；再点同一颗星清空，回调收到 0。",
+            hint="悬停放大预览、点击落分；再点同一颗星清空，回调收到 0。",
             code=_BASIC_CODE,
         ),
         Example(
@@ -416,7 +448,8 @@ SPEC = Spec(
     notes=[
         tip(
             "每颗星是一整块 36px 的可点区域，而不是裸图标：图标本身只有 24px，半星的"
-            "左右判定需要余量，手指点起来也不至于总差半颗。可点区域取的是控件基线高"
+            "左右判定需要余量，手指点起来也不至于总差半颗。悬停放大只缩放内层图标，"
+            "外层 36px 点击区与 local_position 判定保持不变。可点区域取的是控件基线高"
             "（CONTROL_HEIGHT 的 md 档），换到别的高度标尺时这里跟着走。"
         ),
         info(

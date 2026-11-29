@@ -6,12 +6,13 @@
 而那时整棵 component 树是冻结的，``icon.icon = ...`` 直接抛
 ``Frozen controls cannot be updated``。
 
-要测的不是色值，而是三件事：
+要测的不是色值，而是四件事：
 
 1. **谁能挂处理器** —— 只有可交互的实例挂，只读/禁用一个都不挂；
-2. **冻结时不写自己** —— 冻结树里写属性会抛异常，且 patch 会跳过整棵子树，
+2. **悬停只放大内层** —— 外层 36px 点击区与半星 local_position 判定保持不变；
+3. **冻结时不写自己** —— 冻结树里写属性会抛异常，且 patch 会跳过整棵子树，
    此时只能把结果交给 ``on_change`` / ``on_preview``；
-3. **分数归一** —— 夹紧、按精度吸附、0 归一成未评分。
+4. **分数归一** —— 夹紧、按精度吸附、0 归一成未评分。
 
 用法::
 
@@ -29,7 +30,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+from ui.core.tokens import DURATION
 from ui.input.rating import (
+    CELL,
+    HOVER_SCALE,
     STAR_EMPTY,
     STAR_FULL,
     STAR_HALF,
@@ -71,7 +75,17 @@ def _freeze(*controls: ft.Control) -> None:
 
 
 def _hover_event(index: int, entering: bool) -> SimpleNamespace:
-    return SimpleNamespace(data="true" if entering else "false", control=SimpleNamespace(data=index))
+    return SimpleNamespace(
+        data="true" if entering else "false",
+        control=SimpleNamespace(data=index),
+    )
+
+
+def _tap_event(index: int, x: float = CELL - 1) -> SimpleNamespace:
+    return SimpleNamespace(
+        control=SimpleNamespace(data=index),
+        local_position=SimpleNamespace(x=x),
+    )
 
 
 def _stub_update(control: Rating) -> list[int]:
@@ -109,6 +123,71 @@ for label, kwargs in (
     )
 
 # ---------------------------------------------------------------------------
+section("悬停放大：只放大内层，点击区与半星坐标不变")
+
+enlarged = Rating(value=2)
+_stub_update(enlarged)
+check_true(
+    "外层仍是固定 36px 点击区",
+    all(star.width == CELL and star.height == CELL for star in enlarged.controls),
+)
+check_true(
+    "缩放动画使用 fast 时长",
+    all(zoom.animate_scale == DURATION["fast"] for zoom in enlarged._zooms),
+)
+check("初始所有星都不放大", [zoom.scale for zoom in enlarged._zooms], [1.0] * 5)
+
+enlarged._handle_hover(_hover_event(3, True))
+check(
+    "进入第 4 颗只放大第 4 颗",
+    [zoom.scale for zoom in enlarged._zooms],
+    [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
+)
+check_true(
+    "放大后外层点击区没有变化",
+    enlarged.controls[3].width == CELL and enlarged.controls[3].height == CELL,
+)
+
+changed: list[float] = []
+clicked = Rating(value=2, on_change=changed.append)
+_stub_update(clicked)
+clicked._handle_hover(_hover_event(3, True))
+clicked._handle_tap(_tap_event(3))
+check("放大状态下点击仍落到第 4 分", clicked.value, 4.0)
+check("放大状态下点击仍触发回调", changed, [4.0])
+check("点击后到移出前保持放大", clicked._zooms[3].scale, HOVER_SCALE)
+clicked._handle_hover(_hover_event(3, False))
+check("落分后移出仍能取消放大", clicked._zooms[3].scale, 1.0)
+
+half_changed: list[float] = []
+half_clicked = Rating(value=0, precision=0.5, on_change=half_changed.append)
+_stub_update(half_clicked)
+half_clicked._handle_hover(_hover_event(2, True))
+half_clicked._handle_tap(_tap_event(2, CELL / 4))
+check("放大后点左半仍落到 2.5 分", half_clicked.value, 2.5)
+check("半星点击仍触发回调", half_changed, [2.5])
+half_clicked._handle_tap(_tap_event(2, CELL * 3 / 4))
+check("放大后点右半仍落到 3 分", half_clicked.value, 3.0)
+
+for label, kwargs in (
+    ("只读", {"readonly": True}),
+    ("禁用", {"disabled": True}),
+):
+    quiet_zoom = Rating(value=1, preview=4, **kwargs)
+    check(
+        f"{label}即使有 preview 也不放大",
+        [zoom.scale for zoom in quiet_zoom._zooms],
+        [1.0] * 5,
+    )
+
+controlled_zoom = Rating(value=1, preview=4)
+check(
+    "受控 preview=4 重建时第 4 颗直接处于放大态",
+    [zoom.scale for zoom in controlled_zoom._zooms],
+    [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
+)
+
+# ---------------------------------------------------------------------------
 section("分数归一：夹紧 / 吸附 / 0 归一")
 
 check("超上界夹到 elements", Rating(value=9).value, 5.0)
@@ -116,7 +195,9 @@ check("负数归一成未评分", Rating(value=-2).value, None)
 check("0 归一成未评分", Rating(value=0).value, None)
 check("整星精度下 3.6 吸附到 4", Rating(value=3.6).value, 4.0)
 check("半星精度下 3.6 吸附到 3.5", Rating(value=3.6, precision=0.5).value, 3.5)
-check("precision 落在 (0,1) 一律按半星", Rating(value=3.4, precision=0.7).precision, 0.5)
+check(
+    "precision 落在 (0,1) 一律按半星", Rating(value=3.4, precision=0.7).precision, 0.5
+)
 
 # ---------------------------------------------------------------------------
 section("图标：按剩余量分档")
@@ -128,7 +209,11 @@ check(
     [STAR_FULL, STAR_FULL, STAR_FULL, STAR_HALF, STAR_EMPTY],
 )
 check("5 分全是整星", [icon.icon for icon in Rating(value=5)._icons], [STAR_FULL] * 5)
-check("未评分全是空星", [icon.icon for icon in Rating(value=None)._icons], [STAR_EMPTY] * 5)
+check(
+    "未评分全是空星",
+    [icon.icon for icon in Rating(value=None)._icons],
+    [STAR_EMPTY] * 5,
+)
 check("元素个数可调", len(Rating(value=2, elements=3)._icons), 3)
 
 # ---------------------------------------------------------------------------
@@ -162,6 +247,21 @@ check("受控模式下组件自己不记预览", controlled._local_preview, None
 check_true("preview 参数生效", Rating(value=1, preview=4)._shown() == 4.0)
 check("preview 也会被归一", Rating(value=1, preview=9).preview, 5.0)
 
+frozen_preview: list[object] = []
+frozen_controlled = Rating(value=1, preview=3, on_preview=frozen_preview.append)
+_freeze(frozen_controlled)
+check_true(
+    "冻结受控树按 preview 初始化放大态",
+    frozen_controlled._zooms[2].scale == HOVER_SCALE,
+)
+frozen_controlled._handle_hover(_hover_event(3, True))
+check("冻结受控树悬停仍把新意图交给外部", frozen_preview, [4.0])
+check_true(
+    "冻结受控树不擅自改写旧实例的放大态",
+    frozen_controlled._zooms[2].scale == HOVER_SCALE
+    and frozen_controlled._zooms[3].scale == 1.0,
+)
+
 # ---------------------------------------------------------------------------
 section("非冻结路径：预览与落分都会重画自己")
 
@@ -183,6 +283,11 @@ slide._handle_hover(_hover_event(2, True))
 slide._handle_hover(_hover_event(3, True))
 slide._handle_hover(_hover_event(2, False))
 check("相邻切星时预览不被前一颗的移出抹掉", slide._local_preview, 4.0)
+check(
+    "相邻切星时放大跟随当前悬停星",
+    [zoom.scale for zoom in slide._zooms],
+    [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
+)
 
 # ---------------------------------------------------------------------------
 print(f"\n{_passed} passed, {len(_fails)} failed")

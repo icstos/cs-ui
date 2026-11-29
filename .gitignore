@@ -1,5 +1,7 @@
 .clinerules
 .workbuddy
+
+
 # --- START: template .gitignore  ---
 
 # custom path
@@ -33,3 +35,5 @@ wheels/
 *.so
 
 # --- END: template .gitignore  ---
+src/ui_mcp/data/api.json
+src/ui_mcp/data/docs.json
