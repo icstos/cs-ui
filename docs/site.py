@@ -163,7 +163,19 @@ _COMPONENT_PAGES: Final[dict[str, PageMeta]] = {
     for item in category.visible
 }
 
-#: 组件组在侧边栏里的顺序：总览 → 分类 → 该分类下的全部组件 → 下一个分类 …
+
+def _alphabetical(
+    entries: tuple[catalog.Entry, ...],
+) -> tuple[catalog.Entry, ...]:
+    """二级菜单顺序：按英文名首字母排（Heading 在 Text 之前）。
+
+    ``catalog`` 里的组内顺序是学习顺序（先常用后专业），侧边栏照抄的话
+    读者得逐条扫；这里只改站点的呈现顺序，目录本身不动。
+    """
+    return tuple(sorted(entries, key=lambda item: item.attr.casefold()))
+
+
+#: 组件组在侧边栏里的顺序：总览 → 分类 → 该分类下的全部组件（英文名首字母）→ 下一个分类 …
 _COMPONENT_NAV: Final[tuple[PageMeta, ...]] = tuple(
     page
     for category in catalog.GROUPS
@@ -171,7 +183,7 @@ _COMPONENT_NAV: Final[tuple[PageMeta, ...]] = tuple(
         _CATEGORY_PAGES[category.key],
         *(
             _COMPONENT_PAGES[item.key]
-            for item in category.visible
+            for item in _alphabetical(category.visible)
             if item.key in _COMPONENT_PAGES
         ),
     )
@@ -245,10 +257,11 @@ def category_page(key: str) -> PageMeta:
 
 
 def group_entries(key: str) -> tuple[PageMeta, ...]:
-    """某个分类下的组件页，按侧边栏顺序。"""
+    """某个分类下的组件页，按侧边栏顺序（英文名首字母）。"""
+    group = catalog.group(key)
     return tuple(
         _COMPONENT_PAGES[item.key]
-        for item in (catalog.group(key).visible if catalog.group(key) else ())
+        for item in _alphabetical(group.visible if group else ())
         if item.key in _COMPONENT_PAGES
     )
 

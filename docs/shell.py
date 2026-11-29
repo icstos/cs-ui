@@ -27,6 +27,7 @@ from docs.site import (
     PAGES,
     PYTHON_VERSION,
     PageMeta,
+    group_entries,
     page_after,
     page_before,
     page_for_route,
@@ -373,9 +374,11 @@ def _menu_items(tr) -> list:
                             tr("site.overview"),
                             data=f"/components/{category.key}",
                         ),
+                        # 走 group_entries，二级菜单与分类页、上一页/下一页同一顺序
+                        # （英文名首字母），不直接照抄 catalog 的学习顺序。
                         *[
-                            MenuItem(item.key, item.name, data=catalog.route(item.key))
-                            for item in category.visible
+                            MenuItem(page.key, page.name, data=page.route)
+                            for page in group_entries(category.key)
                         ],
                     ],
                 )

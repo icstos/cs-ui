@@ -94,7 +94,7 @@ error：红色：发生错误
 所有可点元素必须有 focus-visible 样式
 
 禁止蓝紫渐变、发光阴影
-
+docs/ 官网介绍程序的组件
 ## UI框架
 [HeroUI - Never start from scratch again](https://heroui.com/)
 [Arco Design - 企业级产品的完整设计和开发解决方案](https://arco.design/)
@@ -108,6 +108,10 @@ error：红色：发生错误
 [Headless UI - Unstyled, fully accessible UI components](https://headlessui.com/)
 [Quasar Framework](https://quasar.dev/)
 [HeroUI - Never start from scratch again](https://heroui.com/)
+[Vexip UI | Make interesting in development](https://www.vexipui.com/zh-CN/)：参考 Tour 组件
+[React Rainbow Components](https://react-rainbow.io/#/GettingStarted)
+[Mantine UI](https://ui.mantine.dev/)
+- [ ] 2026-11-29：[Unstyled UI components for accessible design systems · Base UI](https://base-ui.com/)：不好看，过于简洁（至简陋）
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示
