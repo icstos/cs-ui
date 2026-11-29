@@ -42,13 +42,13 @@ from collections.abc import Callable
 
 import flet as ft
 
-__all__ = ["overlay_usable", "use_float_layer"]
+__all__ = ["BARRIER_COLOR", "carry_identities", "overlay_usable", "use_float_layer"]
 
 #: 遮罩颜色：几乎全透明，但足以参与命中测试（拦截"点击外部"）。
 BARRIER_COLOR = ft.Colors.with_opacity(0.01, ft.Colors.BLACK)
 
 
-def _carry_identities(old: object, new: object) -> None:
+def carry_identities(old: object, new: object) -> None:
     """把旧控件树里每个控件的 ``_i`` 按结构位置搬到新树的同型控件上。
 
     这是保住面板内 ``TextField`` 焦点的**关键**，需要理解 flet 的两条 diff 路径：
@@ -83,18 +83,18 @@ def _carry_identities(old: object, new: object) -> None:
         nv = getattr(new, field.name, None)
         ov = getattr(old, field.name, None) if dataclasses.is_dataclass(old) else None
         if isinstance(nv, ft.Control):
-            _carry_identities(ov, nv)
+            carry_identities(ov, nv)
         elif isinstance(nv, (list, tuple)) and nv:
             if not isinstance(ov, (list, tuple)):
                 continue
             # 列表按位置配对；旧的短了就让多出来的新控件保留自己的新 ID。
             for i, item in enumerate(nv):
                 if isinstance(item, ft.Control) and i < len(ov):
-                    _carry_identities(ov[i], item)
+                    carry_identities(ov[i], item)
                 elif dataclasses.is_dataclass(item) and i < len(ov):
-                    _carry_identities(ov[i], item)
+                    carry_identities(ov[i], item)
         elif dataclasses.is_dataclass(nv) and not isinstance(nv, ft.Control):
-            _carry_identities(ov, nv)
+            carry_identities(ov, nv)
 
 
 def overlay_usable(page: ft.Page) -> bool:
@@ -122,7 +122,7 @@ class _FloatLayer:
     用户只能敲一个字符点一次输入框。
 
     所以结构没变时**复用同一个节点**，只改定位与 ``content``，并借
-    :func:`_carry_identities` 把旧树控件 ID 迁移到新树 —— 这一步不能省：浮层走的是
+    :func:`carry_identities` 把旧树控件 ID 迁移到新树 —— 这一步不能省：浮层走的是
     ``page.update()``（非冻结 diff），不认组件重渲染那套自动 ``_migrate_state``，
     不迁移就会把整棵 content 当作增删、remount 掉面板里的 ``TextField``。
     只有遮罩孔洞 / 锚定方式这类结构性变化才重建 —— 那种情况控件树本来就要换形，
@@ -181,7 +181,7 @@ class _FloatLayer:
             # 先把旧树的控件 ID 迁移到新树，否则 page.update()（非冻结 diff）
             # 会把整棵 content 当新增/删除、remount 掉面板里的 TextField —— 焦点丢失。
             if isinstance(box.content, ft.Control):
-                _carry_identities(box.content, content)
+                carry_identities(box.content, content)
             box.content = content
             self.page.update()
             return

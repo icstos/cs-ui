@@ -2,6 +2,7 @@
 
 - :class:`~ui.feedback.message.Message` —— 主动操作的反馈，顶部居中、自动消失。
 - :class:`~ui.feedback.notification.Notification` —— 系统级提醒，贴角、带标题。
+- :class:`~ui.feedback.tour.Tour` —— 按顺序介绍几个位置的漫游指引。
 
 门面惰性（见 :mod:`ui._lazy`）：弹出「保存成功」不必先加载对话框与进度条。
 """
@@ -16,6 +17,9 @@ lazy_exports(
         "Message": ".message",
         "Notification": ".notification",
         "ProgressBar": ".progress_bar",
+        "Tour": ".tour",
+        "TourAnchor": ".tour",
+        "TourStep": ".tour",
     },
     __name__,
 )

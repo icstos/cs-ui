@@ -174,6 +174,7 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("message", "Message 消息条", "ui.feedback.message"),
         ("notification", "Notification 通知", "ui.feedback.notification"),
         ("alert_dialog", "AlertDialog 对话框", "ui.feedback.alert_dialog"),
+        ("tour", "Tour 漫游指引", "ui.feedback.tour"),
         ("progress_bar", "ProgressBar 进度条", "ui.feedback.progress_bar"),
         ("loading", "Loading 加载", "ui.feedback.loading"),
     ),

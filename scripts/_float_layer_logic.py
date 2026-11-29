@@ -221,7 +221,7 @@ def text_field_ids(node: ft.Control) -> list[int]:
     return ids
 
 
-# 走真实的 _FloatLayer：它复用节点 + 借 _carry_identities 迁移 ID。
+# 走真实的 _FloatLayer：它复用节点 + 借 carry_identities 迁移 ID。
 # 每帧对「上一帧 content 树 vs 当前帧 content 树」跑 frozen=False diff ——
 # 这正是 page.update()（patch_control 默认 frozen=False）对浮层 content 做的事。
 # 判据：输入框不得出现在 added/removed 里（否则 session 会 remount、焦点丢失）。

@@ -104,6 +104,8 @@ error：红色：发生错误
 [Chakra UI - A simple, modular and accessible component library that gives you the building blocks you need to build your React applications. - Chakra UI](https://v2.chakra-ui.com/)
 [Welcome - Docs ⋅ Storybook](https://storybook-v3.heroui.com/?path=/docs/welcome--docs)
 [Why React-Bootstrap? | React Bootstrap](https://react-bootstrap.github.io/)
+[Headless UI - Unstyled, fully accessible UI components](https://headlessui.com/)
+[Quasar Framework](https://quasar.dev/)
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示

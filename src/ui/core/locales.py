@@ -89,6 +89,13 @@ _ZH_CN: dict[str, object] = {
             "slide": "第 {n} 张",
             "empty": "暂无内容",
         },
+        "tour": {
+            "prev": "上一步",
+            "next": "下一步",
+            "finish": "完成",
+            "step": "第 {n} 步",
+            "progress": "{n} / {total}",
+        },
         "calendar": {
             "title_day": "{year}年{num}月",
             "title_year": "{year}年",
@@ -266,6 +273,13 @@ _ZH_TW: dict[str, object] = {
             "slide": "第 {n} 張",
             "empty": "暫無內容",
         },
+        "tour": {
+            "prev": "上一步",
+            "next": "下一步",
+            "finish": "完成",
+            "step": "第 {n} 步",
+            "progress": "{n} / {total}",
+        },
         "calendar": {
             "title_day": "{year}年{num}月",
             "title_year": "{year}年",
@@ -442,6 +456,13 @@ _EN_US: dict[str, object] = {
             "next": "Next slide",
             "slide": "Slide {n}",
             "empty": "Nothing to show",
+        },
+        "tour": {
+            "prev": "Back",
+            "next": "Next",
+            "finish": "Done",
+            "step": "Step {n}",
+            "progress": "{n} / {total}",
         },
         "calendar": {
             "title_day": "{name} {year}",

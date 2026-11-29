@@ -54,6 +54,7 @@ ROUTES: list[tuple[str, str]] = [
     ("/components/form/transfer", "穿梭框（列头 / 悬停 / 勾选）"),
     ("/components/form/multi_select", "多选（选中 / 悬停 / 锁定）"),
     ("/components/form/checkbox", "复选框（禁用档）"),
+    ("/components/feedback/tour", "漫游指引（示例面板 / 三种标记）"),
     ("/components/navigation/menu", "菜单（选中 / 悬停 / 禁用）"),
     ("/components/navigation/pagination", "分页（箭头悬停 / 禁用）"),
     ("/components/navigation/bread_crumb", "面包屑（分隔符图标）"),
