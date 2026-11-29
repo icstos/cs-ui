@@ -320,19 +320,12 @@ class Step(ft.Container):
             rail = ft.Stack(
                 width=side,
                 controls=[
-                    # 轴轨按圆点拆成两段：以上是「进入这一步」的那一段，以下是
-                    # 「离开」的那一段。整条同色会让当前步上方的线提前变灰，
-                    # 和横向模式画出来的进度对不上。
+                    # 每格只画「离开这一步」的那段：从圆点下沿到行底。上一格
+                    # 的那段正好停在本格圆点顶边，于是连线段两两相接、都不进
+                    # 圆内 —— 半透明或空心的圆点里也就不会透出中轴线。
                     ft.Container(
                         left=(side - LINE) / 2,
-                        top=0,
-                        height=side / 2,
-                        width=LINE,
-                        bgcolor=self._line_color(index) or HIDDEN,
-                    ),
-                    ft.Container(
-                        left=(side - LINE) / 2,
-                        top=side / 2,
+                        top=side,
                         bottom=0,
                         width=LINE,
                         bgcolor=self._line_color(index + 1) or HIDDEN,
@@ -733,8 +726,9 @@ SPEC = Spec(
             "重绘，示例都是这么写的。"
         ),
         info(
-            "竖向轴轨按圆点拆成上下两段：以上属于「进入这一步」的那段、以下属于「离开」"
-            "的那段。整条同色会让当前步上方的线提前变灰，和横向模式对不上。"
+            "竖向的连线逐格画：每格只画圆点下沿到行底这一段，所以线停在圆点边缘、"
+            "不穿进圆内；颜色按「这一步是否已经走过」取值，当前步上方主色、下方灰色，"
+            "与横向模式的进度一致。"
         ),
         info(
             "StepItem.status 钉死的状态优先于 active 推导，适合「流程停在第 3 步、但第 2 步"

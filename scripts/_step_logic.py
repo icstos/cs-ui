@@ -112,11 +112,19 @@ check("一行 = 轴轨 + 内容（STRETCH 需要 intrinsic_height）",
       (type(first_row).__name__, first_row.intrinsic_height), ("Row", True))
 rail, body = first_row.controls
 check("轴轨宽度 = 圆点直径", rail.width, v.dot_size)
-# 轴轨按圆点拆成「进入 / 离开」两段线 + 圆点：整条同色会让当前步上方的线提前
-# 变灰，和横向模式画出来的进度对不上。
-check("轴轨里是两段线 + 圆点", len(rail.controls), 3)
-check("进入段从顶端画起", rail.controls[0].top, 0)
-check("两段线在圆点中心处分界", rail.controls[1].top, v.dot_size / 2)
+# 连线逐格画、只画「离开这一步」的那段：从圆点下沿到行底。上一格那段停在
+# 本格圆点顶边，于是线两两相接又不进圆内 —— 半透明 / 空心圆点里不会透出中线。
+check("轴轨里是线 + 圆点", len(rail.controls), 2)
+check("连线从圆点下沿画起（不进圆内）", rail.controls[0].top, v.dot_size)
+check("连线铺到行底，与下一格圆点顶边相接", rail.controls[0].bottom, 0)
+check("圆点在本格顶部", (rail.controls[1].top, rail.controls[1].height),
+      (0, v.dot_size))
+check("已走过的段是主色", rail.controls[0].bgcolor, ft.Colors.PRIMARY)
+check("进行中下方的段是灰",
+      v.content.controls[1].controls[0].controls[0].bgcolor,
+      ft.Colors.OUTLINE_VARIANT)
+check("末步的线透明但占位",
+      v.content.controls[3].controls[0].controls[0].bgcolor, ft.Colors.TRANSPARENT)
 check("内容列占满剩余宽度", body.expand, True)
 
 # ---------------------------------------------------------------------------
