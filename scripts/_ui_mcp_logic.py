@@ -87,7 +87,11 @@ print("=== 内省：字段归属 ===")
 import ui
 
 button = api_store.get("Button")
-check("Button 自家字段数（height/style_type/shape/plain/is_primary）", len(button["properties"]), 5)
+check(
+    "Button 自家字段数（height/elevation/style_type/shape/plain/is_primary）",
+    len(button["properties"]),
+    6,
+)
 check("Button 基类", button["bases"], ["flet.Button"])
 check(
     "Button.plain 的行尾注释被捞出来",

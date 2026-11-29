@@ -1,10 +1,13 @@
-"""按钮 (Button) —— 主 / 次 / 文字三档强调，带图标与加载态。
+"""按钮 (Button) —— 主 / 次 / 文字三档强调，带图标、加载态与轻量动效。
 
 三种变体共用同一套高度（36）与状态色，靠 ``style_type`` + ``plain`` 区分：
 
 * 主按钮：主色实底 + 反白字，一屏只该有一个；
 * 次按钮：``plain=True``，浅底 + 主色描边；
 * 文字按钮：不传 ``style_type``（DEFAULT），没有可见边框。
+
+默认无投影；悬停、聚焦与按下使用统一的 120ms 状态过渡，圆角按钮在按下时
+轻微收圆，反馈跟手但不改变布局尺寸。
 
 用法::
 
@@ -24,10 +27,12 @@ from ui.core.constants import ButtonShape, StyleType
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
     CONTROL_HEIGHT,
+    DURATION,
     FONT_SIZE,
+    FONT_WEIGHT,
     ICON_SIZE,
     RADIUS,
-    STATE,
+    SPACE,
     disabled_layer,
     state_layer,
 )
@@ -47,6 +52,18 @@ BTN_ICON_SIZE = ICON_SIZE["lg"]
 DISABLED_BG = disabled_layer("container")
 DISABLED_FG = disabled_layer()
 DISABLED_SIDE = disabled_layer("container")
+
+
+def _overlay_states(
+    role: ft.ColorValue = ft.Colors.ON_SURFACE,
+) -> dict[ft.ControlState, str]:
+    """统一悬停 / 聚焦 / 按下三层反馈，禁用态不叠状态层。"""
+    return {
+        ft.ControlState.DEFAULT: ft.Colors.TRANSPARENT,
+        ft.ControlState.HOVERED: state_layer("hover", role=role),
+        ft.ControlState.FOCUSED: state_layer("focus", role=role),
+        ft.ControlState.PRESSED: state_layer("pressed", role=role),
+    }
 
 
 def _merge_states(value, defaults: dict[ft.ControlState, str]):
@@ -82,6 +99,7 @@ class Button(ft.Button):
     # 结果是 height 抢到第 0 个位置参数，Button("文字") 会把文字塞进 height。
     # 因此重新声明继承字段时必须显式 kw_only=True。
     height: int = field(default=BUTTON_HEIGHT, kw_only=True)
+    elevation: int | float = 0
 
     style_type: StyleType = StyleType.DEFAULT
     shape: ButtonShape = ButtonShape.ROUND
@@ -95,9 +113,23 @@ class Button(ft.Button):
         # 唯一来源是 ui.feedback._look —— 与 Message / Notification / AlertDialog
         # 共用同一套语义色，于是"成功"按钮和"成功"提示条是同一个绿。
         self._style = feedback_style(self.style_type)
-        self.style = self.style or ft.ButtonStyle(
-            padding=ft.Padding.all(10), alignment=ft.Alignment.CENTER
-        )
+        self.style = self.style or ft.ButtonStyle()
+        if self.style.padding is None:
+            self.style.padding = ft.Padding.symmetric(
+                horizontal=SPACE["3"], vertical=SPACE["2"]
+            )
+        if self.style.alignment is None:
+            self.style.alignment = ft.Alignment.CENTER
+        if self.style.animation_duration is None:
+            self.style.animation_duration = DURATION["fast"]
+        if self.style.text_style is None:
+            self.style.text_style = ft.TextStyle(
+                size=FONT_SIZE["body"], weight=FONT_WEIGHT["medium"]
+            )
+        if self.style.icon_size is None:
+            self.style.icon_size = BTN_ICON_SIZE
+        if self.style.mouse_cursor is None:
+            self.style.mouse_cursor = ft.MouseCursor.CLICK
         accent = self._style.text
         if self.style_type == StyleType.DEFAULT:
             # 文字按钮：无填充、无描边，只在悬停时浮一层面色（M3 悬停档 8%）。
@@ -107,9 +139,7 @@ class Button(ft.Button):
                 ft.ControlState.DEFAULT: ft.Colors.ON_SURFACE,
                 ft.ControlState.DISABLED: DISABLED_FG,
             }
-            self.style.overlay_color = self.style.overlay_color or {
-                ft.ControlState.DEFAULT: state_layer("hover")
-            }
+            self.style.overlay_color = self.style.overlay_color or _overlay_states()
         elif self.plain:
             # 镂空：表面底 + 强调色描边与文字（而不是纯白底）——
             # 深色主题下纯白按钮会亮得像一个错误。
@@ -117,9 +147,9 @@ class Button(ft.Button):
                 ft.ControlState.DEFAULT: ft.Colors.SURFACE
             }
             # 水波用强调色 8%：白底上的白色水波等于没有反馈
-            self.style.overlay_color = self.style.overlay_color or {
-                ft.ControlState.DEFAULT: state_layer("hover", role=accent)
-            }
+            self.style.overlay_color = self.style.overlay_color or _overlay_states(
+                accent
+            )
             # 悬停只加一层极淡的底色，**不动描边**：描边换成更浅的一档
             # （GREEN_100 之类的淡彩）时，线会在鼠标下变虚，像"禁用"。
             self.style.side = self.style.side or {
@@ -129,11 +159,6 @@ class Button(ft.Button):
             self.style.color = self.style.color or {
                 ft.ControlState.DEFAULT: accent,
                 ft.ControlState.DISABLED: DISABLED_FG,
-            }
-            self.style.elevation = self.style.elevation or {
-                ft.ControlState.DEFAULT: 0,
-                ft.ControlState.PRESSED: 0,
-                ft.ControlState.HOVERED: 0,
             }
         else:
             # 实心：实底 + 反白（或深墨）字。
@@ -153,28 +178,25 @@ class Button(ft.Button):
                     ft.ControlState.DISABLED: DISABLED_BG,
                 },
             )
-            self.style.overlay_color = self.style.overlay_color or {
-                ft.ControlState.DEFAULT: ft.Colors.with_opacity(
-                    STATE["hover"], self._style.on
-                ),
-                ft.ControlState.PRESSED: ft.Colors.with_opacity(
-                    STATE["pressed"], self._style.on
-                ),
-            }
-            self.style.elevation = self.style.elevation or {
-                ft.ControlState.DEFAULT: 0,
-                ft.ControlState.PRESSED: 0,
-                ft.ControlState.HOVERED: 0,
-            }
+            self.style.overlay_color = self.style.overlay_color or _overlay_states(
+                self._style.on
+            )
             self.style.side = self.style.side or {
                 ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
             }
 
-        if self.style is not None and self.style.shape is None:
+        if self.style.shape is None:
             if self.shape == ButtonShape.RECTANGLE:
                 self.style.shape = ft.ContinuousRectangleBorder()
             elif self.shape == ButtonShape.ROUND:
-                self.style.shape = ft.RoundedRectangleBorder(radius=BORDER_RADIUS)
+                self.style.shape = {
+                    ft.ControlState.DEFAULT: ft.RoundedRectangleBorder(
+                        radius=BORDER_RADIUS
+                    ),
+                    ft.ControlState.PRESSED: ft.RoundedRectangleBorder(
+                        radius=RADIUS["sm"]
+                    ),
+                }
             elif self.shape == ButtonShape.CIRCLE:
                 self.style.shape = ft.StadiumBorder()
 
@@ -232,7 +254,9 @@ def _icons_sizes() -> ft.Control:
                         "小",
                         height=28,
                         style=ft.ButtonStyle(
-                            padding=ft.Padding.symmetric(horizontal=10, vertical=2)
+                            padding=ft.Padding.symmetric(
+                                horizontal=SPACE["2"], vertical=SPACE["0"]
+                            )
                         ),
                     ),
                     Button("中", height=36),
@@ -240,7 +264,9 @@ def _icons_sizes() -> ft.Control:
                         "大",
                         height=44,
                         style=ft.ButtonStyle(
-                            padding=ft.Padding.symmetric(horizontal=16, vertical=8)
+                            padding=ft.Padding.symmetric(
+                                horizontal=SPACE["4"], vertical=SPACE["2"]
+                            )
                         ),
                     ),
                 ],
@@ -341,9 +367,8 @@ SPEC = Spec(
         (
             "状态",
             (
-                "实心按钮悬停时**底色不动**，盖一层 8% 的前景色，按下 12% —— "
-                "这是 M3 对实心控件的做法，也是唯一能同时保证「有反馈」与「字始终"
-                "读得出来」的做法（换一档底色就会在某一档上把反差压到 3:1 以下）。"
+                "默认无投影；悬停叠 8% 前景色，聚焦与按下叠 12%，状态层以 120ms"
+                "过渡。圆角按钮按下时从 6px 轻收到 4px，只动形状、不占布局空间。"
                 "禁用态用 on-surface 的 12% / 38% 两档透明度。"
             ),
         ),
@@ -394,6 +419,7 @@ SPEC = Spec(
         Api("is_primary", "bool", "False", "快捷开关，等价于 style_type=PRIMARY"),
         Api("shape", "ButtonShape", "ButtonShape.ROUND", "圆角 / 直角 / 胶囊三种外形"),
         Api("height", "int", "36", "按钮高度；与输入框同高，改小要同步收内边距"),
+        Api("elevation", "int | float", "0", "默认无投影；显式抬高才出现阴影"),
         Api(
             "style",
             "ButtonStyle | None",

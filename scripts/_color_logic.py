@@ -44,13 +44,13 @@ from ui.core import color  # noqa: E402
 from ui.core.tokens import (  # noqa: E402
     FONT_WEIGHT,
     PRIMARY_SEEDS,
-    accent_wash,
     disabled_layer,
     scrim,
 )
 from ui.display.calendar import Calendar  # noqa: E402
 from ui.display.carousel import Carousel  # noqa: E402
 from ui.feedback import AlertDialog  # noqa: E402
+from ui.feedback._look import soft  # noqa: E402
 from ui.input.auto_complete import AutoComplete  # noqa: E402
 from ui.input.checkbox import _box as checkbox_box  # noqa: E402
 from ui.input.segmented_button import SegmentedButton  # noqa: E402
@@ -356,7 +356,9 @@ check("轮播悬停非当前圆点使用常态前景", carousel._dot(1).content.
 
 dialog = AlertDialog(title="注意", msg="请确认", style_type=StyleType.WARNING)
 check("对话框遮罩走 scrim", dialog.barrier_color, scrim(0.45))
-check("对话框标题走语义 wash", dialog.title.bgcolor, accent_wash("warning"))
+check("对话框标题保持中性色", dialog.title.bgcolor, None)
+check("对话框语义图标使用淡底",
+      dialog.title.content.controls[0].bgcolor, soft(StyleType.WARNING))
 
 print("\n== 输入外壳禁用态 ==")
 field_tree = build(
