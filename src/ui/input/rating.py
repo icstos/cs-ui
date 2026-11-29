@@ -25,13 +25,15 @@
 之后 ``icon.icon = ...`` 直接抛 ``Frozen controls cannot be updated``，而 patch
 也会因 ``frozen and src is dst`` 把这棵子树整个跳过 —— 改了也上不了屏。所以那种
 场景下预览必须走**受控**通道：调用方给 ``preview`` 并把悬停意图接在 ``on_preview``
-上，由它重渲染出一棵新树。不接 ``on_preview`` 也不会崩，只是没有预览。
+上，由它重渲染出一棵新树。再用 ``hovered`` + ``on_hover_change`` 单独固定当前放大
+星，点击清掉预览时仍保持编辑态，直到指针移出。不接 ``on_preview`` 也不会崩，只是没有预览。
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import field
+from math import ceil
 
 import flet as ft
 
@@ -108,7 +110,11 @@ class Rating(ft.Row):
             ``None`` 表示没有预览。``@ft.component`` 里必须用这种方式。
         on_change: 分数变化回调，入参是分数；清空时收到 0。
         on_preview: 悬停预览变化回调，入参是预览分数或 ``None``。接上它就进入
-            受控预览模式（组件自己不重绘，交给调用方重渲染）。
+            受控预览模式（组件自己不重绘，交给调用方重渲染）；点击提交时也会收到
+            ``None``，用于立即结束悬停预览。
+        hovered: 受控悬停星索引（0 基）；只控制放大，点击清预览时保持不变。
+        on_hover_change: 悬停进入 / 离开回调，入参是星索引或 ``None``；与 ``hovered``
+            配合，让受控组件在点击后仍保持放大直到指针移出。
     """
 
     value: float | None = None
@@ -121,20 +127,27 @@ class Rating(ft.Row):
     preview: float | None = None
     on_change: Callable[[float], None] | None = None
     on_preview: Callable[[float | None], None] | None = None
+    hovered: int | None = None
+    on_hover_change: Callable[[int | None], None] | None = None
 
     def init(self):
         self.precision = 0.5 if 0 < float(self.precision) < 1 else 1.0
         self.elements = max(1, int(self.elements))
         self.value = self._normalize(self.value)
         self.preview = self._normalize(self.preview)
+        if self.hovered is not None:
+            self.hovered = min(max(int(self.hovered), 0), self.elements - 1)
         self.on_change = self.on_change or (lambda _score: None)
         self._local_preview: float | None = None
-        self._hovered: int | None = (
-            int(self.preview) - 1
-            if self._interactive
-            and self.preview is not None
-            and self.preview.is_integer()
+        preview_hovered = (
+            ceil(float(self.preview)) - 1
+            if self._interactive and self.preview is not None
             else None
+        )
+        self._hovered: int | None = (
+            self.hovered
+            if self._interactive and self.hovered is not None
+            else preview_hovered
         )
         self._icons: list[ft.Icon] = []
         self._zooms: list[ft.Container] = []
@@ -230,23 +243,27 @@ class Rating(ft.Row):
         if entering:
             wanted: float | None = index + 1.0
             preview_changed = True
+            hovered_changed = self._hovered != index
         else:
             wanted = None
             preview_changed = current == index + 1.0
-            if not preview_changed and self._hovered != index:
+            hovered_changed = self._hovered == index
+            if not preview_changed and not hovered_changed:
                 return
         # 受控优先：外部给了 on_preview 就由它重渲染，组件不自己动。
         if self.on_preview is not None:
-            if preview_changed:
+            if preview_changed or (
+                not entering and hovered_changed and current is not None
+            ):
                 self.on_preview(wanted)
-            return
-        if self._frozen_tree:
-            return  # 冻结树里写不了也刷不动，静默降级（不预览，但不崩）
-        self._hovered = index if entering else None
-        if preview_changed:
-            self._local_preview = wanted
-        self._paint(self._shown())
-        self.update()
+        elif not self._frozen_tree:
+            self._hovered = index if entering else None
+            if preview_changed:
+                self._local_preview = wanted
+            self._paint(self._shown())
+            self.update()
+        if self.on_hover_change is not None and hovered_changed:
+            self.on_hover_change(index if entering else None)
 
     def _handle_tap(self, e: ft.ControlEvent) -> None:
         """点击落点决定分数：半星模式下左半边是 x.5，右半边是整星。"""
@@ -264,14 +281,19 @@ class Rating(ft.Row):
 
     def _set(self, value: float | None) -> None:
         score = self._normalize(value)
+        committed = score if score is not None else 0
         if self._frozen_tree:
             # 冻结树里改不动自己，把结果交给调用方 —— 它重渲染时传入新 value。
-            self.on_change(score if score is not None else 0)  # type: ignore[misc]
+            self.on_change(committed)  # type: ignore[misc]
+            if self.on_preview is not None:
+                self.on_preview(None)
             return
         self.value = score
         self._local_preview = None
-        self._paint(self._shown())
-        self.on_change(score if score is not None else 0)  # type: ignore[misc]
+        self._paint(score or 0.0)
+        self.on_change(committed)  # type: ignore[misc]
+        if self.on_preview is not None:
+            self.on_preview(None)
         self.update()
 
     # -- 外部赋值 -----------------------------------------------------------
@@ -304,14 +326,17 @@ def _basic() -> ft.Control:
     """基础五星：悬停预览、点击落分、再点同一档取消。"""
     score, set_score = ft.use_state(0.0)
     preview, set_preview = ft.use_state(None)
+    hovered, set_hovered = ft.use_state(None)
     return ft.Column(
         spacing=SPACE["2"],
         controls=[
             Rating(
                 value=score,
                 preview=preview,
+                hovered=hovered,
                 on_change=set_score,
                 on_preview=set_preview,
+                on_hover_change=set_hovered,
             ),
             caption(f"当前评分：{_score_text(score)}（点同一颗星可取消）"),
         ],
@@ -323,6 +348,7 @@ def _half() -> ft.Control:
     """半星精度：点左半边是半星，点右半边是整星。"""
     score, set_score = ft.use_state(3.5)
     preview, set_preview = ft.use_state(None)
+    hovered, set_hovered = ft.use_state(None)
     return ft.Column(
         spacing=SPACE["2"],
         controls=[
@@ -330,8 +356,10 @@ def _half() -> ft.Control:
                 value=score,
                 precision=0.5,
                 preview=preview,
+                hovered=hovered,
                 on_change=set_score,
                 on_preview=set_preview,
+                on_hover_change=set_hovered,
             ),
             caption(f"当前评分：{_score_text(score)}（precision=0.5）"),
         ],
@@ -362,7 +390,7 @@ Rating(value=4.5, precision=0.5, readonly=True)"""
 
 SPEC = Spec(
     name="Rating",
-    summary="点星星打分：半星精度，悬停放大预览、点击再落分。",
+    summary="点星星打分：半星精度，悬停放大预览、点击立即落分并保持编辑态。",
     definition=(
         "评分把「打几分」这件事画成排成一行的星：比数字输入快，也比下拉框更像一次"
         "表态。组件负责三件容易做漏的事 —— 悬停时放大并预览将要选中的分数、按点击落在"
@@ -380,7 +408,7 @@ SPEC = Spec(
         ),
         (
             "悬停预览",
-            "指针移到第 n 颗先放大并预览 n 分，移开恢复；缩放只作用于内层图标，外层点击区不变。",
+            "指针移到第 n 颗先放大并预览 n 分；点击立即落分并清预览，但保持放大，移出才恢复。缩放只作用于内层图标，外层点击区不变。",
         ),
         (
             "半星落点",
@@ -405,7 +433,7 @@ SPEC = Spec(
         Example(
             "基础五星",
             _basic,
-            hint="悬停放大预览、点击落分；再点同一颗星清空，回调收到 0。",
+            hint="悬停放大预览、点击立即落分并保持放大；再点同一颗星清空，回调收到 0。",
             code=_BASIC_CODE,
         ),
         Example(
@@ -432,6 +460,12 @@ SPEC = Spec(
             "受控预览值；给了就完全由外部决定亮几颗（@ft.component 里用它）",
         ),
         Api(
+            "hovered",
+            "int | None",
+            "None",
+            "受控悬停星索引（0 基）；只控制放大，点击清预览后仍保持",
+        ),
+        Api(
             "on_change",
             "Callable[[float], None] | None",
             "None",
@@ -441,7 +475,13 @@ SPEC = Spec(
             "on_preview",
             "Callable[[float | None], None] | None",
             "None",
-            "悬停预览变化回调；接上即进入受控预览模式，由调用方重渲染",
+            "悬停预览变化回调；接上即进入受控预览模式，由调用方重渲染；点击提交时收到 None",
+        ),
+        Api(
+            "on_hover_change",
+            "Callable[[int | None], None] | None",
+            "None",
+            "悬停进入 / 离开回调；与 hovered 配合，点击后保持放大直到移出",
         ),
         Api("set_value", "method", "—", "外部改分并重绘，不触发 on_change"),
     ],
@@ -462,11 +502,12 @@ SPEC = Spec(
             "on-surface 38%：换主色或切深色主题时整排星自动跟随。"
         ),
         tip(
-            "在 ``@ft.component`` 里用要给 ``preview`` + ``on_preview``（受控）。"
-            "那种树里的控件是冻结的：``icon.icon = ...`` 会抛 "
-            "``Frozen controls cannot be updated``，而 patch 又因 "
-            "``frozen and src is dst`` 把整棵子树跳过 —— 组件自己重绘既写不进也刷不动。"
-            "不接这两个参数不会崩，只是没有悬停预览。"
+            "在 ``@ft.component`` 里用 ``preview`` + ``on_preview`` 做受控预览，再用 "
+            "``hovered`` + ``on_hover_change`` 单独保存当前放大星。点击时只清预览，不清"
+            "悬停索引，因此分数立即生效且星星仍保持放大，直到指针移出。那种树里的控件"
+            "是冻结的：``icon.icon = ...`` 会抛 ``Frozen controls cannot be updated``，"
+            "而 patch 又因 ``frozen and src is dst`` 把整棵子树跳过 —— 组件自己重绘既"
+            "写不进也刷不动。不接受控参数不会崩，只是没有悬停预览与放大。"
         ),
     ],
     tags=("评分", "rating", "星级", "打分", "表单"),

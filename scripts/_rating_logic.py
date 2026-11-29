@@ -12,7 +12,8 @@
 2. **悬停只放大内层** —— 外层 36px 点击区与半星 local_position 判定保持不变；
 3. **冻结时不写自己** —— 冻结树里写属性会抛异常，且 patch 会跳过整棵子树，
    此时只能把结果交给 ``on_change`` / ``on_preview``；
-4. **分数归一** —— 夹紧、按精度吸附、0 归一成未评分。
+4. **分数归一** —— 夹紧、按精度吸附、0 归一成未评分；
+5. **点击后保持编辑态** —— 预览立即让位给真实分数，但放大持续到指针移出。
 
 用法::
 
@@ -155,7 +156,16 @@ clicked._handle_hover(_hover_event(3, True))
 clicked._handle_tap(_tap_event(3))
 check("放大状态下点击仍落到第 4 分", clicked.value, 4.0)
 check("放大状态下点击仍触发回调", changed, [4.0])
-check("点击后到移出前保持放大", clicked._zooms[3].scale, HOVER_SCALE)
+check(
+    "点击后立即画出真实分数",
+    [icon.icon for icon in clicked._icons],
+    [STAR_FULL] * 4 + [STAR_EMPTY],
+)
+check(
+    "点击后仍保持悬停放大",
+    [zoom.scale for zoom in clicked._zooms],
+    [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
+)
 clicked._handle_hover(_hover_event(3, False))
 check("落分后移出仍能取消放大", clicked._zooms[3].scale, 1.0)
 
@@ -166,6 +176,12 @@ half_clicked._handle_hover(_hover_event(2, True))
 half_clicked._handle_tap(_tap_event(2, CELL / 4))
 check("放大后点左半仍落到 2.5 分", half_clicked.value, 2.5)
 check("半星点击仍触发回调", half_changed, [2.5])
+check(
+    "半星点击后立即画出半星",
+    [icon.icon for icon in half_clicked._icons],
+    [STAR_FULL, STAR_FULL, STAR_HALF, STAR_EMPTY, STAR_EMPTY],
+)
+check("半星点击后仍保持放大", half_clicked._zooms[2].scale, HOVER_SCALE)
 half_clicked._handle_tap(_tap_event(2, CELL * 3 / 4))
 check("放大后点右半仍落到 3 分", half_clicked.value, 3.0)
 
@@ -186,6 +202,18 @@ check(
     [zoom.scale for zoom in controlled_zoom._zooms],
     [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
 )
+check(
+    "preview 为半星时放大半星所在星",
+    Rating(value=1, precision=0.5, preview=3.5)._zooms[3].scale,
+    HOVER_SCALE,
+)
+check(
+    "hovered 可脱离 preview 固定放大星",
+    Rating(value=1, hovered=3)._zooms[3].scale,
+    HOVER_SCALE,
+)
+check("hovered 负索引夹到第一颗", Rating(hovered=-3).hovered, 0)
+check("hovered 越界夹到最后一颗", Rating(hovered=99).hovered, 4)
 
 # ---------------------------------------------------------------------------
 section("分数归一：夹紧 / 吸附 / 0 归一")
@@ -260,6 +288,135 @@ check_true(
     "冻结受控树不擅自改写旧实例的放大态",
     frozen_controlled._zooms[2].scale == HOVER_SCALE
     and frozen_controlled._zooms[3].scale == 1.0,
+)
+
+# ---------------------------------------------------------------------------
+section("受控点击：立即清预览，但保持悬停放大")
+
+enter_previews: list[object] = []
+enter_hovered: list[object] = []
+controlled_enter = Rating(
+    value=1,
+    on_preview=enter_previews.append,
+    on_hover_change=enter_hovered.append,
+)
+controlled_enter._handle_hover(_hover_event(2, True))
+check("受控进入同时通知预览与悬停星", enter_previews, [3.0])
+check("受控进入上报 0 基悬停索引", enter_hovered, [2])
+
+controlled_events: list[tuple[str, object]] = []
+controlled_hover_events: list[object] = []
+controlled_click = Rating(
+    value=1,
+    precision=0.5,
+    preview=4,
+    hovered=3,
+    on_change=lambda score: controlled_events.append(("change", score)),
+    on_preview=lambda preview: controlled_events.append(("preview", preview)),
+    on_hover_change=controlled_hover_events.append,
+)
+controlled_updates = _stub_update(controlled_click)
+controlled_click._handle_tap(_tap_event(3, CELL / 4))
+check("受控半星点击立即写值", controlled_click.value, 3.5)
+check(
+    "受控半星点击先提交再清预览",
+    controlled_events,
+    [("change", 3.5), ("preview", None)],
+)
+check(
+    "旧 preview 不再盖住刚提交的半星",
+    [icon.icon for icon in controlled_click._icons],
+    [STAR_FULL, STAR_FULL, STAR_FULL, STAR_HALF, STAR_EMPTY],
+)
+check(
+    "受控点击后仍保持悬停放大",
+    [zoom.scale for zoom in controlled_click._zooms],
+    [1.0, 1.0, 1.0, HOVER_SCALE, 1.0],
+)
+check("点击不清除受控悬停状态", controlled_hover_events, [])
+check("受控点击立即重绘一次", len(controlled_updates), 1)
+controlled_click._handle_tap(_tap_event(3, CELL / 4))
+check("受控模式再点同一档立即清空", controlled_click.value, None)
+check(
+    "受控清空后立即画出空星",
+    [icon.icon for icon in controlled_click._icons],
+    [STAR_EMPTY] * 5,
+)
+check(
+    "受控清空同样结束预览",
+    controlled_events[-2:],
+    [("change", 0), ("preview", None)],
+)
+check("受控清空后仍保持放大", controlled_click._zooms[3].scale, HOVER_SCALE)
+
+full_events: list[tuple[str, object]] = []
+controlled_full = Rating(
+    value=2,
+    preview=4,
+    hovered=3,
+    on_change=lambda score: full_events.append(("change", score)),
+    on_preview=lambda preview: full_events.append(("preview", preview)),
+)
+_stub_update(controlled_full)
+controlled_full._handle_tap(_tap_event(3))
+check("受控整星点击立即落到第 4 分", controlled_full.value, 4.0)
+check(
+    "受控整星点击立即画出四颗整星",
+    [icon.icon for icon in controlled_full._icons],
+    [STAR_FULL] * 4 + [STAR_EMPTY],
+)
+check(
+    "受控整星点击也清预览",
+    full_events,
+    [("change", 4.0), ("preview", None)],
+)
+check("受控整星点击后仍保持放大", controlled_full._zooms[3].scale, HOVER_SCALE)
+
+frozen_click_events: list[tuple[str, object]] = []
+frozen_hover_events: list[object] = []
+frozen_click = Rating(
+    value=1,
+    precision=0.5,
+    preview=4,
+    hovered=3,
+    on_change=lambda score: frozen_click_events.append(("change", score)),
+    on_preview=lambda preview: frozen_click_events.append(("preview", preview)),
+    on_hover_change=frozen_hover_events.append,
+)
+_freeze(frozen_click)
+frozen_click._handle_tap(_tap_event(3, CELL / 4))
+check(
+    "冻结受控点击把提交与清预览交给外部",
+    frozen_click_events,
+    [("change", 3.5), ("preview", None)],
+)
+check("冻结受控点击不改写旧实例 value", frozen_click.value, 1.0)
+check("冻结受控点击不清除旧实例放大态", frozen_click._zooms[3].scale, HOVER_SCALE)
+check("冻结受控点击不上报悬停离开", frozen_hover_events, [])
+rebuilt = Rating(value=3.5, precision=0.5, hovered=3)
+check(
+    "外部重渲染后立即显示刚提交的半星",
+    [icon.icon for icon in rebuilt._icons],
+    [STAR_FULL, STAR_FULL, STAR_FULL, STAR_HALF, STAR_EMPTY],
+)
+check("外部重渲染后仍保持放大", rebuilt._zooms[3].scale, HOVER_SCALE)
+
+leave_previews: list[object] = []
+leave_hovered: list[object] = []
+leave_controlled = Rating(
+    value=3.5,
+    precision=0.5,
+    hovered=3,
+    on_preview=leave_previews.append,
+    on_hover_change=leave_hovered.append,
+)
+leave_controlled._handle_hover(_hover_event(3, False))
+check("预览已清时移出不重复通知 on_preview", leave_previews, [])
+check("指针移出才清除受控悬停放大", leave_hovered, [None])
+check(
+    "移出后的新实例恢复正常缩放",
+    [zoom.scale for zoom in Rating(value=3.5, precision=0.5)._zooms],
+    [1.0] * 5,
 )
 
 # ---------------------------------------------------------------------------
