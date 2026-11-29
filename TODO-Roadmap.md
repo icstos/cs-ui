@@ -96,11 +96,16 @@ error：红色：发生错误
 
 ## UI框架
 [HeroUI - Never start from scratch again](https://heroui.com/)
+[Arco Design - 企业级产品的完整设计和开发解决方案](https://arco.design/)
+[BoardUI - React Design System for Dashboards](https://www.boardui.com/)：有不错的AI交互的组件
+[BoardUI — 面向仪表盘的 React 设计系统](https://www.boardui.com/zh-hans)
+[Fluid Functionalism](https://www.fluidfunctionalism.com/)
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
-- [ ] 2026-11-29：对Button进行多款样式的设计与展示
+- [x] 2026-11-29：对Button进行多款样式的设计与展示
 - [x] 2026-11-29：Rating评分组件，hover至星星上进行放大（放大后需保持点击功能正常）
 - [ ] 2026-11-29：Switch在未选中时，边框颜色需要与内部一致（当前为深灰色，不协调）
+- [ ] 2026-11-29：优化输入框（Input），默认状态无边框、编辑时内部背景变白有边框，保持整体简洁
 - [ ]  声明式范式收敛：把仍用 `@ft.observable` + `.ui()` 的组件（`Input` / `Checkbox` /
       `Switch` / `SelectBox` / `MultiSelect` …）迁到 `@ft.component` + hooks，统一成一套心智模型
 - [ ] 补齐数据展示类控件：Statistic / Result / Skeleton / Avatar / Badge

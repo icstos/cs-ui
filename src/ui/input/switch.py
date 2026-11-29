@@ -37,6 +37,9 @@ SWITCH_ICON_SIZE = ICON_SIZE["lg"]
 TRACK_ON = ft.Colors.PRIMARY
 THUMB_ON = ft.Colors.ON_PRIMARY
 
+#: 关闭态轨道与描边同色，避免主题 OUTLINE 在浅色轨道外形成深灰硬边
+TRACK_OFF = ft.Colors.SURFACE_CONTAINER_HIGHEST
+
 #: 说明行与图标：次要信息统一用 ON_SURFACE_VARIANT，避免和标签抢注意力
 MUTED = ft.Colors.ON_SURFACE_VARIANT
 
@@ -131,6 +134,25 @@ class Switch(Label):
             # 让一个点不动的开关看起来仍然「开着」
             active_color=None if self.disabled else THUMB_ON,
             active_track_color=None if self.disabled else TRACK_ON,
+            hover_color=None if self.disabled else ft.Colors.TRANSPARENT,
+            overlay_color=(
+                None
+                if self.disabled
+                else {
+                    ft.ControlState.HOVERED: ft.Colors.TRANSPARENT,
+                    ft.ControlState.FOCUSED: ft.Colors.TRANSPARENT,
+                    ft.ControlState.DEFAULT: ft.Colors.TRANSPARENT,
+                }
+            ),
+            inactive_track_color=None if self.disabled else TRACK_OFF,
+            track_outline_color=(
+                None
+                if self.disabled
+                else {
+                    ft.ControlState.SELECTED: TRACK_ON,
+                    ft.ControlState.DEFAULT: TRACK_OFF,
+                }
+            ),
         )
 
         label = self._label_row()
@@ -287,7 +309,11 @@ SPEC = Spec(
         "而不是让调用方另拼一行小字去对齐。"
     ),
     anatomy=[
-        ("轨道与滑块", "开启是主色轨道 + 反白滑块；关闭交给主题的中性轨道，不写死灰。"),
+        (
+            "轨道与滑块",
+            "开启是主色轨道 + 反白滑块；关闭的轨道与描边共用同一层表面色。"
+            "悬停时只保留指针反馈，不额外绘制滑块外围色环。",
+        ),
         ("标签", "滑块左侧（或上方），冒号自动补；必填只在标签前加一枚星号。"),
         (
             "说明行",
@@ -362,8 +388,10 @@ SPEC = Spec(
         ),
         info(
             "配色从写死的 WHITE / BLUE 换成了 ON_PRIMARY / PRIMARY，换主色或切深色"
-            "主题时自动跟随；禁用时不指定颜色，让 M3 的禁用色走灰 —— 显式给的主色"
-            "会盖掉禁用态，一个点不动的开关看起来仍然「开着」。"
+            "主题时自动跟随；关闭态轨道与描边统一使用 SURFACE_CONTAINER_HIGHEST，"
+            "不再让 OUTLINE 在轨道外形成深灰硬边。滑块的悬停与聚焦叠加层保持透明，"
+            "不在圆点外围增加浅色环。禁用时不指定颜色，让 M3 的禁用色"
+            "走灰 —— 显式给的主色会盖掉禁用态，一个点不动的开关看起来仍然「开着」。"
         ),
     ],
     tags=("开关", "switch", "toggle", "设置", "表单"),

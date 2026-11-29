@@ -54,6 +54,7 @@ from ui.feedback._look import soft  # noqa: E402
 from ui.input.auto_complete import AutoComplete  # noqa: E402
 from ui.input.checkbox import _box as checkbox_box  # noqa: E402
 from ui.input.segmented_button import SegmentedButton  # noqa: E402
+from ui.input.switch import Switch  # noqa: E402
 from ui.input.transfer import Transfer, TransferItem  # noqa: E402
 from ui.layout.step import Step, StepItem  # noqa: E402
 from ui.navigation.menu import Menu, MenuItem  # noqa: E402
@@ -280,6 +281,41 @@ check(
     unchecked_disabled_box.border_side[ft.ControlState.DISABLED].color,
     disabled_fg,
 )
+
+switch_off = build(lambda: Switch(value=False))
+check(
+    "关闭开关轨道使用容器表面色",
+    switch_off.inactive_track_color,
+    ft.Colors.SURFACE_CONTAINER_HIGHEST,
+)
+check(
+    "关闭开关描边与内部同色",
+    switch_off.track_outline_color[ft.ControlState.DEFAULT],
+    switch_off.inactive_track_color,
+)
+check("开关滑块悬停层透明", switch_off.hover_color, ft.Colors.TRANSPARENT)
+check(
+    "开关滑块悬停叠加层透明",
+    switch_off.overlay_color[ft.ControlState.HOVERED],
+    ft.Colors.TRANSPARENT,
+)
+check(
+    "开关滑块聚焦叠加层透明",
+    switch_off.overlay_color[ft.ControlState.FOCUSED],
+    ft.Colors.TRANSPARENT,
+)
+switch_on = build(lambda: Switch(value=True))
+check(
+    "开启开关描边与轨道同色",
+    switch_on.track_outline_color[ft.ControlState.SELECTED],
+    switch_on.active_track_color,
+)
+switch_disabled = build(lambda: Switch(value=True, disabled=True))
+check("禁用开关开启配色交还主题", switch_disabled.active_track_color, None)
+check("禁用开关关闭配色交还主题", switch_disabled.inactive_track_color, None)
+check("禁用开关描边交还主题", switch_disabled.track_outline_color, None)
+check("禁用开关滑块悬停层交还主题", switch_disabled.hover_color, None)
+check("禁用开关滑块叠加层交还主题", switch_disabled.overlay_color, None)
 
 segment = SegmentedButton(options=["A"], selected=["A"])
 check("禁用分段按钮文字", segment.style.color[ft.ControlState.DISABLED], disabled_fg)
