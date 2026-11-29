@@ -12,7 +12,8 @@ Element Plus ``el-steps`` 的共识能力，收敛成桌面端形态：
 - **进度着色**：只给"已经走过"的连接段上色，没走到的是灰线 —— 进度感来自颜色，
   不靠额外装饰；
 - **可点击**：``clickable=True``（简洁模式默认开）时整步都是热区，回传
-  ``on_change(index)``；组件同时就地更新 ``active``，使用方接不接都有反馈。
+  ``on_change(index)``；命令式用法下组件还会就地更新 ``active``，受控树里
+  由调用方回写状态驱动重绘。
 
 .. note::
     组件是**受控**的：``active`` 由使用方给定，点击时的就地更新只是让反馈即时，
@@ -453,14 +454,18 @@ class Step(ft.Container):
         return self._make_hot(index, box)
 
     def _select(self, index: int) -> None:
-        """点击某一步：就地更新 ``active`` 再回调，反馈与状态源都不落空。"""
+        """点击某一步：能就地刷新就刷新，冻结的组件树里只回调。
+
+        ``@ft.component`` 构建出的控件是冻结的，flet 对它们的任何赋值都会抛
+        ``RuntimeError``。此时状态源在调用方 —— 靠 ``on_change`` 回写并重绘。
+        """
         if index == self._current:
             return
-        self.active = index
         try:
+            self.active = index
             self.content = self._build()
             self.update()
-        except Exception:  # noqa: BLE001, S110 - 尚未挂到页面时只回调，不刷新
+        except RuntimeError:  # 冻结或尚未挂到页面：交给 on_change 的持有方
             pass
         if self.on_change is not None:
             self.on_change(index)
@@ -723,8 +728,9 @@ SPEC = Spec(
     ],
     notes=[
         tip(
-            "点击时组件会先就地改 active 再回调。放进 @ft.component 的树里时控件是冻结的，"
-            "就地刷新会静默失败 —— 请用 on_change 回写状态让父组件重绘，示例都是这么写的。"
+            "点击时组件会尝试就地改 active 并回调。放进 @ft.component 的树里时控件"
+            "是冻结的，就地刷新会被跳过 —— 此时必须用 on_change 回写状态让父组件"
+            "重绘，示例都是这么写的。"
         ),
         info(
             "竖向轴轨按圆点拆成上下两段：以上属于「进入这一步」的那段、以下属于「离开」"

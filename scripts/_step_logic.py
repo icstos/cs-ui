@@ -140,6 +140,14 @@ check("回调收到下标", calls, [2])
 clickable._select(2)
 check("重复点当前步不重复回调", calls, [2])
 
+# 冻结：@ft.component 挂载后控件被标记 _frozen，赋值会抛 RuntimeError，
+# 组件必须跳过就地刷新、仍然回调（文档站点步骤条的真实路径）。
+frozen = Step(steps=ITEMS, active=0, simple=True, on_change=calls.append)
+object.__setattr__(frozen, "_frozen", True)  # 与 flet 内部冻结方式一致
+frozen._select(3)
+check("冻结时回调仍触发", calls, [2, 3])
+check("冻结时自身 active 不被改写", frozen.active, 0)
+
 plain = Step(steps=ITEMS, active=0)
 check("没接 on_change 时不可交互", plain._interactive(), False)
 
