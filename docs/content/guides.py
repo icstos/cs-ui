@@ -1,4 +1,4 @@
-"""四篇指南：架构、主题、多语言、响应式。"""
+"""六篇指南：架构、颜色、排版、主题、多语言、响应式。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from docs.blocks import (
     Doc,
     code,
     danger,
+    demo,
     h2,
     h3,
     note,
@@ -18,10 +19,18 @@ from docs.blocks import (
     warn,
 )
 from docs.content.live import (
+    color_role_playground,
+    data_palette,
+    font_specimen,
+    heading_specimen,
     locale_playground,
+    rhythm_scale,
     semantic_palette,
+    state_layers,
+    text_components,
     theme_playground,
     token_scales,
+    type_scale,
 )
 from ui import Grid
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, overlay
@@ -124,6 +133,70 @@ Container(
     shadow=elevation(2),         # 临时浮层才需要轻阴影
 )"""
 
+_COLOR_ACCENTS = """from ui import accent_fill, accent_on, accent_text, accent_soft
+
+role = "success"
+ft.Container(
+    bgcolor=accent_fill(role),
+    content=ft.Text("已保存", color=accent_on(role)),
+)
+ft.Text("保存成功", color=accent_text(role))
+ft.Container(bgcolor=accent_soft(role))"""
+
+_COLOR_STATES = """from ui import disabled_layer, selected_layer, state_layer
+
+state_layer("hover")             # 交互覆盖层 8%
+state_layer("focus", role=ft.Colors.PRIMARY)
+selected_layer("normal")         # 选中底 12%
+disabled_layer("label")          # 禁用前景 38%"""
+
+_COLOR_DATA = """from ui import semantic, use_theme
+from ui.core.color import categorical, ramp
+
+@ft.component
+def ChartColors():
+    theme = use_theme()          # 切明暗 / 换主色时重新计算
+    series = categorical(theme.primary, 8, theme.mode_name)
+    steps = ramp(semantic("success"), 5, theme.mode_name)"""
+
+_COLOR_CONTRAST = """from ui import ft
+from ui.core.color import contrast
+
+contrast("#FFFFFF", "#1F6FEB")  # 普通正文至少 4.5:1
+ft.Colors.with_opacity(0.08, ft.Colors.PRIMARY)"""
+
+_TYPE_STYLE = """from ui import ft, text_style
+
+ft.Text("正文", style=text_style("body"))
+ft.Text("分区标题", style=text_style("display"))
+ft.Text("长文引用", style=text_style("body", leading=1.75))"""
+
+_HEADINGS = """from ui import Header_1, Header_2, Header_3
+
+Header_1("页面标题")             # 36 / 1.222 / -0.80 / 700
+Header_2("分区标题")             # 28 / 1.366 / -0.56 / 700
+Header_3("小节标题")             # 24 / 1.438 / -0.36 / 600"""
+
+_FONT_CONFIG = """from ui import theme_state
+
+theme_state().font_family = "Microsoft YaHei"
+# None：交给平台默认字体与中文回退"""
+
+_RHYTHM = """from ui import ft
+from ui.core.typography import RHYTHM
+
+ft.Column(
+    spacing=RHYTHM["paragraph"],  # 12，段与段
+    controls=[paragraph_a, paragraph_b],
+)"""
+
+_TEXT_COMPONENTS = """from ui import Header_5, Header_6, Quote, Text, text_style
+
+Header_5("卡片标题")
+Header_6("补充说明")
+Text("正文使用 body 字阶。", style=text_style("body"))
+Quote("引用使用更松的长文行高。", attribution="cs-ui")"""
+
 _I18N_REGISTER = """from ui import register_messages
 
 register_messages("zh-CN", {
@@ -185,6 +258,112 @@ ARCHITECTURE: Doc = (
     h2("arch.perf.title"),
     p("arch.perf.desc"),
     ul("arch.perf.point1", "arch.perf.point2", "arch.perf.point3"),
+)
+
+COLORS: Doc = (
+    p("color.intro"),
+    h2("color.layers.title"),
+    p("color.layers.desc"),
+    ul(
+        "color.layers.point1",
+        "color.layers.point2",
+        "color.layers.point3",
+        "color.layers.point4",
+        "color.layers.point5",
+    ),
+    split(
+        (
+            h2("color.roles.title"),
+            p("color.roles.desc"),
+            p("color.roles.desc2"),
+        ),
+        color_role_playground,
+    ),
+    code(_COLOR_ACCENTS, "colors.py"),
+    h2("color.semantic.title"),
+    p("color.semantic.desc"),
+    split((p("color.semantic.desc2"),), semantic_palette),
+    split(
+        (
+            h2("color.states.title"),
+            p("color.states.desc"),
+        ),
+        state_layers,
+    ),
+    code(_COLOR_STATES, "states.py"),
+    split(
+        (
+            h2("color.data.title"),
+            p("color.data.desc"),
+            p("color.data.desc2"),
+        ),
+        data_palette,
+    ),
+    code(_COLOR_DATA, "chart_colors.py"),
+    h2("color.contrast.title"),
+    p("color.contrast.desc"),
+    ul(
+        "color.contrast.point1",
+        "color.contrast.point2",
+        "color.contrast.point3",
+    ),
+    code(_COLOR_CONTRAST, "contrast.py"),
+    tip("color.tip", "color.tip_title"),
+)
+
+TYPOGRAPHY: Doc = (
+    p("type.intro"),
+    split(
+        (
+            h2("type.scale.title"),
+            p("type.scale.desc"),
+            p("type.scale.desc2"),
+        ),
+        type_scale,
+    ),
+    h2("type.headings.title"),
+    p("type.headings.desc"),
+    demo(
+        heading_specimen,
+        title_key="type.headings.live",
+        hint_key="type.headings.hint",
+        code=_HEADINGS,
+    ),
+    h2("type.metrics.title"),
+    p("type.metrics.desc"),
+    ul(
+        "type.metrics.point1",
+        "type.metrics.point2",
+        "type.metrics.point3",
+    ),
+    code(_TYPE_STYLE, "typography.py"),
+    split(
+        (
+            h2("type.fonts.title"),
+            p("type.fonts.desc"),
+            p("type.fonts.desc2"),
+        ),
+        font_specimen,
+    ),
+    code(_FONT_CONFIG, "app.py"),
+    split(
+        (
+            h2("type.rhythm.title"),
+            p("type.rhythm.desc"),
+        ),
+        rhythm_scale,
+    ),
+    code(_RHYTHM, "article.py"),
+    h2("type.components.title"),
+    p("type.components.desc"),
+    demo(
+        text_components,
+        title_key="type.components.live",
+        hint_key="type.components.hint",
+        code=_TEXT_COMPONENTS,
+    ),
+    warn("type.trap", "type.trap_title"),
+    tip("type.tip", "type.tip_title"),
 )
 
 THEMING: Doc = (

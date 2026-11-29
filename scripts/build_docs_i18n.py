@@ -45,6 +45,18 @@ M: dict[str, tuple[str, str, str]] = {
         "分層、兩類元件、Provider 順序與路由",
         "Layers, two kinds of components, providers and routing",
     ),
+    "nav.colors.title": ("颜色", "顏色", "Colors"),
+    "nav.colors.desc": (
+        "五层配色、语义色、交互态与数据可视化",
+        "五層配色、語意色、互動狀態與資料視覺化",
+        "Five color layers, semantic roles, states and data palettes",
+    ),
+    "nav.typography.title": ("排版", "排版", "Typography"),
+    "nav.typography.desc": (
+        "字阶、标题、行高、字距与字体回退",
+        "字階、標題、行高、字距與字型回退",
+        "Type scale, headings, leading, tracking and font fallbacks",
+    ),
     "nav.theming.title": ("主题与令牌", "主題與權杖", "Theme & tokens"),
     "nav.theming.desc": (
         "Material 3 配色、明暗模式与设计令牌",
@@ -561,6 +573,291 @@ M: dict[str, tuple[str, str, str]] = {
         "表单实例复用，输入过程中不反复创建对象。",
         "表單實例重用，輸入過程中不反覆建立物件。",
         "Form instances are reused, so typing never recreates objects.",
+    ),
+    # ---------------------------------------------------------------- 颜色
+    "color.intro": (
+        "颜色不是一张可以随便挑的色卡，而是一套职责分明的系统：先判断这块颜色在做什么，"
+        "再选择对应层的令牌。这样换主色、切明暗与统一状态时，都不需要逐个组件返工。",
+        "顏色不是一張可以隨便挑的色卡，而是一套職責分明的系統：先判斷這塊顏色在做什麼，"
+        "再選擇對應層的權杖。這樣換主色、切明暗與統一狀態時，都不需要逐個元件返工。",
+        "Color is not a swatch library to browse at random — it is a system with clear "
+        "responsibilities. Decide what the color is doing, then choose a token from that layer; "
+        "changing the brand, switching modes and normalizing states no longer require component-by-component repairs.",
+    ),
+    "color.layers.title": ("五层配色", "五層配色", "Five color layers"),
+    "color.layers.desc": (
+        "每一层只回答一个问题。跨层借色或许一次看起来无碍，却会在明暗切换或新增组件时失去依据。",
+        "每一層只回答一個問題。跨層借色或許一次看起來無礙，卻會在明暗切換或新增元件時失去依據。",
+        "Each layer answers one question. Borrowing across layers may look fine once, but it loses its rationale the moment the mode changes or a component is added.",
+    ),
+    "color.layers.point1": (
+        "表面 SURFACE / SURFACE_CONTAINER_*：页面、卡片、输入框与浮层的背景。",
+        "表面 SURFACE / SURFACE_CONTAINER_*：頁面、卡片、輸入框與浮層的背景。",
+        "Surface — SURFACE / SURFACE_CONTAINER_*: backgrounds for pages, cards, fields and overlays.",
+    ),
+    "color.layers.point2": (
+        "前景 ON_SURFACE / ON_SURFACE_VARIANT：正文、次要说明、图标与边框的对比基础。",
+        "前景 ON_SURFACE / ON_SURFACE_VARIANT：內文、次要說明、圖示與邊框的對比基礎。",
+        "Foreground — ON_SURFACE / ON_SURFACE_VARIANT: the contrast basis for text, hints, icons and outlines.",
+    ),
+    "color.layers.point3": (
+        "交互 PRIMARY / PRIMARY_CONTAINER：按钮、链接、焦点与当前导航等可操作对象。",
+        "互動 PRIMARY / PRIMARY_CONTAINER：按鈕、連結、焦點與目前導覽等可操作物件。",
+        "Interaction — PRIMARY / PRIMARY_CONTAINER: buttons, links, focus and current navigation.",
+    ),
+    "color.layers.point4": (
+        "强调 accent_*：成功、警告、危险等信息的小面积实底、淡底或文字，不承担大面积装饰。",
+        "強調 accent_*：成功、警告、危險等資訊的小面積實底、淡底或文字，不承擔大面積裝飾。",
+        "Accent — accent_*: compact solid fills, tints and text for success, warning, danger and other statuses, not large decorative areas.",
+    ),
+    "color.layers.point5": (
+        "数据 categorical / ramp：图表系列与热力图的顺序编码，与界面操作色分开。",
+        "資料 categorical / ramp：圖表系列與熱力圖的順序編碼，與介面操作色分開。",
+        "Data — categorical / ramp: ordered encodings for chart series and heatmaps, separate from interaction colors.",
+    ),
+    "color.roles.title": ("按用途取色", "依用途取色", "Choose by purpose"),
+    "color.roles.desc": (
+        "accent_* 把同一个角色的四种用法收进一个入口：实底、实底上的前景、表面上的文字，以及小面积淡底。",
+        "accent_* 把同一個角色的四種用法收進一個入口：實底、實底上的前景、表面上的文字，以及小面積淡底。",
+        "accent_* unifies four uses of one role: solid fill, foreground on that fill, text on a surface, and a compact tint.",
+    ),
+    "color.roles.desc2": (
+        "切换角色观察：实底与文字不是简单互换；深色主题尤其需要不同的明度档位。",
+        "切換角色觀察：實底與文字不是簡單互換；深色主題尤其需要不同的明度檔位。",
+        "Switch roles and compare: fill and text are not simple inverses. Dark mode in particular needs distinct lightness steps.",
+    ),
+    "color.role.primary": ("主色", "主色", "Primary"),
+    "color.role.secondary": ("次色", "次色", "Secondary"),
+    "color.role.tertiary": ("第三色", "第三色", "Tertiary"),
+    "color.role.success": ("成功", "成功", "Success"),
+    "color.role.warning": ("警告", "警告", "Warning"),
+    "color.role.danger": ("危险", "危險", "Danger"),
+    "color.role.info": ("信息", "資訊", "Info"),
+    "color.role.neutral": ("中性", "中性", "Neutral"),
+    "color.usage.fill": ("实底 fill", "實底 fill", "Solid fill"),
+    "color.usage.on": ("实底前景 on", "實底前景 on", "On-fill"),
+    "color.usage.text": ("表面文字 text", "表面文字 text", "Surface text"),
+    "color.usage.soft": ("淡底 soft", "淡底 soft", "Soft tint"),
+    "color.semantic.title": ("语义色三档", "語意色三檔", "Three semantic color tiers"),
+    "color.semantic.desc": (
+        "成功、警告、危险、信息与中性不跟随品牌主色变化：无论换成紫色还是橙色，成功永远是绿的。"
+        "每个角色都有实底、实底前景与表面文字三档。",
+        "成功、警告、危險、資訊與中性不跟隨品牌主色變化：無論換成紫色還是橙色，成功永遠是綠的。"
+        "每個角色都有實底、實底前景與表面文字三檔。",
+        "Success, warning, danger, info and neutral do not follow the brand seed: success stays green under purple and orange alike. Each role has a fill, an on-fill foreground and a surface-text step.",
+    ),
+    "color.semantic.desc2": (
+        "这些具体色值由 palette 按当前明暗模式与对比度解算。组件中调用 semantic 等函数，"
+        "并在 @ft.component 内使用 use_theme() 订阅切换。",
+        "這些具體色值由 palette 依目前明暗模式與對比度解算。元件中呼叫 semantic 等函式，"
+        "並在 @ft.component 內使用 use_theme() 訂閱切換。",
+        "palette resolves these concrete values against the active mode and contrast. Call semantic and friends inside an @ft.component and subscribe with use_theme().",
+    ),
+    "color.states.title": ("交互与状态", "互動與狀態", "Interaction and state"),
+    "color.states.desc": (
+        "状态不是另选一套颜色，而是在已有表面上覆一层透明色。hover 8%、focus 与 pressed 12%、"
+        "dragged 16%；选中常态 12%；禁用前景 38%、容器 12%。统一透明度，交互语言才一致。",
+        "狀態不是另選一套顏色，而是在既有表面上覆一層透明色。hover 8%、focus 與 pressed 12%、"
+        "dragged 16%；選取常態 12%；停用前景 38%、容器 12%。統一透明度，互動語言才一致。",
+        "A state is not another palette but a translucent layer over the existing surface: hover 8%, focus and pressed 12%, dragged 16%, normal selection 12%, disabled label 38% and container 12%. Shared opacity is what makes the interaction language consistent.",
+    ),
+    "color.state.normal": ("常态", "常態", "Normal"),
+    "color.state.hover": ("悬停", "懸停", "Hover"),
+    "color.state.focus": ("聚焦", "聚焦", "Focus"),
+    "color.state.pressed": ("按下", "按下", "Pressed"),
+    "color.state.dragged": ("拖动", "拖曳", "Dragged"),
+    "color.state.selected": ("选中", "選取", "Selected"),
+    "color.state.disabled": ("禁用", "停用", "Disabled"),
+    "color.data.title": ("数据可视化配色", "資料視覺化配色", "Data visualization colors"),
+    "color.data.desc": (
+        "分类色让 8 条曲线在相同亮度下互相区分；顺序色阶只走明度与彩度，表达同一个量的大小。",
+        "分類色讓 8 條曲線在相同亮度下互相區分；順序色階只走明度與彩度，表達同一個量的大小。",
+        "Categorical colors separate eight series at equal lightness; sequential ramps vary only lightness and chroma to encode magnitude.",
+    ),
+    "color.data.desc2": (
+        "两条规则同时生效：分类色保留主色色相并反向绕色相环；顺序色阶末级就是传入的语义色。"
+        "深色主题整体提亮，不能拿浅色截图里的十六进制值写死。",
+        "兩條規則同時生效：分類色保留主色色相並反向繞色相環；順序色階末級就是傳入的語意色。"
+        "深色主題整體提亮，不能拿淺色截圖裡的十六進位值寫死。",
+        "Two rules apply together: categorical colors keep the seed hue and walk the hue wheel backward; a sequential ramp ends exactly at its semantic base. Dark mode brightens the set, so never hard-code hex values from a light-mode screenshot.",
+    ),
+    "color.data.categorical": (
+        "categorical · 8 条等亮度分类色",
+        "categorical · 8 條等亮度分類色",
+        "categorical · 8 equal-lightness series",
+    ),
+    "color.data.ramp": (
+        "ramp · 5 级成功色阶",
+        "ramp · 5 級成功色階",
+        "ramp · 5-step success scale",
+    ),
+    "color.contrast.title": ("对比度与色串", "對比度與色串", "Contrast and color strings"),
+    "color.contrast.desc": (
+        "可读性必须能验证，不能靠眼睛说“应该够亮”。cs-ui 的配色计算与断言都使用 WCAG 对比度。",
+        "可讀性必須能驗證，不能靠眼睛說「應該夠亮」。cs-ui 的配色計算與斷言都使用 WCAG 對比度。",
+        "Readability must be measured, not approved because a color “looks bright enough.” cs-ui computes and asserts WCAG contrast.",
+    ),
+    "color.contrast.point1": (
+        "普通正文至少 4.5:1；大字与有意义的图形至少 3:1。",
+        "一般內文至少 4.5:1；大字與有意義的圖形至少 3:1。",
+        "Normal text needs at least 4.5:1; large text and meaningful graphics need 3:1.",
+    ),
+    "color.contrast.point2": (
+        "优先传角色色（PRIMARY / ON_SURFACE），让 Flutter 在明暗主题下解析。",
+        "優先傳角色色（PRIMARY / ON_SURFACE），讓 Flutter 在明暗主題下解析。",
+        "Prefer role colors (PRIMARY / ON_SURFACE) so Flutter resolves them for the active mode.",
+    ),
+    "color.contrast.point3": (
+        "Flet 的 #AARRGGBB 透明度在前；CSS 风格的 #RRGGBBAA 透明度在后，不要混用。",
+        "Flet 的 #AARRGGBB 透明度在前；CSS 風格的 #RRGGBBAA 透明度在後，不要混用。",
+        "Flet's #AARRGGBB puts alpha first; CSS-style #RRGGBBAA puts it last. Do not mix them.",
+    ),
+    "color.tip_title": ("先定角色，再选颜色", "先定角色，再選顏色", "Choose the role before the color"),
+    "color.tip": (
+        "如果一块颜色无法回答“它是表面、前景、交互、强调还是数据”，先回到布局与信息层级，"
+        "而不是继续换十六进制值。",
+        "如果一塊顏色無法回答「它是表面、前景、互動、強調還是資料」，先回到版面與資訊層級，"
+        "而不是繼續換十六進位值。",
+        "If a color cannot answer whether it is surface, foreground, interaction, accent or data, return to the layout and information hierarchy instead of trying another hex value.",
+    ),
+    # ---------------------------------------------------------------- 排版
+    "type.intro": (
+        "排版不是给文字选一个字号，而是同时决定字号、行高、字距与字重。cs-ui 把这四个量收进"
+        "text_style()，再由 Header_1–6、Text、Quote 与主题文字槽位统一使用。",
+        "排版不是給文字選一個字級，而是同時決定字級、行高、字距與字重。cs-ui 把這四個量收進"
+        "text_style()，再由 Header_1–6、Text、Quote 與主題文字槽位統一使用。",
+        "Typography is not picking a font size. It decides size, leading, tracking and weight together. cs-ui unifies them in text_style(), shared by Header_1–6, Text, Quote and the theme's text slots.",
+    ),
+    "type.scale.title": ("八档字阶", "八檔字階", "Eight-step type scale"),
+    "type.scale.desc": (
+        "从 caption 11px 到 display_lg 36px，每一档都有固定的字号、行高、字距与默认字重。"
+        "下面展示的是 ui.core.typography 当前计算出的真实值。",
+        "從 caption 11px 到 display_lg 36px，每一檔都有固定的字級、行高、字距與預設字重。"
+        "下面展示的是 ui.core.typography 目前計算出的真實值。",
+        "From caption at 11px to display_lg at 36px, every step has fixed size, leading, tracking and default weight. The specimen reads the current values from ui.core.typography.",
+    ),
+    "type.scale.desc2": (
+        "caption / small 用于元信息；body 是正文锚点；title 到 headline_lg 承担组件层级；"
+        "display 与 display_lg 留给页面主标题。",
+        "caption / small 用於中介資訊；body 是內文錨點；title 到 headline_lg 承擔元件層級；"
+        "display 與 display_lg 留給頁面主標題。",
+        "caption / small carry metadata; body anchors prose; title through headline_lg define component hierarchy; display and display_lg are reserved for page titles.",
+    ),
+    "type.sample": ("清晰易读", "清晰易讀", "Clear type"),
+    "type.headings.title": ("六级标题映射", "六級標題映射", "Six heading levels"),
+    "type.headings.desc": (
+        "H1–H6 不是六个手调样式，而是字阶的固定映射：36 / 28 / 24 / 20 / 16 / 14。"
+        "H5 与 H6 仍用 600 字重，层级主要由字号表达，不会把整段正文加粗。",
+        "H1–H6 不是六個手調樣式，而是字階的固定映射：36 / 28 / 24 / 20 / 16 / 14。"
+        "H5 與 H6 仍用 600 字重，層級主要由字級表達，不會把整段內文加粗。",
+        "H1–H6 are a fixed mapping into the scale — 36 / 28 / 24 / 20 / 16 / 14 — not six hand-tuned styles. H5 and H6 retain weight 600; hierarchy comes primarily from size rather than bolding whole paragraphs.",
+    ),
+    "type.headings.live": ("真实标题样张", "真實標題樣張", "Live heading specimen"),
+    "type.headings.hint": (
+        "观察大标题更紧、小字略松的行高，以及随字号收紧的字距。",
+        "觀察大標題更緊、小字略鬆的行高，以及隨字級收緊的字距。",
+        "Notice tighter leading on large headings, looser leading on small text, and tracking that tightens with size.",
+    ),
+    "type.heading.h1": ("H1 页面标题", "H1 頁面標題", "H1 Page title"),
+    "type.heading.h2": ("H2 分区标题", "H2 分區標題", "H2 Section title"),
+    "type.heading.h3": ("H3 小节标题", "H3 小節標題", "H3 Subsection"),
+    "type.heading.h4": ("H4 内容组标题", "H4 內容組標題", "H4 Content group"),
+    "type.heading.h5": ("H5 卡片标题", "H5 卡片標題", "H5 Card title"),
+    "type.heading.h6": ("H6 补充说明", "H6 補充說明", "H6 Supporting label"),
+    "type.metrics.title": ("行高与字距", "行高與字距", "Leading and tracking"),
+    "type.metrics.desc": (
+        "四个量必须成套。只写 size=14 会丢掉行高、字距与字重；把正文加粗则会让界面失去安静的主次。",
+        "四個量必須成套。只寫 size=14 會丟掉行高、字距與字重；把內文加粗則會讓介面失去安靜的主次。",
+        "All four values travel together. Writing only size=14 drops leading, tracking and weight; bolding body copy erases the quiet hierarchy of the interface.",
+    ),
+    "type.metrics.point1": (
+        "行高从正文锚点 1.618 起，字号每增加 1px 收紧 0.018，36px 标题收到 1.222。",
+        "行高從內文錨點 1.618 起，字級每增加 1px 收緊 0.018，36px 標題收到 1.222。",
+        "Leading starts at the body anchor of 1.618 and tightens by 0.018 per extra pixel, reaching 1.222 at 36px.",
+    ),
+    "type.metrics.point2": (
+        "小字加字距、大字减字距，补偿量按 em 计算并限制在 ±0.025em 内。",
+        "小字加字距、大字減字距，補償量按 em 計算並限制在 ±0.025em 內。",
+        "Small text gains tracking and large text loses it; compensation is computed in em and capped at ±0.025em.",
+    ),
+    "type.metrics.point3": (
+        "文档长文使用 1.75 行高，代码使用 1.55；它们是特定场景的覆盖，不另起一套字阶。",
+        "文件長文使用 1.75 行高，程式碼使用 1.55；它們是特定場景的覆蓋，不另起一套字階。",
+        "Long-form prose uses 1.75 leading and code uses 1.55 — scenario-specific overrides, not another type scale.",
+    ),
+    "type.fonts.title": ("字体与平台回退", "字型與平台回退", "Fonts and platform fallbacks"),
+    "type.fonts.desc": (
+        "正文优先使用平台系统字体，并显式带上中文回退；代码使用平台等宽字体。"
+        "字体栈由 ui.core.fonts 统一选择，不在组件里写系统字体名。",
+        "內文優先使用平台系統字型，並明確帶上中文回退；程式碼使用平台等寬字型。"
+        "字型堆疊由 ui.core.fonts 統一選擇，不在元件裡寫系統字型名。",
+        "Body text prefers the platform system font with explicit CJK fallbacks; code uses the platform monospace font. ui.core.fonts owns the stacks — components do not hard-code system font names.",
+    ),
+    "type.fonts.desc2": (
+        "text_style() 会同时写字体族、字号和颜色，因为 Flet 的 TextStyle 是整体替换，"
+        "不是与主题样式合并。theme_state().font_family 可在应用启动前覆盖正文族。",
+        "text_style() 會同時寫字型族、字級和顏色，因為 Flet 的 TextStyle 是整體取代，"
+        "不是與主題樣式合併。theme_state().font_family 可在應用啟動前覆蓋內文族。",
+        "text_style() writes the family, size and color explicitly because Flet replaces TextStyle rather than merging it with the theme. Override the body family through theme_state().font_family before app startup.",
+    ),
+    "type.fonts.body": ("当前正文栈", "目前內文堆疊", "Current body stack"),
+    "type.fonts.code": ("当前等宽栈", "目前等寬堆疊", "Current monospace stack"),
+    "type.rhythm.title": ("排版节奏", "排版節奏", "Typographic rhythm"),
+    "type.rhythm.desc": (
+        "行内关系用 4px 网格，块与块之间使用 RHYTHM 的六档间距。间距表达 grouping，"
+        "不要靠增加分割线或阴影弥补层级。",
+        "行內關係用 4px 網格，區塊與區塊之間使用 RHYTHM 的六檔間距。間距表達 grouping，"
+        "不要靠增加分割線或陰影彌補層級。",
+        "Inline relationships use the 4px grid; blocks use six RHYTHM steps. Spacing communicates grouping — do not compensate for weak hierarchy with more dividers or shadows.",
+    ),
+    "type.rhythm.hair": ("发丝", "髮絲", "Hair"),
+    "type.rhythm.block": ("块内", "區塊內", "Block"),
+    "type.rhythm.paragraph": ("段落", "段落", "Paragraph"),
+    "type.rhythm.group": ("分组", "分組", "Group"),
+    "type.rhythm.section": ("章节", "章節", "Section"),
+    "type.rhythm.page": ("页面", "頁面", "Page"),
+    "type.components.title": ("组件中的排版", "元件中的排版", "Typography in components"),
+    "type.components.desc": (
+        "页面不需要自己拼四个样式属性。标题、正文、引用与代码各有入口，"
+        "它们共享字阶、颜色与当前字体。",
+        "頁面不需要自己拼四個樣式屬性。標題、內文、引用與程式碼各有入口，"
+        "它們共用字階、顏色與目前字型。",
+        "Pages do not need to assemble four style properties. Headings, body text, quotes and code each have an entry point that shares the scale, colors and active font.",
+    ),
+    "type.components.live": ("组件排版组合", "元件排版組合", "Component typography"),
+    "type.components.hint": (
+        "切换语言与明暗模式，文字会换行、换字体回退，但层级与间距保持不变。",
+        "切換語言與明暗模式，文字會換行、換字型回退，但層級與間距保持不變。",
+        "Switch language and mode: wrapping and font fallbacks change, while hierarchy and spacing stay stable.",
+    ),
+    "type.components.card": ("卡片标题", "卡片標題", "Card title"),
+    "type.components.subtitle": ("补充说明", "補充說明", "Supporting label"),
+    "type.components.body": (
+        "正文使用 body 字阶。它负责连续阅读，不靠加粗争夺注意力。",
+        "內文使用 body 字階。它負責連續閱讀，不靠加粗爭奪注意力。",
+        "Body copy uses the body step. It supports continuous reading without competing through bold weight.",
+    ),
+    "type.components.quote": (
+        "好的排版先建立秩序，再让文字自然地读下去。",
+        "好的排版先建立秩序，再讓文字自然地讀下去。",
+        "Good typography establishes order, then lets the words flow naturally.",
+    ),
+    "type.components.attribution": ("cs-ui 排版指南", "cs-ui 排版指南", "cs-ui Typography"),
+    "type.trap_title": ("常见误区", "常見誤區", "Common pitfall"),
+    "type.trap": (
+        "不要用 Text(size=14, weight=...) 重新实现 body，也不要只改 Header 的 size。"
+        "覆盖字号后，行高和字距必须由 text_style() 重新计算，否则标题会突然松散或拥挤。",
+        "不要用 Text(size=14, weight=...) 重新實作 body，也不要只改 Header 的 size。"
+        "覆蓋字級後，行高和字距必須由 text_style() 重新計算，否則標題會突然鬆散或擁擠。",
+        "Do not recreate body with Text(size=14, weight=...), and do not change only a Header's size. Let text_style() recompute leading and tracking; otherwise a title suddenly becomes loose or cramped.",
+    ),
+    "type.tip_title": ("层级先于装饰", "層級先於裝飾", "Hierarchy before decoration"),
+    "type.tip": (
+        "先用字阶与间距建立层级，再考虑字重和强调色。大多数界面问题不是“少一个粗体”，"
+        "而是同级元素太多、分组不清楚。",
+        "先用字階與間距建立層級，再考慮字重與強調色。大多數介面問題不是「少一個粗體」，"
+        "而是同級元素太多、分組不清楚。",
+        "Build hierarchy with the scale and spacing before reaching for weight or accent color. Most interface problems are not “one bold away” — they have too many peers and unclear grouping.",
     ),
     # ---------------------------------------------------------------- 主题
     "theme.intro": (

@@ -30,6 +30,7 @@ lazy_exports(
         "Header_3": ".text",
         "Header_4": ".text",
         "Header_5": ".text",
+        "Header_6": ".text",
         "Link": ".text",
         "Markdown": ".text",
         "Quote": ".text",

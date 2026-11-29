@@ -80,6 +80,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "Header_3": "ui.display",
     "Header_4": "ui.display",
     "Header_5": "ui.display",
+    "Header_6": "ui.display",
     "Heatmap": "ui.display",
     "HeatmapItem": "ui.display",
     "I18nProvider": "ui.core",

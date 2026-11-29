@@ -100,6 +100,10 @@ error：红色：发生错误
 [BoardUI - React Design System for Dashboards](https://www.boardui.com/)：有不错的AI交互的组件
 [BoardUI — 面向仪表盘的 React 设计系统](https://www.boardui.com/zh-hans)
 [Fluid Functionalism](https://www.fluidfunctionalism.com/)
+[daisyUI - Tailwind CSS Component Library](https://daisyui.com/)
+[Chakra UI - A simple, modular and accessible component library that gives you the building blocks you need to build your React applications. - Chakra UI](https://v2.chakra-ui.com/)
+[Welcome - Docs ⋅ Storybook](https://storybook-v3.heroui.com/?path=/docs/welcome--docs)
+[Why React-Bootstrap? | React Bootstrap](https://react-bootstrap.github.io/)
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示

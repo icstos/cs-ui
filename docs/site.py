@@ -117,6 +117,10 @@ _QUICKSTART = _PAGE(
 _ARCHITECTURE = _PAGE(
     "architecture", "/docs/architecture", "guide", ft.Icons.ACCOUNT_TREE_OUTLINED
 )
+_COLORS = _PAGE("colors", "/docs/colors", "guide", ft.Icons.COLOR_LENS_OUTLINED)
+_TYPOGRAPHY = _PAGE(
+    "typography", "/docs/typography", "guide", ft.Icons.TEXT_FORMAT_ROUNDED
+)
 _THEMING = _PAGE("theming", "/docs/theming", "guide", ft.Icons.PALETTE_OUTLINED)
 _I18N = _PAGE("i18n", "/docs/i18n", "guide", ft.Icons.TRANSLATE)
 _RESPONSIVE = _PAGE(
@@ -178,7 +182,7 @@ NAV_GROUPS: Final[tuple[NavGroup, ...]] = (
     NavGroup(
         "guide",
         "nav.group.guide",
-        (_ARCHITECTURE, _THEMING, _I18N, _RESPONSIVE),
+        (_ARCHITECTURE, _COLORS, _TYPOGRAPHY, _THEMING, _I18N, _RESPONSIVE),
     ),
     NavGroup(
         "components",

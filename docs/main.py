@@ -31,6 +31,7 @@ for entry in (ROOT, ROOT / "src"):
 import flet as ft
 
 from docs.app import App
+from ui import apply_fonts
 from ui.core.responsive import apply_responsive
 
 TITLE = "cs-ui · 用 Python 构建桌面界面"
@@ -39,7 +40,8 @@ TITLE = "cs-ui · 用 Python 构建桌面界面"
 def configure_page(page: ft.Page) -> None:
     """窗口与内边距。
 
-    主题与平台字体由 ``ThemeProvider`` 统一配置。
+    主题由 ``ThemeProvider`` 统一配置；平台字体必须先于首帧记录，
+    否则 text_style() 在 Python 侧解析字体族时会拿到空平台。
     """
     page.title = TITLE
     page.padding = 0
@@ -49,6 +51,7 @@ def configure_page(page: ft.Page) -> None:
     # 站点自己不吃自己的规矩就没法验证框架的窄屏行为。
     page.window.min_width = 360
     page.window.min_height = 520
+    apply_fonts(page)
     # 响应式引擎要有人喂宽度：读一次当前窗口，之后跟着 on_resize 走，且只在
     # 跨档（compact / medium / expanded）时通知组件重绘 —— 拖动窗口不会变成幻灯片。
     # 外壳里的 ``use_responsive()`` 全部依赖这一句。

@@ -11,12 +11,21 @@ from __future__ import annotations
 from docs.blocks import Doc
 from docs.content.about import ABOUT
 from docs.content.gallery import GALLERY
-from docs.content.guides import ARCHITECTURE, I18N, RESPONSIVE, THEMING
+from docs.content.guides import (
+    ARCHITECTURE,
+    COLORS,
+    I18N,
+    RESPONSIVE,
+    THEMING,
+    TYPOGRAPHY,
+)
 from docs.content.start import QUICKSTART
 
 DOCS: dict[str, Doc] = {
     "quickstart": QUICKSTART,
     "architecture": ARCHITECTURE,
+    "colors": COLORS,
+    "typography": TYPOGRAPHY,
     "theming": THEMING,
     "i18n": I18N,
     "responsive": RESPONSIVE,

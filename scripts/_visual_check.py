@@ -46,6 +46,8 @@ SCROLL_AT = (700, 430)
 ROUTES: list[tuple[str, str]] = [
     ("/", "首页"),
     ("/components", "组件总览"),
+    ("/docs/colors", "颜色指南"),
+    ("/docs/typography", "排版指南"),
     ("/docs/theming", "主题文章"),
     ("/components/general/button", "按钮（禁用 / 悬停两档）"),
     ("/components/form/rating", "评分（星标 24 / 可点 36）"),
