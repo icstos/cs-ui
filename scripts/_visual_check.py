@@ -48,6 +48,7 @@ ROUTES: list[tuple[str, str]] = [
     ("/components", "组件总览"),
     ("/docs/colors", "颜色指南"),
     ("/docs/typography", "排版指南"),
+    ("/docs/icons", "图标指南（浏览器 / 变体 / 分类）"),
     ("/docs/theming", "主题文章"),
     ("/components/general/button", "按钮（禁用 / 悬停两档）"),
     ("/components/form/rating", "评分（星标 24 / 可点 36）"),

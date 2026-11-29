@@ -120,7 +120,7 @@ def stages() -> list[Stage]:
         ),
         Stage(
             key="visual",
-            title="真机截图（15 页灰块检测）",
+            title="真机截图（代表页灰块检测）",
             argv=(sys.executable, "-u", str(SCRIPTS / "_visual_check.py")),
             tier="visual",
             timeout=900,

@@ -1,4 +1,4 @@
-"""六篇指南：架构、颜色、排版、主题、多语言、响应式。"""
+"""七篇指南：架构、颜色、排版、图标、主题、多语言、响应式。"""
 
 from __future__ import annotations
 
@@ -17,6 +17,11 @@ from docs.blocks import (
     tip,
     ul,
     warn,
+)
+from docs.content.icon_browser import (
+    category_overview,
+    icon_browser,
+    variant_specimen,
 )
 from docs.content.live import (
     color_role_playground,
@@ -228,6 +233,42 @@ format_date(date(2026, 9, 26), long=True)
 calendar_title(2026, 9)           # 2026年9月  /   September 2026
 weekday_names()                   # ('一', …)   /   ('Mon', …)"""
 
+_ICON_USAGE = """import flet as ft
+from ui import Button, Icon
+
+Icon(ft.Icons.SEARCH, size=20)
+Button("搜索", icon=ft.Icons.SEARCH)
+ft.IconButton(icon=ft.CupertinoIcons.SEARCH)"""
+
+_ICON_BROWSER = """BATCH = 96
+
+
+@ft.component
+def IconBrowser() -> ft.Control:
+    set_key, set_set_key = ft.use_state("material")
+    query, set_query = ft.use_state("")
+    category, set_category = ft.use_state("all")
+
+    entries = catalog(set_key)                  # 构建一次，之后走缓存
+    hits = search(entries, query, category)     # 只在元组上做字符串过滤
+
+    return Column(controls=[
+        Input(hint_text="chat", on_change=...).ui(),
+        Grid(min_col_width=94, controls=[tile(hit) for hit in hits[:BATCH]]),
+    ])"""
+
+_ICON_VARIANTS = """ft.Icons.HOME           # 填充（默认）
+ft.Icons.HOME_OUTLINED  # 描边
+ft.Icons.HOME_ROUNDED   # 圆角
+ft.Icons.HOME_SHARP     # 锐角"""
+
+_ICON_SEARCH = """from docs.icon_catalog import catalog, search
+
+entries = catalog("material")          # 构建一次，之后由 lru_cache 复用
+hits = search(entries, "chat", "communication")
+# → CHAT、CHAT_BUBBLE … 都直接来自真实的 ft.Icons 命名空间"""
+
+
 ARCHITECTURE: Doc = (
     p("arch.intro"),
     h2("arch.layers.title"),
@@ -365,6 +406,42 @@ TYPOGRAPHY: Doc = (
     warn("type.trap", "type.trap_title"),
     tip("type.tip", "type.tip_title"),
 )
+
+ICONS: Doc = (
+    p("icon.intro"),
+    demo(
+        icon_browser,
+        title_key="icon.live.title",
+        hint_key="icon.live.hint",
+        code=_ICON_BROWSER,
+    ),
+    tip("icon.tip", "icon.tip_title"),
+    h2("icon.sets.title"),
+    p("icon.sets.desc"),
+    code(_ICON_USAGE, "icons.py"),
+    tip("icon.sets.tip", "icon.sets.tip_title"),
+    h2("icon.families.title"),
+    split(
+        (
+            p("icon.families.desc"),
+            p("icon.families.desc2"),
+        ),
+        variant_specimen,
+    ),
+    code(_ICON_VARIANTS, "variants.py"),
+    h2("icon.categories.title"),
+    p("icon.categories.desc"),
+    split((p("icon.categories.desc2"),), category_overview),
+    h2("icon.performance.title"),
+    p("icon.performance.desc"),
+    ul(
+        "icon.performance.point1",
+        "icon.performance.point2",
+        "icon.performance.point3",
+    ),
+    code(_ICON_SEARCH, "icon_catalog.py"),
+)
+
 
 THEMING: Doc = (
     p("theme.intro"),

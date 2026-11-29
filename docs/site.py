@@ -121,6 +121,7 @@ _COLORS = _PAGE("colors", "/docs/colors", "guide", ft.Icons.COLOR_LENS_OUTLINED)
 _TYPOGRAPHY = _PAGE(
     "typography", "/docs/typography", "guide", ft.Icons.TEXT_FORMAT_ROUNDED
 )
+_ICONS = _PAGE("icons", "/docs/icons", "guide", ft.Icons.EMOJI_SYMBOLS_OUTLINED)
 _THEMING = _PAGE("theming", "/docs/theming", "guide", ft.Icons.PALETTE_OUTLINED)
 _I18N = _PAGE("i18n", "/docs/i18n", "guide", ft.Icons.TRANSLATE)
 _RESPONSIVE = _PAGE(
@@ -194,7 +195,15 @@ NAV_GROUPS: Final[tuple[NavGroup, ...]] = (
     NavGroup(
         "guide",
         "nav.group.guide",
-        (_ARCHITECTURE, _COLORS, _TYPOGRAPHY, _THEMING, _I18N, _RESPONSIVE),
+        (
+            _ARCHITECTURE,
+            _COLORS,
+            _TYPOGRAPHY,
+            _ICONS,
+            _THEMING,
+            _I18N,
+            _RESPONSIVE,
+        ),
     ),
     NavGroup(
         "components",

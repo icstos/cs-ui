@@ -57,6 +57,12 @@ M: dict[str, tuple[str, str, str]] = {
         "字階、標題、行高、字距與字型回退",
         "Type scale, headings, leading, tracking and font fallbacks",
     ),
+    "nav.icons.title": ("图标", "圖示", "Icons"),
+    "nav.icons.desc": (
+        "两套图标集、命名变体与语义检索",
+        "兩套圖示集、命名變體與語意檢索",
+        "Two icon sets, naming variants and semantic search",
+    ),
     "nav.theming.title": ("主题与令牌", "主題與權杖", "Theme & tokens"),
     "nav.theming.desc": (
         "Material 3 配色、明暗模式与设计令牌",
@@ -859,6 +865,162 @@ M: dict[str, tuple[str, str, str]] = {
         "而是同級元素太多、分組不清楚。",
         "Build hierarchy with the scale and spacing before reaching for weight or accent color. Most interface problems are not “one bold away” — they have too many peers and unclear grouping.",
     ),
+    # ---------------------------------------------------------------- 图标
+    "icon.intro": (
+        "Flet 自带两套图标集：Material Icons 与 Cupertino Icons。本页把两套常量按语义"
+        "分好类 —— 可以搜、可以浏览，点一下就能复制完整的常量名。",
+        "Flet 內建兩套圖示集：Material Icons 與 Cupertino Icons。本頁把兩套常數依語意"
+        "分好類 —— 可以搜、可以瀏覽，點一下就能複製完整的常數名。",
+        "Flet ships two icon sets: Material Icons and Cupertino Icons. This page groups "
+        "both by meaning — search, browse, and click any icon to copy its full name.",
+    ),
+    "icon.live.title": ("图标浏览器", "圖示瀏覽器", "Icon browser"),
+    "icon.live.hint": (
+        "输入即过滤；输入 * 查看全部，点击任意图标复制常量名。",
+        "輸入即過濾；輸入 * 查看全部，點擊任一圖示複製常數名。",
+        "Type to filter; use * for everything. Click an icon to copy its constant name.",
+    ),
+    "icon.tip_title": ("找图标的顺序", "找圖示的順序", "How to find an icon"),
+    "icon.tip": (
+        "先想语义（比如 chat），再用类别缩小范围，最后用变体后缀统一风格。"
+        "记不住名字时，* 会摊开全集。",
+        "先想語意（例如 chat），再用類別縮小範圍，最後用變體後綴統一風格。"
+        "記不住名字時，* 會攤開全集。",
+        "Start from meaning (say, chat), narrow with a category, then unify style with "
+        "a variant suffix. When the name escapes you, * lays out the whole set.",
+    ),
+    "icon.sets.title": ("两套图标集", "兩套圖示集", "Two icon sets"),
+    "icon.sets.desc": (
+        "Material Icons 覆盖通用产品语义，线条与圆角是 Material 的表达；Cupertino "
+        "Icons 更贴近 Apple 平台的视觉习惯。两者都在 IconData 这一层汇合，用法完全一致。",
+        "Material Icons 涵蓋通用產品語意，線條與圓角是 Material 的表達；Cupertino "
+        "Icons 更貼近 Apple 平台的視覺習慣。兩者都在 IconData 這一層會合，用法完全一致。",
+        "Material Icons covers general product meaning with Material's line and corner "
+        "language; Cupertino Icons follows Apple platform conventions. Both meet at "
+        "IconData, so usage is identical.",
+    ),
+    "icon.sets.tip_title": ("何时用哪一套", "何時用哪一套", "Which set to use"),
+    "icon.sets.tip": (
+        "跟随平台时选 Cupertino，其余情况优先 Material。两套混用会让同一屏里的线条粗细"
+        "与圆角语言打架。",
+        "跟隨平台時選 Cupertino，其餘情況優先 Material。兩套混用會讓同一畫面上的線條"
+        "粗細與圓角語言打架。",
+        "Follow the platform with Cupertino; otherwise prefer Material. Mixing both makes "
+        "line weight and corner language fight on the same screen.",
+    ),
+    "icon.families.title": ("命名与变体", "命名與變體", "Names and variants"),
+    "icon.families.desc": (
+        "Material 大多按“语义 + 风格后缀”命名：不加后缀是填充，_OUTLINED、_ROUNDED、"
+        "_SHARP 是同一语义的另外三种风格。先选语义，再挑风格，比记住上万个名字可靠。",
+        "Material 大多依「語意 + 風格後綴」命名：不加後綴是填充，_OUTLINED、_ROUNDED、"
+        "_SHARP 是同一語意的另外三種風格。先選語意，再挑風格，比記住上萬個名字可靠。",
+        "Most Material names follow meaning plus a style suffix: no suffix is filled, and "
+        "_OUTLINED, _ROUNDED, _SHARP are three more styles of the same meaning. Pick "
+        "meaning first, then style.",
+    ),
+    "icon.families.desc2": (
+        "下面的变体是从当前 flet 版本里现算的 —— 只画出真实存在的常量，不会出现"
+        "“文档里有、代码里没有”的图标。",
+        "下面的變體是從目前 flet 版本現算的 —— 只畫出真實存在的常數，不會出現"
+        "「文件裡有、程式裡沒有」的圖示。",
+        "The variants below are computed from the installed flet version, so only real "
+        "constants appear — never an icon that exists in docs but not in code.",
+    ),
+    "icon.categories.title": ("语义分类", "語意分類", "Semantic categories"),
+    "icon.categories.desc": (
+        "官方图标集按名字排序，本身没有分类。这里的 16 个类别是按名字里的语义词推出来的"
+        "浏览索引，只用于找图标，不改变图标本身。",
+        "官方圖示集依名稱排序，本身沒有分類。這裡的 16 個類別是依名稱裡的語意詞推出來的"
+        "瀏覽索引，只用於找圖示，不改變圖示本身。",
+        "The official sets are sorted by name and ship without categories. These 16 "
+        "groups are a browsing index derived from meaningful words in the name — they "
+        "help you find an icon without changing it.",
+    ),
+    "icon.categories.desc2": (
+        "分类只回答“第一次怎么找到它”。找到之后请以常量全名为准 —— 复制、搜索、"
+        "代码评审都用全名。",
+        "分類只回答「第一次怎麼找到它」。找到之後請以常數全名為準 —— 複製、搜尋、"
+        "程式碼審查都用全名。",
+        "Categories only answer “how do I find it the first time.” Once found, trust the "
+        "full constant name — copying, searching and code review all use it.",
+    ),
+    "icon.categories.note": (
+        "{n} 个未命中任何语义词的图标归入「其他」，仍然可以搜索。",
+        "{n} 個未命中任何語意詞的圖示歸入「其他」，仍然可以搜尋。",
+        "{n} icons match no keyword and fall under “Other” — still searchable.",
+    ),
+    "icon.performance.title": ("只渲染看得见的", "只算繪看得見的", "Render only what you see"),
+    "icon.performance.desc": (
+        "两套图标合计一万余个常量。一次全画出来会拖慢首帧，这样的页面自己先变成一个卡顿的"
+        "演示。浏览器只画当前结果的第一批，往下点「再显示」继续。",
+        "兩套圖示合計一萬餘個常數。一次全畫出來會拖慢首幀，這樣的頁面自己先變成一個卡頓的"
+        "示範。瀏覽器只畫目前結果的第一批，往下點「再顯示」繼續。",
+        "Together the two sets hold well over ten thousand constants. Drawing them all "
+        "would stall the first frame and turn the page into a slow demo of itself, so the "
+        "browser draws the first batch and continues on demand.",
+    ),
+    "icon.performance.point1": (
+        "目录构建一次后由缓存复用；换关键词只做字符串过滤，不重建控件。",
+        "目錄建置一次後由快取重用；換關鍵字只做字串過濾，不重建控制項。",
+        "The catalog is built once and cached; changing the keyword only filters strings, "
+        "it does not rebuild controls.",
+    ),
+    "icon.performance.point2": (
+        "一屏最多一批格子，滚动由页面统一负责，不在演示里再套一层滚动。",
+        "一屏最多一批格子，捲動由頁面統一負責，不在示範裡再套一層捲動。",
+        "At most one batch of tiles on screen; the page owns scrolling, so the demo does "
+        "not nest a second scroll area.",
+    ),
+    "icon.performance.point3": (
+        "复制走系统剪贴板，反馈是页面内的一行状态与格子高亮，不弹层打断阅读。",
+        "複製走系統剪貼簿，回饋是頁面內的一行狀態與格子高亮，不彈層打斷閱讀。",
+        "Copy uses the system clipboard; feedback is an inline status line plus a "
+        "highlighted tile, with no overlay interrupting reading.",
+    ),
+    "icon.search.hint": (
+        "输入名称过滤；* 查看全部",
+        "輸入名稱過濾；* 查看全部",
+        "Filter by name; * shows all",
+    ),
+    "icon.search.clear": ("清空", "清空", "Clear"),
+    "icon.category": ("类别", "類別", "Category"),
+    "icon.category.all": ("全部（{n}）", "全部（{n}）", "All ({n})"),
+    "icon.set.material": ("Material", "Material", "Material"),
+    "icon.set.cupertino": ("Cupertino", "Cupertino", "Cupertino"),
+    "icon.count": ("{n} / {total} 个图标", "{n} / {total} 個圖示", "{n} of {total} icons"),
+    "icon.empty": ("没有匹配的图标", "沒有符合的圖示", "No matching icons"),
+    "icon.empty_hint": (
+        "换个关键词，或把类别切回“全部”。",
+        "換個關鍵字，或把類別切回「全部」。",
+        "Try another keyword, or switch the category back to All.",
+    ),
+    "icon.load_more": ("再显示 {n} 个", "再顯示 {n} 個", "Show {n} more"),
+    "icon.copied": ("已复制", "已複製", "Copied"),
+    "icon.copy_hint": (
+        "点击任意图标复制常量名",
+        "點擊任一圖示複製常數名",
+        "Click any icon to copy its constant name",
+    ),
+    "icon.style.filled": ("填充", "填充", "Filled"),
+    "icon.style.outlined": ("描边", "描邊", "Outlined"),
+    "icon.style.rounded": ("圆角", "圓角", "Rounded"),
+    "icon.style.sharp": ("锐角", "銳角", "Sharp"),
+    "icon.cat.communication": ("通信", "通訊", "Communication"),
+    "icon.cat.media": ("影音", "影音", "Media"),
+    "icon.cat.commerce": ("商业与金融", "商業與金融", "Commerce"),
+    "icon.cat.transport": ("交通出行", "交通出行", "Transport"),
+    "icon.cat.places": ("地点与导航", "地點與導覽", "Places"),
+    "icon.cat.people": ("人物与社交", "人物與社交", "People"),
+    "icon.cat.accessibility": ("无障碍", "無障礙", "Accessibility"),
+    "icon.cat.life": ("生活与健康", "生活與健康", "Life"),
+    "icon.cat.nature": ("自然与天气", "自然與天氣", "Nature"),
+    "icon.cat.time": ("时间与日历", "時間與日曆", "Time"),
+    "icon.cat.work": ("文件与办公", "檔案與辦公", "Work"),
+    "icon.cat.data": ("数据与图表", "資料與圖表", "Data"),
+    "icon.cat.computer": ("计算机与科技", "電腦與科技", "Computer"),
+    "icon.cat.system": ("安全与系统", "安全與系統", "System"),
+    "icon.cat.actions": ("符号与操作", "符號與操作", "Actions"),
+    "icon.cat.other": ("其他", "其他", "Other"),
     # ---------------------------------------------------------------- 主题
     "theme.intro": (
         "主题不是一堆颜色常量，而是一个可订阅的状态：换主色、切明暗，界面自己跟上。",
