@@ -21,6 +21,7 @@
   一个感叹号会把语气升级成事故。
 - **确定按钮跟随语义**：成功、警告、信息与错误分别使用对应强调色，避免红色警告
   旁边出现一个无关的蓝色按钮。
+- **区块只用留白分层**：标题、正文、操作区不画分隔线，让信息与决策自然衔接。
 """
 
 from __future__ import annotations
@@ -83,7 +84,7 @@ class AlertDialog(ft.AlertDialog):
             self.actions_padding = ft.Padding.only(
                 left=SPACE["6"],
                 right=SPACE["6"],
-                top=SPACE["4"],
+                top=0,
                 bottom=SPACE["5"],
             )
         if self.action_button_padding is None:
@@ -187,7 +188,6 @@ class AlertDialog(ft.AlertDialog):
                 top=0,
                 bottom=SPACE["6"],
             ),
-            border=ft.Border(bottom=hairline()),
         )
 
     def build_actions(self) -> None:
@@ -359,6 +359,130 @@ def _custom_content() -> ft.Control:
     )
 
 
+@ft.component
+def _form() -> ft.Control:
+    """表单式正文：自定义操作文案，并在回调里显式关闭。"""
+    page = ft.context.page
+    result, set_result = ft.use_state("")
+
+    def open_dialog(_e: Any) -> None:
+        def send_invite(e: Any) -> None:
+            set_result("邀请已发送")
+            dialog.close(e.page)
+
+        dialog = AlertDialog(
+            title="邀请成员",
+            content=ft.Container(
+                width=420,
+                height=200,
+                content=ft.Column(
+                    spacing=SPACE["3"],
+                    controls=[
+                        ft.Text(
+                            "填写工作邮箱，对方会收到加入「组件文档」的邀请。",
+                            size=FONT_SIZE["body"],
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                        ft.TextField(
+                            label="工作邮箱",
+                            hint_text="name@company.com",
+                            prefix_icon=ft.Icons.MAIL_OUTLINE,
+                            border_radius=RADIUS["md"],
+                        ),
+                        ft.TextField(
+                            label="显示名称",
+                            hint_text="例如：林默",
+                            prefix_icon=ft.Icons.PERSON_OUTLINE,
+                            border_radius=RADIUS["md"],
+                        ),
+                    ],
+                ),
+            ),
+            actions=[
+                Button("取消", on_click=lambda e: dialog.close(e.page)),
+                Button(
+                    "发送邀请",
+                    style_type=StyleType.PRIMARY,
+                    on_click=send_invite,
+                ),
+            ],
+        )
+        dialog.show(page)
+
+    return ft.Column(
+        spacing=12,
+        controls=[
+            Button("打开邀请表单", plain=True, on_click=open_dialog),
+            caption(
+                result or "正文可以放表单；自定义 actions 后由按钮回调决定何时关闭。"
+            ),
+        ],
+    )
+
+
+@ft.component
+def _scrollable() -> ft.Control:
+    """长正文：正文内部滚动，操作区始终留在可见区域。"""
+    page = ft.context.page
+    result, set_result = ft.use_state("")
+
+    def open_dialog(_e: Any) -> None:
+        AlertDialog(
+            title="服务条款更新",
+            content=ft.Container(
+                width=420,
+                height=260,
+                content=ft.Column(
+                    spacing=SPACE["3"],
+                    scroll=ft.ScrollMode.AUTO,
+                    controls=[
+                        ft.Text(
+                            "本次更新将于 2026 年 12 月 1 日生效。继续使用即表示你同意以下变化。",
+                            size=FONT_SIZE["body"],
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                        _section(
+                            "1. 数据存储",
+                            "文档草稿会保留 30 天。期间可随时恢复，超过期限后自动清理。",
+                        ),
+                        _section(
+                            "2. 团队协作",
+                            "管理员可查看成员的操作记录，并统一管理外部访客的访问权限。",
+                        ),
+                        _section(
+                            "3. 服务可用性",
+                            "计划维护会提前 24 小时通知，维护期间仍可查看和导出已有文档。",
+                        ),
+                        _section(
+                            "4. 联系与支持",
+                            "如对更新内容有疑问，可通过帮助中心联系团队，我们会在一个工作日内回复。",
+                        ),
+                    ],
+                ),
+            ),
+            on_yes_click=lambda _ev: set_result("已同意更新"),
+            on_no_click=lambda _ev: set_result("稍后处理"),
+        ).show(page)
+
+    return ft.Column(
+        spacing=12,
+        controls=[
+            Button("打开长正文", plain=True, on_click=open_dialog),
+            caption(result or "正文内部滚动，底部操作区不会被一起滚走。"),
+        ],
+    )
+
+
+def _section(title: str, body: str) -> ft.Control:
+    return ft.Column(
+        spacing=SPACE["1"],
+        controls=[
+            ft.Text(title, size=FONT_SIZE["body"], weight=FONT_WEIGHT["semibold"]),
+            ft.Text(body, size=FONT_SIZE["body"], color=ft.Colors.ON_SURFACE_VARIANT),
+        ],
+    )
+
+
 def _fact(icon: ft.IconData, text: str) -> ft.Control:
     return ft.Row(
         spacing=SPACE["2"],
@@ -425,8 +549,8 @@ SPEC = Spec(
         (
             "操作区",
             (
-                "正文与操作之间用 1px 细线分隔；右下角「取消 / 确定」，36px 高。"
-                "确定在右、取消在左，确认按钮完整跟随语义类型。"
+                "操作区只用留白与正文分层，不画分隔线；右下角「取消 / 确定」，"
+                "36px 高。确定在右、取消在左，确认按钮完整跟随语义类型。"
             ),
         ),
         (
@@ -463,6 +587,16 @@ SPEC = Spec(
             "自定义正文",
             _custom_content,
             hint="传 content 接管中间那块，用图标行列出影响范围。",
+        ),
+        Example(
+            "表单正文",
+            _form,
+            hint="正文放输入框，actions 使用「取消 / 发送邀请」，回调里决定关闭时机。",
+        ),
+        Example(
+            "长正文",
+            _scrollable,
+            hint="给正文固定高度并启用内部滚动，底部操作区保持可见。",
         ),
     ],
     api=[
@@ -506,16 +640,23 @@ SPEC = Spec(
             "[]",
             "直接给按钮行；非空时跳过内置的取消 / 确定",
         ),
+        Api(
+            "scrollable",
+            "bool",
+            "False",
+            "为 True 时标题与正文一起滚动，操作区保持可见",
+        ),
     ],
     notes=[
         tip(
             "按钮文案固定走语言包的「取消 / 确定」。要「删除」「稍后再说」这类"
-            "动词，请自己传 actions —— 一旦 actions 非空，内置按钮就不再生成。"
+            "动词，请自己传 actions —— 一旦 actions 非空，内置按钮就不再生成；"
+            "自定义按钮需要在回调里调用 dialog.close(page)。"
         ),
         info(
             "图标、图标底座与确定按钮共用 style_type：危险操作用 ERROR，三处会一起"
-            "转红；成功、警告、信息也分别使用各自语义色。标题保持正文色，正文与操作区"
-            "用细线分隔，对话框与窗口之间固定留 24/32 的内缩。"
+            "转红；成功、警告、信息也分别使用各自语义色。标题保持正文色，区块之间"
+            "只用留白分层，对话框与窗口之间固定留 24/32 的内缩。"
         ),
         warn(
             "同一个 AlertDialog 实例不能连续 show 两次：page.show_dialog 对已打开的"
@@ -523,7 +664,7 @@ SPEC = Spec(
             "on_yes_click / on_no_click 里关掉它。"
         ),
     ],
-    tags=("对话框", "弹窗", "确认", "dialog", "反馈"),
+    tags=("对话框", "弹窗", "确认", "dialog", "modal", "反馈"),
 )
 
 

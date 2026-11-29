@@ -85,7 +85,7 @@ check(
     ft.Padding.only(
         left=SPACE["6"],
         right=SPACE["6"],
-        top=SPACE["4"],
+        top=0,
         bottom=SPACE["5"],
     ),
 )
@@ -106,6 +106,16 @@ check("标题使用 20px", title.size, FONT_SIZE["headline"])
 check("标题使用 semibold", title.weight, FONT_WEIGHT["semibold"])
 check("标题保持正文色", title.color, ft.Colors.ON_SURFACE)
 check("默认标题不铺语义底色", basic.title.bgcolor, None)
+check(
+    "标题区留白",
+    basic.title.padding,
+    ft.Padding.only(
+        left=SPACE["6"],
+        right=SPACE["6"],
+        top=SPACE["6"],
+        bottom=SPACE["3"],
+    ),
+)
 check("默认正文左对齐标题", basic.content.padding.left, SPACE["6"])
 check("正文右侧留白", basic.content.padding.right, SPACE["6"])
 check("正文底部留白", basic.content.padding.bottom, SPACE["6"])
@@ -115,7 +125,7 @@ check(
     basic.content.content.color,
     ft.Colors.ON_SURFACE_VARIANT,
 )
-check("正文与操作区有细线分隔", basic.content.border.bottom, hairline())
+check("正文不画分隔线", basic.content.border, None)
 
 danger = make_dialog(StyleType.ERROR)
 header = danger.title.content
