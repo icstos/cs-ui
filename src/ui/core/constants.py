@@ -73,6 +73,25 @@ class ButtonShape(Enum):
 
 
 @unique
+class ButtonVariant(Enum):
+    """按钮的视觉款式，与 StyleType 的语义色相互独立。"""
+
+    SOLID = "solid"
+    OUTLINE = "outline"
+    SOFT = "soft"
+    TEXT = "text"
+
+
+@unique
+class ButtonSize(Enum):
+    """按钮尺寸，统一决定高度、字号、图标与内边距。"""
+
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
+@unique
 class StyleType(Enum):
     """视觉类型的**名字**。
 

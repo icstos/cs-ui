@@ -35,6 +35,8 @@ _ORIGIN: dict[str, str] = {
     # constants —— 枚举与轻量标记类型
     "RUN_MODE": ".constants",
     "ButtonShape": ".constants",
+    "ButtonSize": ".constants",
+    "ButtonVariant": ".constants",
     "FeedbackStyle": ".constants",
     "FormValueType": ".constants",
     "LayoutType": ".constants",

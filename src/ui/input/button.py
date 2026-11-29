@@ -1,10 +1,8 @@
-"""按钮 (Button) —— 主 / 次 / 文字三档强调，带图标、加载态与轻量动效。
+"""按钮 (Button) —— 实心 / 描边 / 轻底 / 文字四款，带语义色、尺寸与轻量动效。
 
-三种变体共用同一套高度（36）与状态色，靠 ``style_type`` + ``plain`` 区分：
-
-* 主按钮：主色实底 + 反白字，一屏只该有一个；
-* 次按钮：``plain=True``，浅底 + 主色描边；
-* 文字按钮：不传 ``style_type``（DEFAULT），没有可见边框。
+``style_type`` 决定语义色，``variant`` 决定视觉款式，两者可以自由组合。
+不传 ``variant`` 时保留原有推断：DEFAULT 是文字按钮，``plain=True`` 是描边，
+其余有色按钮是实心。``size`` 一次配齐高度、字号、图标与内边距。
 
 默认无投影；悬停、聚焦与按下使用统一的 120ms 状态过渡，圆角按钮在按下时
 轻微收圆，反馈跟手但不改变布局尺寸。
@@ -12,8 +10,9 @@
 用法::
 
     Button("保存", style_type=StyleType.PRIMARY)
-    Button("取消", style_type=StyleType.PRIMARY, plain=True)
-    Button("了解更多")
+    Button("取消", style_type=StyleType.PRIMARY, variant=ButtonVariant.OUTLINE)
+    Button("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
+    Button("了解更多", size=ButtonSize.SMALL)
 """
 
 from __future__ import annotations
@@ -23,7 +22,7 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.constants import ButtonShape, StyleType
+from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
     CONTROL_HEIGHT,
@@ -46,6 +45,30 @@ BUTTON_HEIGHT = CONTROL_HEIGHT["md"]  # 与输入框同高，一行表单里不�
 #: 不要再在模块里另开一个 ``ICON_SIZE`` —— 那会盖掉令牌名，让"图标该多大"
 #: 又变成各处自说自话。
 BTN_ICON_SIZE = ICON_SIZE["lg"]
+
+_SIZE_STYLES: dict[ButtonSize, tuple[int, int, int, int, int]] = {
+    ButtonSize.SMALL: (
+        CONTROL_HEIGHT["sm"],
+        FONT_SIZE["small"],
+        ICON_SIZE["md"],
+        SPACE["2"],
+        SPACE["0"],
+    ),
+    ButtonSize.MEDIUM: (
+        CONTROL_HEIGHT["md"],
+        FONT_SIZE["body"],
+        ICON_SIZE["lg"],
+        SPACE["3"],
+        SPACE["2"],
+    ),
+    ButtonSize.LARGE: (
+        CONTROL_HEIGHT["lg"],
+        FONT_SIZE["title"],
+        ICON_SIZE["xl"],
+        SPACE["4"],
+        SPACE["2"],
+    ),
+}
 
 #: 禁用态：统一用 on-surface 的两档透明度。写死 GREY_300 + 白字时，浅色主题下
 #: 白字压在浅灰上几乎看不见；走角色透明度还能自动适配深色主题。
@@ -102,6 +125,8 @@ class Button(ft.Button):
     elevation: int | float = 0
 
     style_type: StyleType = StyleType.DEFAULT
+    variant: ButtonVariant | None = None
+    size: ButtonSize | None = None
     shape: ButtonShape = ButtonShape.ROUND
     plain: bool = False  # 中心是否镂空
     is_primary: bool = False
@@ -109,6 +134,21 @@ class Button(ft.Button):
     def init(self):
         if self.is_primary:
             self.style_type = StyleType.PRIMARY
+        if self.variant is None:
+            if self.plain:
+                self.variant = ButtonVariant.OUTLINE
+            elif self.style_type == StyleType.DEFAULT:
+                self.variant = ButtonVariant.TEXT
+            else:
+                self.variant = ButtonVariant.SOLID
+        size_style = _SIZE_STYLES.get(self.size) if self.size is not None else None
+        if size_style is not None:
+            self.height, font_size, icon_size, horizontal, vertical = size_style
+        else:
+            font_size = FONT_SIZE["body"]
+            icon_size = BTN_ICON_SIZE
+            horizontal = SPACE["3"]
+            vertical = SPACE["2"]
         # 四色一次解析好：实底 / 实底前景 / 表面上的文字 / 淡底。
         # 唯一来源是 ui.feedback._look —— 与 Message / Notification / AlertDialog
         # 共用同一套语义色，于是"成功"按钮和"成功"提示条是同一个绿。
@@ -116,7 +156,7 @@ class Button(ft.Button):
         self.style = self.style or ft.ButtonStyle()
         if self.style.padding is None:
             self.style.padding = ft.Padding.symmetric(
-                horizontal=SPACE["3"], vertical=SPACE["2"]
+                horizontal=horizontal, vertical=vertical
             )
         if self.style.alignment is None:
             self.style.alignment = ft.Alignment.CENTER
@@ -124,34 +164,38 @@ class Button(ft.Button):
             self.style.animation_duration = DURATION["fast"]
         if self.style.text_style is None:
             self.style.text_style = ft.TextStyle(
-                size=FONT_SIZE["body"], weight=FONT_WEIGHT["medium"]
+                size=font_size, weight=FONT_WEIGHT["medium"]
             )
         if self.style.icon_size is None:
-            self.style.icon_size = BTN_ICON_SIZE
+            self.style.icon_size = icon_size
         if self.style.mouse_cursor is None:
             self.style.mouse_cursor = ft.MouseCursor.CLICK
         accent = self._style.text
-        if self.style_type == StyleType.DEFAULT:
-            # 文字按钮：无填充、无描边，只在悬停时浮一层面色（M3 悬停档 8%）。
-            # 白底 + 白边在浅色页面上像纯文字，在深色页面上是一块白砖。
-            # DEFAULT + plain 仍是文字按钮 —— 白色描边在页面里本来就看不见。
+        if self.variant == ButtonVariant.TEXT:
+            text_color = (
+                ft.Colors.ON_SURFACE if self.style_type == StyleType.DEFAULT else accent
+            )
+            overlay_role = (
+                ft.Colors.ON_SURFACE if self.style_type == StyleType.DEFAULT else accent
+            )
             self.style.color = self.style.color or {
-                ft.ControlState.DEFAULT: ft.Colors.ON_SURFACE,
+                ft.ControlState.DEFAULT: text_color,
                 ft.ControlState.DISABLED: DISABLED_FG,
             }
-            self.style.overlay_color = self.style.overlay_color or _overlay_states()
-        elif self.plain:
-            # 镂空：表面底 + 强调色描边与文字（而不是纯白底）——
-            # 深色主题下纯白按钮会亮得像一个错误。
-            self.style.bgcolor = self.style.bgcolor or {
-                ft.ControlState.DEFAULT: ft.Colors.SURFACE
-            }
-            # 水波用强调色 8%：白底上的白色水波等于没有反馈
+            self.style.overlay_color = self.style.overlay_color or _overlay_states(
+                overlay_role
+            )
+        elif self.variant == ButtonVariant.OUTLINE:
+            self.style.bgcolor = _merge_states(
+                self.style.bgcolor,
+                {
+                    ft.ControlState.DEFAULT: ft.Colors.SURFACE,
+                    ft.ControlState.DISABLED: DISABLED_BG,
+                },
+            )
             self.style.overlay_color = self.style.overlay_color or _overlay_states(
                 accent
             )
-            # 悬停只加一层极淡的底色，**不动描边**：描边换成更浅的一档
-            # （GREEN_100 之类的淡彩）时，线会在鼠标下变虚，像"禁用"。
             self.style.side = self.style.side or {
                 ft.ControlState.DEFAULT: ft.BorderSide(1, accent),
                 ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
@@ -160,13 +204,22 @@ class Button(ft.Button):
                 ft.ControlState.DEFAULT: accent,
                 ft.ControlState.DISABLED: DISABLED_FG,
             }
+        elif self.variant == ButtonVariant.SOFT:
+            self.style.color = self.style.color or {
+                ft.ControlState.DEFAULT: accent,
+                ft.ControlState.DISABLED: DISABLED_FG,
+            }
+            self.style.bgcolor = _merge_states(
+                self.style.bgcolor,
+                {
+                    ft.ControlState.DEFAULT: self._style.soft,
+                    ft.ControlState.DISABLED: DISABLED_BG,
+                },
+            )
+            self.style.overlay_color = self.style.overlay_color or _overlay_states(
+                accent
+            )
         else:
-            # 实心：实底 + 反白（或深墨）字。
-            #
-            # 悬停**不换底色**，而是压一层前景色：M3 对实心控件的做法就是
-            # "底色不动，叠 8% 的前景色"。换成深一档的同色系（BLUE → BLUE_800）
-            # 时，两档的跳变在深色主题下看不出来，反倒把"按下"和"悬停"画成了
-            # 同一个颜色。
             self.style.color = self.style.color or {
                 ft.ControlState.DEFAULT: self._style.on,
                 ft.ControlState.DISABLED: DISABLED_FG,
@@ -206,87 +259,130 @@ class Button(ft.Button):
 # ---------------------------------------------------------------------------
 
 
+def _showcase_row(title: str, controls: list[ft.Control]) -> ft.Control:
+    return ft.Column(
+        spacing=SPACE["2"],
+        controls=[
+            caption(title),
+            ft.Row(
+                spacing=SPACE["2"],
+                run_spacing=SPACE["2"],
+                wrap=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=controls,
+            ),
+        ],
+    )
+
+
 @ft.component
 def _variants() -> ft.Control:
-    """三种强调级别 + 图标：主、次、文字排在一起才看得出层级。"""
+    """四款视觉 × 语义色：同一套颜色，不同的视觉重量。"""
+    styles = (
+        (StyleType.PRIMARY, "主要"),
+        (StyleType.INFO, "信息"),
+        (StyleType.SUCCESS, "成功"),
+        (StyleType.WARNING, "警告"),
+        (StyleType.ERROR, "错误"),
+    )
     return ft.Column(
-        spacing=18,
+        spacing=SPACE["5"],
         controls=[
-            ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    Button("保存", style_type=StyleType.PRIMARY),
-                    Button("取消", style_type=StyleType.PRIMARY, plain=True),
-                    Button("了解更多"),
+            _showcase_row(
+                "实心 SOLID · 当前页最重要的动作",
+                [Button(label, style_type=style) for style, label in styles],
+            ),
+            _showcase_row(
+                "描边 OUTLINE · 并列的次要动作",
+                [
+                    Button("默认", variant=ButtonVariant.OUTLINE),
+                    *[
+                        Button(label, style_type=style, variant=ButtonVariant.OUTLINE)
+                        for style, label in styles
+                    ],
                 ],
             ),
-            ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    Button("新增", icon=ft.Icons.ADD, style_type=StyleType.PRIMARY),
+            _showcase_row(
+                "轻底 SOFT · 强调语义但不抢主操作",
+                [
+                    Button(label, style_type=style, variant=ButtonVariant.SOFT)
+                    for style, label in styles
+                ],
+            ),
+            _showcase_row(
+                "文字 TEXT · 最低视觉重量",
+                [
+                    Button("默认", variant=ButtonVariant.TEXT),
                     Button(
-                        "导入",
-                        icon=ft.Icons.UPLOAD_FILE,
-                        style_type=StyleType.PRIMARY,
-                        plain=True,
+                        "主要", style_type=StyleType.PRIMARY, variant=ButtonVariant.TEXT
+                    ),
+                    Button(
+                        "成功", style_type=StyleType.SUCCESS, variant=ButtonVariant.TEXT
+                    ),
+                    Button(
+                        "错误", style_type=StyleType.ERROR, variant=ButtonVariant.TEXT
                     ),
                 ],
             ),
-            caption("实底只有一个；描边用于并列的次要动作；文字按钮不抢任何注意力。"),
         ],
     )
 
 
 @ft.component
 def _icons_sizes() -> ft.Control:
-    """尺寸与图标位：高度变了，内边距要跟着收放，否则文字会被压扁。"""
+    """尺寸与图标位：size 一次配齐高度、字号、图标和内边距。"""
     return ft.Column(
-        spacing=16,
+        spacing=SPACE["5"],
         controls=[
-            caption("28 / 36 / 44 三档，内边距同步调整"),
-            ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
+            _showcase_row(
+                "三档尺寸 · 28 / 36 / 44，与表单控件高度刻度一致",
+                [
+                    Button("小", size=ButtonSize.SMALL, style_type=StyleType.PRIMARY),
+                    Button("中", size=ButtonSize.MEDIUM, style_type=StyleType.PRIMARY),
+                    Button("大", size=ButtonSize.LARGE, style_type=StyleType.PRIMARY),
+                ],
+            ),
+            _showcase_row(
+                "前导图标 · 语义明确时优先使用",
+                [
                     Button(
-                        "小",
-                        height=28,
-                        style=ft.ButtonStyle(
-                            padding=ft.Padding.symmetric(
-                                horizontal=SPACE["2"], vertical=SPACE["0"]
-                            )
-                        ),
+                        "新增",
+                        icon=ft.Icons.ADD,
+                        style_type=StyleType.PRIMARY,
                     ),
-                    Button("中", height=36),
                     Button(
-                        "大",
-                        height=44,
-                        style=ft.ButtonStyle(
-                            padding=ft.Padding.symmetric(
-                                horizontal=SPACE["4"], vertical=SPACE["2"]
-                            )
-                        ),
+                        "导入",
+                        icon=ft.Icons.UPLOAD_FILE,
+                        style_type=StyleType.PRIMARY,
+                        variant=ButtonVariant.OUTLINE,
                     ),
                 ],
             ),
-            caption("图标在左（flet 只提供前导图标）；纯图标按钮记得给 tooltip"),
-            ft.Row(
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
+            _showcase_row(
+                "尾部图标与纯图标 · 用 content 自由组合",
+                [
                     Button(
-                        content=ft.Icon(ft.Icons.REFRESH, size=BTN_ICON_SIZE),
-                        width=36,
-                        height=36,
-                        tooltip="刷新",
-                        style=ft.ButtonStyle(padding=ft.Padding.all(0)),
+                        content=ft.Row(
+                            tight=True,
+                            spacing=SPACE["2"],
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Text("下一步", color=ft.Colors.ON_PRIMARY),
+                                ft.Icon(
+                                    ft.Icons.ARROW_FORWARD, color=ft.Colors.ON_PRIMARY
+                                ),
+                            ],
+                        ),
+                        style_type=StyleType.PRIMARY,
                     ),
                     Button(
-                        "下一步",
-                        icon=ft.Icons.ARROW_FORWARD,
+                        content=ft.Icon(ft.Icons.REFRESH, color=ft.Colors.ON_PRIMARY),
+                        width=CONTROL_HEIGHT["md"],
+                        height=CONTROL_HEIGHT["md"],
+                        tooltip="刷新",
+                        style=ft.ButtonStyle(padding=ft.Padding.all(0)),
                         style_type=StyleType.PRIMARY,
+                        shape=ButtonShape.CIRCLE,
                     ),
                 ],
             ),
@@ -308,7 +404,7 @@ def _states() -> ft.Control:
 
     spinner = ft.Row(
         tight=True,
-        spacing=8,
+        spacing=SPACE["2"],
         alignment=ft.MainAxisAlignment.CENTER,
         controls=[
             ft.ProgressRing(width=14, height=14, stroke_width=2, color=ft.Colors.WHITE),
@@ -317,10 +413,10 @@ def _states() -> ft.Control:
     )
 
     return ft.Column(
-        spacing=16,
+        spacing=SPACE["4"],
         controls=[
             ft.Row(
-                spacing=12,
+                spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     Button(
@@ -331,39 +427,113 @@ def _states() -> ft.Control:
                         on_click=None if loading else save,
                     ),
                     Button("禁用主按钮", style_type=StyleType.PRIMARY, disabled=True),
+                    Button(
+                        "禁用描边",
+                        style_type=StyleType.PRIMARY,
+                        variant=ButtonVariant.OUTLINE,
+                        disabled=True,
+                    ),
+                    Button(
+                        "禁用轻底",
+                        style_type=StyleType.SUCCESS,
+                        variant=ButtonVariant.SOFT,
+                        disabled=True,
+                    ),
                     Button("禁用文字按钮", disabled=True),
                 ],
             ),
-            caption("点「保存」看加载态；右边两个是禁用态，颜色随主题自动变灰。"),
+            caption("点「保存」看加载态；右侧四款是禁用态，颜色随主题自动变灰。"),
         ],
     )
 
 
-_VARIANTS_CODE = """Button("保存", style_type=StyleType.PRIMARY)           # 主：实底
-Button("取消", style_type=StyleType.PRIMARY, plain=True)   # 次：描边
-Button("了解更多")                                         # 文字：无边框
+@ft.component
+def _shapes() -> ft.Control:
+    """形状只改变轮廓，不改变按钮的语义与状态反馈。"""
+    return _showcase_row(
+        "圆角 / 直角 / 胶囊 · 纯图标必须配 tooltip",
+        [
+            Button("圆角", style_type=StyleType.PRIMARY),
+            Button(
+                "直角",
+                style_type=StyleType.PRIMARY,
+                shape=ButtonShape.RECTANGLE,
+            ),
+            Button(
+                "胶囊",
+                style_type=StyleType.PRIMARY,
+                shape=ButtonShape.CIRCLE,
+            ),
+            Button(
+                content=ft.Icon(ft.Icons.FAVORITE, color=ft.Colors.ON_PRIMARY),
+                width=CONTROL_HEIGHT["md"],
+                height=CONTROL_HEIGHT["md"],
+                tooltip="收藏",
+                style=ft.ButtonStyle(padding=ft.Padding.all(0)),
+                style_type=StyleType.PRIMARY,
+                shape=ButtonShape.CIRCLE,
+            ),
+        ],
+    )
 
-Button("新增", icon=ft.Icons.ADD, style_type=StyleType.PRIMARY)"""
+
+@ft.component
+def _custom() -> ft.Control:
+    """自定义配色：显式 style 优先，组件只补齐未指定的状态。"""
+    return _showcase_row(
+        "自定义颜色 · 显式 style 覆盖预设色板",
+        [
+            Button(
+                "品牌色",
+                style_type=StyleType.PRIMARY,
+                style=ft.ButtonStyle(
+                    bgcolor=ft.Colors.TERTIARY,
+                    color=ft.Colors.ON_TERTIARY,
+                ),
+            ),
+            Button(
+                "自定义描边",
+                style_type=StyleType.PRIMARY,
+                variant=ButtonVariant.OUTLINE,
+                style=ft.ButtonStyle(
+                    side=ft.BorderSide(1, ft.Colors.TERTIARY),
+                    color=ft.Colors.TERTIARY,
+                ),
+            ),
+        ],
+    )
+
+
+_VARIANTS_CODE = """Button("保存", style_type=StyleType.PRIMARY)
+Button("取消", style_type=StyleType.PRIMARY, variant=ButtonVariant.OUTLINE)
+Button("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
+Button("了解更多", variant=ButtonVariant.TEXT)
+
+Button("小号保存", size=ButtonSize.SMALL, style_type=StyleType.PRIMARY)
+Button("胶囊保存", shape=ButtonShape.CIRCLE, style_type=StyleType.PRIMARY)"""
 
 
 SPEC = Spec(
     name="Button",
-    summary="触发一个动作：主、次、文字三档强调级别，可带图标与加载态。",
+    summary="触发一个动作：实心、描边、轻底、文字四款，可组合语义色、尺寸与形状。",
     definition=(
-        "按钮是界面上最小的承诺：点下去就会发生一件事。它本身不承载状态，也不解释"
-        "后果 —— 这件事有多重要，决定了它该用实底、描边还是纯文字。"
-        "同一屏里实底按钮只该有一个，否则「主」就不成立了。"
+        "按钮是界面上最小的承诺：点下去就会发生一件事。style_type 决定语义色，"
+        "variant 决定视觉重量：实心用于主操作，描边用于并列动作，轻底强调语义，"
+        "文字最低调。同一屏里实心按钮只该有一个，否则「主」就不成立了。"
     ),
     anatomy=[
         (
-            "填充与描边",
-            "主按钮是主色实底 + 反白字；次按钮是浅底 + 主色描边；文字按钮没有可见边框。",
+            "款式与语义",
+            "实心用语义实底与反白字；描边用表面底、语义文字与 1px 描边；轻底用 12% 淡底与语义文字；文字款无填充无描边。",
         ),
         (
             "文字与图标",
             "图标只能放在左侧，flet 只提供前导图标；需要尾部箭头时用 content 自己拼一行。",
         ),
-        ("高度", "默认 36，与输入框、下拉框同高；28 / 44 两档要同时收放内边距。"),
+        (
+            "尺寸",
+            "size 一次配齐 28 / 36 / 44 三档高度、12 / 14 / 16 字号、图标与内边距；不传时沿用 36px 默认高度。",
+        ),
         (
             "状态",
             (
@@ -389,15 +559,25 @@ SPEC = Spec(
     ],
     examples=[
         Example(
-            "三种变体",
+            "款式矩阵",
             _variants,
-            hint="实底、描边、文字排在一起：主按钮只有一个，其余自觉退后。",
+            hint="实心、描边、轻底、文字四款 × 五类语义色；同一颜色在不同款式里保持同一身份。",
             code=_VARIANTS_CODE,
         ),
         Example(
-            "图标与尺寸",
+            "尺寸与图标",
             _icons_sizes,
-            hint="前导图标补语义；三档高度要连内边距一起改，否则文字会被裁。",
+            hint="size 一次配齐高度、字号、图标与内边距；尾部图标和纯图标用 content 组合。",
+        ),
+        Example(
+            "形状",
+            _shapes,
+            hint="圆角、直角、胶囊只改变轮廓；纯图标按钮必须提供 tooltip。",
+        ),
+        Example(
+            "自定义配色",
+            _custom,
+            hint="显式 style 优先；只传部分样式时，其余尺寸、动效与状态色仍由组件补齐。",
         ),
         Example(
             "禁用与加载",
@@ -413,12 +593,24 @@ SPEC = Spec(
             "style_type",
             "StyleType",
             "StyleType.DEFAULT",
-            "语义色板：DEFAULT / PRIMARY / SUCCESS …",
+            "语义色板：DEFAULT / PRIMARY / INFO / SUCCESS / WARNING / ERROR",
         ),
-        Api("plain", "bool", "False", "次按钮：浅底 + 描边，中心镂空"),
+        Api(
+            "variant",
+            "ButtonVariant | None",
+            "None",
+            "实心 / 描边 / 轻底 / 文字；默认按 style_type 与 plain 推断",
+        ),
+        Api(
+            "size",
+            "ButtonSize | None",
+            "None",
+            "三档尺寸；一次配齐高度、字号、图标与内边距",
+        ),
+        Api("plain", "bool", "False", "中心是否镂空；旧用法的描边快捷方式"),
         Api("is_primary", "bool", "False", "快捷开关，等价于 style_type=PRIMARY"),
         Api("shape", "ButtonShape", "ButtonShape.ROUND", "圆角 / 直角 / 胶囊三种外形"),
-        Api("height", "int", "36", "按钮高度；与输入框同高，改小要同步收内边距"),
+        Api("height", "int", "36", "不传 size 时使用；传入 size 时由尺寸档位接管"),
         Api("elevation", "int | float", "0", "默认无投影；显式抬高才出现阴影"),
         Api(
             "style",
@@ -436,16 +628,20 @@ SPEC = Spec(
             '第 0 个位置参数，Button("文字") 就把文字塞进高度里了。'
         ),
         info(
-            "不传 style_type 得到的是文字按钮（DEFAULT）：没有可见边框，只靠文字"
-            "与留白表达。plain=True 只对有色 style_type 有意义 —— 要描边请写成"
-            "style_type=StyleType.PRIMARY, plain=True。"
+            "style_type 只决定语义色，variant 才决定视觉重量：实心用于唯一主操作，"
+            "描边用于并列动作，轻底强调语义，文字最低调。不传 variant 时，"
+            "DEFAULT 推断为文字款，有色语义推断为实心款。"
+        ),
+        info(
+            "plain=True 保留为旧的描边快捷方式；显式 variant 优先。"
+            "size 一次配齐高度、字号、图标与内边距，不要只改 height。"
         ),
         warn(
             "组件没有 loading 参数。别用 disabled 做加载态 —— 那会把主色压成灰色，"
             "用户读到的是「不可用」。正确做法是把 content 换成转圈并摘掉 on_click。"
         ),
     ],
-    tags=("按钮", "button", "操作", "提交", "主按钮"),
+    tags=("按钮", "button", "操作", "提交", "款式", "尺寸", "语义色"),
 )
 
 

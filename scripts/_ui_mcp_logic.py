@@ -88,9 +88,9 @@ import ui
 
 button = api_store.get("Button")
 check(
-    "Button 自家字段数（height/elevation/style_type/shape/plain/is_primary）",
+    "Button 自家字段数（height/elevation/style_type/variant/size/shape/plain/is_primary）",
     len(button["properties"]),
-    6,
+    8,
 )
 check("Button 基类", button["bases"], ["flet.Button"])
 check(

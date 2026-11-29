@@ -21,8 +21,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
-from ui.core.constants import ButtonShape, StyleType
+from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
 from ui.core.tokens import (
+    CONTROL_HEIGHT,
     DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
@@ -32,6 +33,7 @@ from ui.core.tokens import (
     disabled_layer,
     state_layer,
 )
+from ui.feedback._look import feedback_style
 from ui.input.button import BTN_ICON_SIZE, BUTTON_HEIGHT, Button
 
 _fails = 0
@@ -83,6 +85,184 @@ check("Flet 合并后仍为 0", effective_elevation(basic), 0)
 check("显式 elevation 仍被尊重", effective_elevation(Button("保存", elevation=2)), 2)
 
 print()
+print("=== 款式推断：语义色与视觉重量相互独立 ===")
+check("DEFAULT 默认推断为文字款", Button("保存").variant, ButtonVariant.TEXT)
+check(
+    "有色语义默认推断为实心款",
+    Button("保存", style_type=StyleType.PRIMARY).variant,
+    ButtonVariant.SOLID,
+)
+check(
+    "plain 保留为描边快捷方式",
+    Button("保存", style_type=StyleType.PRIMARY, plain=True).variant,
+    ButtonVariant.OUTLINE,
+)
+check("plain 也允许中性描边", Button("保存", plain=True).variant, ButtonVariant.OUTLINE)
+check(
+    "显式 variant 优先于 plain",
+    Button(
+        "保存", style_type=StyleType.PRIMARY, plain=True, variant=ButtonVariant.TEXT
+    ).variant,
+    ButtonVariant.TEXT,
+)
+neutral_solid = Button(
+    "保存", style_type=StyleType.DEFAULT, variant=ButtonVariant.SOLID
+)
+neutral_look = feedback_style(StyleType.DEFAULT)
+check(
+    "DEFAULT 也能显式实心",
+    neutral_solid.style.bgcolor[ft.ControlState.DEFAULT],
+    neutral_look.fill,
+)
+check(
+    "中性实心使用中性反白前景",
+    neutral_solid.style.color[ft.ControlState.DEFAULT],
+    neutral_look.on,
+)
+
+print()
+print("=== 描边 / 轻底 / 文字：填充、文字、边框与状态层 ===")
+primary_look = feedback_style(StyleType.PRIMARY)
+outline = Button("取消", style_type=StyleType.PRIMARY, variant=ButtonVariant.OUTLINE)
+check(
+    "描边默认使用表面底",
+    outline.style.bgcolor[ft.ControlState.DEFAULT],
+    ft.Colors.SURFACE,
+)
+check(
+    "描边文字使用语义色",
+    outline.style.color[ft.ControlState.DEFAULT],
+    primary_look.text,
+)
+check(
+    "描边使用 1px 语义边",
+    outline.style.side[ft.ControlState.DEFAULT],
+    ft.BorderSide(1, primary_look.text),
+)
+check(
+    "禁用描边保留统一灰底",
+    Button(
+        "取消",
+        style_type=StyleType.PRIMARY,
+        variant=ButtonVariant.OUTLINE,
+        disabled=True,
+    ).style.bgcolor[ft.ControlState.DISABLED],
+    disabled_layer("container"),
+)
+neutral_outline = Button("取消", variant=ButtonVariant.OUTLINE)
+neutral_text = feedback_style(StyleType.DEFAULT).text
+check(
+    "中性描边不借主色",
+    neutral_outline.style.color[ft.ControlState.DEFAULT],
+    neutral_text,
+)
+check(
+    "中性描边边框与文字同色",
+    neutral_outline.style.side[ft.ControlState.DEFAULT].color,
+    neutral_text,
+)
+
+success_look = feedback_style(StyleType.SUCCESS)
+soft = Button("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
+check(
+    "轻底使用 12% 语义淡底",
+    soft.style.bgcolor[ft.ControlState.DEFAULT],
+    success_look.soft,
+)
+check(
+    "轻底文字使用语义色", soft.style.color[ft.ControlState.DEFAULT], success_look.text
+)
+check("轻底默认无边框", soft.style.side, None)
+check(
+    "轻底悬停使用语义色状态层",
+    soft.style.overlay_color[ft.ControlState.HOVERED],
+    state_layer("hover", role=success_look.text),
+)
+check(
+    "禁用轻底使用统一灰底",
+    Button(
+        "已完成",
+        style_type=StyleType.SUCCESS,
+        variant=ButtonVariant.SOFT,
+        disabled=True,
+    ).style.bgcolor[ft.ControlState.DISABLED],
+    disabled_layer("container"),
+)
+check(
+    "禁用轻底文字使用统一灰色",
+    Button(
+        "已完成",
+        style_type=StyleType.SUCCESS,
+        variant=ButtonVariant.SOFT,
+        disabled=True,
+    ).style.color[ft.ControlState.DISABLED],
+    disabled_layer(),
+)
+
+colored_text = Button(
+    "了解更多", style_type=StyleType.PRIMARY, variant=ButtonVariant.TEXT
+)
+check(
+    "彩色文字款使用语义色",
+    colored_text.style.color[ft.ControlState.DEFAULT],
+    primary_look.text,
+)
+check("彩色文字款无填充", colored_text.style.bgcolor, None)
+check("彩色文字款无边框", colored_text.style.side, None)
+check(
+    "默认文字款使用表面前景",
+    Button("了解更多").style.color[ft.ControlState.DEFAULT],
+    ft.Colors.ON_SURFACE,
+)
+check(
+    "默认文字款禁用使用统一灰色",
+    Button("了解更多", disabled=True).style.color[ft.ControlState.DISABLED],
+    disabled_layer(),
+)
+
+print()
+print("=== 三档尺寸：高度、字号、图标与内边距一次配齐 ===")
+size_expectations = (
+    (ButtonSize.SMALL, 28, 12, 16, ft.Padding.symmetric(horizontal=8, vertical=0)),
+    (
+        ButtonSize.MEDIUM,
+        36,
+        14,
+        18,
+        ft.Padding.symmetric(horizontal=12, vertical=8),
+    ),
+    (
+        ButtonSize.LARGE,
+        44,
+        16,
+        20,
+        ft.Padding.symmetric(horizontal=16, vertical=8),
+    ),
+)
+for size, height, font_size, icon_size, padding in size_expectations:
+    sized = Button("保存", size=size, style_type=StyleType.PRIMARY)
+    check(f"{size.value} 高度", sized.height, height)
+    check(f"{size.value} 字号", sized.style.text_style.size, font_size)
+    check(f"{size.value} 图标", sized.style.icon_size, icon_size)
+    check(f"{size.value} 内边距", sized.style.padding, padding)
+    check(f"{size.value} 保持零投影", effective_elevation(sized), 0)
+
+custom_sized = Button(
+    "保存",
+    size=ButtonSize.SMALL,
+    style_type=StyleType.PRIMARY,
+    style=ft.ButtonStyle(
+        padding=ft.Padding.all(5),
+        text_style=ft.TextStyle(size=15),
+        icon_size=20,
+    ),
+)
+check("size 不覆盖调用方内边距", custom_sized.style.padding, ft.Padding.all(5))
+check("size 不覆盖调用方字号", custom_sized.style.text_style.size, 15)
+check("size 不覆盖调用方图标", custom_sized.style.icon_size, 20)
+check("size 仍接管高度", custom_sized.height, CONTROL_HEIGHT["sm"])
+
+print()
 print("=== 共享视觉：间距、字重、图标与动效 ===")
 check(
     "默认内边距使用 4px 网格",
@@ -116,7 +296,7 @@ check("调用方 icon_size 不被覆盖", custom.style.icon_size, 20)
 check("调用方 mouse_cursor 不被覆盖", custom.style.mouse_cursor, ft.MouseCursor.HELP)
 
 print()
-print("=== 三种变体：边界与状态层 ===")
+print("=== 实心 / 描边 / 文字：边界与状态层 ===")
 primary = Button("保存", style_type=StyleType.PRIMARY)
 plain = Button("取消", style_type=StyleType.PRIMARY, plain=True)
 text = Button("了解更多")

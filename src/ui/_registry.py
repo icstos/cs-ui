@@ -26,6 +26,8 @@ COMPONENT_MODULES: dict[str, str] = {
     "BreadCrumb": "ui.navigation",
     "Button": "ui.input",
     "ButtonShape": "ui.core",
+    "ButtonSize": "ui.core",
+    "ButtonVariant": "ui.core",
     "COLUMNS": "ui.core",
     "CONTENT_MAX": "ui.core",
     "CONTROL_HEIGHT": "ui.core",
