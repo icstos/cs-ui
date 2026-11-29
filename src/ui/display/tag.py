@@ -15,8 +15,9 @@ Tag 与 Chip 的分界
    的两档表达，不是"随便挑一个浅色 + 随便挑一个深色"。
 2. **``OUTLINE`` 永远不参与**：它是边框角色，压在 12% 的淡底上只有 3:1 左右的
    对比度，读起来发灰。标签文字是**内容**，该用语义色的 text 档。
-3. **高度由内边距 + 字号决定，不写死**：``dense`` 只换字号（11/12），字号一动
-   高度跟着走，两档标签并排时底色块的高度差正好是"一档"。
+3. **高度跟着档位走，不写死**：内容行钉成图标档高（12/14），加上下内边距就是
+   16/18；``dense`` 只换字号（11/12）与图标档，两档标签并排时高度差正好是
+   "一档"，带不带图标也一样高。
 4. **描边用同色 16%**，不是 ``OUTLINE_VARIANT``：灰描边套彩色底会把颜色"熄掉"，
    深色主题下尤其明显。
 
@@ -85,9 +86,13 @@ class Tag(ft.Container):
 
         self.bgcolor = bg
         self.border_radius = RADIUS["full"]
-        self.padding = ft.Padding.symmetric(
-            horizontal=SPACE["2"] + 2 if not self.dense else SPACE["2"],
-            vertical=2,
+        # 上下不对称：字体的上伸空间远大于下伸空间（x 字高的文字在行盒里天然
+        # 偏下约 1px），上 1 下 3 把可见字形挪回胶囊中心。总量仍是 4。
+        self.padding = ft.Padding(
+            SPACE["2"] + 2 if not self.dense else SPACE["2"],
+            1,
+            SPACE["2"] + 2 if not self.dense else SPACE["2"],
+            3,
         )
         self.border = (
             None
@@ -101,6 +106,9 @@ class Tag(ft.Container):
         self.content = ft.Row(
             spacing=SPACE["1"],
             tight=True,
+            # 行盒钉成图标档高：文字行高压到 1.0 后（11/12）比图标（12/14）矮，
+            # 不钉的话带图标的标签会比同排纯文字标签高一截。
+            height=icon_size,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
                 *(
@@ -114,9 +122,9 @@ class Tag(ft.Container):
                     weight=FONT_WEIGHT["medium"],
                     color=fg,
                     no_wrap=True,
-                    # 行高钉死 1.3：标签是高 20/24 的小块，默认行高会把文字顶着走，
-                    # 上下留白就不对称了。
-                    style=ft.TextStyle(height=1.3),
+                    # 行盒压到 1 个字号（浏览器与 Material 标签的通行值）。跟着
+                    # 字体自然行高走时上伸空间全堆在字形上方，文字看着往圆底坠。
+                    style=ft.TextStyle(height=1.0),
                 ),
             ],
         )
