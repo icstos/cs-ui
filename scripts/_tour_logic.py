@@ -6,7 +6,8 @@
   ``TourAnchor.of_event`` 的坐标还原；
 - **状态机**：打开 / 跳步 / 上一步 / 完成 / 切换，回调的参数与次数；
 - **浮层**：一个节点复用、遮罩四块随孔洞变形、可穿透 / 隐藏遮罩、
-  内容树迁移控件 ID（按钮不 remount）、量到高度后揭开首帧透明度。
+  内容树整棵替换（不迁旧 ID，新按钮带自己的样式下发）、
+  量到高度后揭开首帧透明度。
 
 用法::
 
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft  # noqa: E402
 
+from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
 from ui.feedback.tour import (  # noqa: E402
     TIP_GUESS,
     TOOLTIP_WIDTH,
@@ -265,6 +267,46 @@ check("跳步触发 on_change", changes, [(2, 0)])
 
 
 # ---------------------------------------------------------------------------
+section("底部按钮：主操作不随步骤语义色换款")
+
+
+def fake_tr(key: str, **_kw: object) -> str:
+    return {
+        "ui.tour.prev": "上一步",
+        "ui.tour.next": "下一步",
+        "ui.tour.finish": "完成",
+    }.get(key, key)
+
+
+def footer_buttons(tip: ft.Control) -> tuple[ft.Control, ft.Control]:
+    column = tip.content
+    assert isinstance(column, ft.Column)
+    actions = column.controls[-1].controls[1]
+    assert isinstance(actions, ft.Row)
+    return actions.controls[0], actions.controls[1]
+
+
+for step_style in (StyleType.SUCCESS, StyleType.WARNING, None):
+    probe = Tour(
+        steps=[
+            TourStep(title="a", content="x", style_type=step_style),
+            TourStep(title="b", content="y"),
+        ]
+    )
+    _, next_btn = footer_buttons(probe._build_tip(probe.steps[0], fake_tr))
+    check(
+        f"步骤 {step_style} 时主按钮仍是主色",
+        getattr(next_btn, "style_type", None),
+        StyleType.PRIMARY,
+    )
+    check(
+        f"步骤 {step_style} 时主按钮仍是实心款",
+        getattr(next_btn, "variant", None),
+        ButtonVariant.SOLID,
+    )
+
+
+# ---------------------------------------------------------------------------
 section("_TourLayer：挂载、复用与遮罩几何")
 
 
@@ -344,7 +386,7 @@ check("底部：左上对齐", layer.host.alignment if layer.host else None, ft.
 check("箭头可见", layer.arrow.visible if layer.arrow else None, True)
 check("箭头落在卡片上沿", (layer.arrow.left, layer.arrow.top) if layer.arrow else None, (114.0, 122.0))
 
-# 连续重渲染：节点复用、内容换新、输入框 ID 迁移
+# 连续重渲染：节点复用、内容整棵换新
 first_tip = make_tip("a")
 sync(layer, tip=first_tip)
 first_id = tip_field(first_tip)._i
@@ -353,7 +395,7 @@ sync(layer, tip=second)
 check("重渲染仍是同一节点", layer.node is node, True)
 check("overlay 仍只有一个节点", len(page.overlay), 1)
 check("卡片内容就是当帧新树", layer.card.content is second, True)
-check("输入框 ID 被迁移", tip_field(second)._i, first_id)
+check("内容不迁旧 ID（重建才会重新下发 init 样式）", tip_field(second)._i != first_id, True)
 check("定位变化不重建", layer.node is node, True)
 check(
     "重渲染后仍贴目标下沿",

@@ -9,6 +9,7 @@
 - 跨平台：一套代码支持多个平台
 扁平化设计（Flat Design）
 
+面向智能体交互
 ## 方向
 色彩、排版、布局、图片、图标、组件、动画
 - 可定制性
@@ -106,6 +107,7 @@ error：红色：发生错误
 [Why React-Bootstrap? | React Bootstrap](https://react-bootstrap.github.io/)
 [Headless UI - Unstyled, fully accessible UI components](https://headlessui.com/)
 [Quasar Framework](https://quasar.dev/)
+[HeroUI - Never start from scratch again](https://heroui.com/)
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示

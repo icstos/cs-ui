@@ -25,9 +25,11 @@
   接口；:meth:`TourAnchor.of_event` 用 ``global_position - local_position``
   还原原点，可复算、可单测。代价是页面滚动或窗口缩放后坐标会过期 —— 漫游
   不跟踪目标，重新采集一次再 ``start()`` 是调用方的责任。
-- **一个页面只挂一个浮层节点**。节点在首次显示时建好，之后只改位置与可见性，
-  内容树用 ``carry_identities`` 迁移控件 ID：否则每次重绘都会把卡片里的
-  按钮 remount，点击态与焦点一起丢。
+- **一个页面只挂一个浮层节点**。节点与卡片外壳在首次显示时建好，之后只改
+  位置与可见性；卡片内容按步整棵替换、**不迁移控件 ID**。浮层走
+  ``page.update()`` 的非冻结 diff，把旧 ID 搬到新树上会让它把同 ID 控件当成
+  "没变"而只补陈旧快照 —— 实测表现为第二步起按钮丢掉 cs-ui 样式退回 flet
+  默认款。整树重建只是一张卡片十几个控件，换来每一步都按当前代码重新渲染。
 - **遮罩是可点击穿透的选择，不是隐形的陷阱**。``permeable=True`` 时完全
   不拦点击；``hide_mask=True`` 时既隐藏遮罩也不拦点击 —— 看不见的屏障不该
   让用户以为页面卡住了。
@@ -46,7 +48,7 @@ import flet as ft
 
 from ui.core.constants import ButtonSize, ButtonVariant, StyleType
 from ui.core.doc import Example, Spec, caption, info, run, tip, warn
-from ui.core.float_layer import BARRIER_COLOR, carry_identities
+from ui.core.float_layer import BARRIER_COLOR
 from ui.core.i18n import use_t
 from ui.core.theme import use_theme
 from ui.core.tokens import (
@@ -328,8 +330,8 @@ class TourStep:
         content: 正文；字符串按正文排版，控件则原样放进卡片。
         placement: 指引卡方位，见 :data:`PLACEMENTS`。
         padding: 聚光孔相对锚点的外扩量；``None`` 用 :class:`Tour` 的同名值。
-        style_type: 这一步的语义色（头部标记、完成按钮、聚光孔描边）；
-            ``None`` 用主色。
+        style_type: 这一步的语义色（头部标记、进度点、聚光孔描边）；
+            ``None`` 用主色。底部的主操作按钮固定用主色，不随步骤换色。
     """
 
     anchor: TourAnchor | None = None
@@ -548,7 +550,7 @@ class Tour:
         total = len(self.steps)
         header = self._header(step, tr, accent, total)
         body = self._body(step)
-        footer = self._footer(step, tr, accent, total)
+        footer = self._footer(tr, accent, total)
         controls: list[ft.Control] = [header]
         if body is not None:
             controls.append(body)
@@ -643,9 +645,7 @@ class Tour:
             )
         return step.content
 
-    def _footer(
-        self, step: TourStep, tr: Any, accent: str, total: int
-    ) -> ft.Control:
+    def _footer(self, tr: Any, accent: str, total: int) -> ft.Control:
         last = self._index >= total - 1
         actions = ft.Row(
             spacing=SPACE["2"],
@@ -661,7 +661,9 @@ class Tour:
                 ),
                 Button(
                     tr("ui.tour.finish") if last else tr("ui.tour.next"),
-                    style_type=step.style_type or StyleType.PRIMARY,
+                    # 主操作按钮不跟步骤语义色走：同一个漫游里从第一步到
+                    # 最后一步都是同一款实心主按钮，换步不换样式。
+                    style_type=StyleType.PRIMARY,
                     variant=ButtonVariant.SOLID,
                     size=ButtonSize.SMALL,
                     on_click=lambda _e: self.next(),
@@ -734,7 +736,7 @@ class _TourLayer:
     * ``ring`` —— 聚光孔的强调色描边；
     * ``arrow`` —— 旋转 45° 的小方块，卡片盖住它靠内的一半，露出的两角就是箭头；
     * ``host`` —— 有明确矩形的 Stack，卡片按对齐落在里面（Stack 不吃空白处的点击）；
-    * ``card`` —— 内容每帧替换，旧树控件 ID 迁移到新树，避免按钮 remount。
+    * ``card`` —— 内容按步整棵替换（不迁旧 ID，保证新按钮带着自己的样式下发）。
 
     ``page`` 只用到 ``overlay``（list）与 ``update()``，可用假对象单测。
     """
@@ -1015,10 +1017,11 @@ class _TourLayer:
         self.ring.visible = True
 
     def _replace_content(self, tip: ft.Control) -> None:
+        # 整棵替换、不迁移旧树 ID：换了 ID 的控件会作为新节点下发，
+        # init() 算好的样式与整棵树一起传过去；搬旧 ID 反而会让
+        # page.update() 的非冻结 diff 认为控件没变，只补陈旧快照，
+        # 新加的 Button 在客户端退回 flet 默认款（第二步起按钮失样式）。
         assert self.card is not None
-        old = self.card.content
-        if isinstance(old, ft.Control):
-            carry_identities(old, tip)
         self.card.content = tip
 
     def _place(self, *, reveal: bool) -> None:
