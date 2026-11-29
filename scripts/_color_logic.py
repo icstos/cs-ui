@@ -246,10 +246,40 @@ print("\n== 禁用态压过选中态 ==")
 disabled_fg = disabled_layer()
 disabled_bg = disabled_layer("container")
 
+selected_box = checkbox_box(None, True, lambda _e: None)
+check("选中勾选框填充", selected_box.active_color, ft.Colors.PRIMARY)
+check(
+    "选中勾选框边框与填充同色",
+    selected_box.border_side[ft.ControlState.SELECTED].color,
+    ft.Colors.PRIMARY,
+)
+unchecked_box = checkbox_box(None, False, lambda _e: None)
+check(
+    "未选勾选框边框保持中性色",
+    unchecked_box.border_side[ft.ControlState.DEFAULT].color,
+    ft.Colors.OUTLINE,
+)
+half_box = checkbox_box(None, None, lambda _e: None, tristate=True)
+check(
+    "半选勾选框边框与填充同色",
+    half_box.border_side[ft.ControlState.SELECTED].color,
+    ft.Colors.PRIMARY,
+)
+
 box = checkbox_box(None, True, lambda _e: None, disabled=True)
 check("禁用勾选框填充", box.active_color, disabled_bg)
 check("禁用勾选框对勾", box.check_color, disabled_fg)
-check("禁用勾选框边框", box.border_side.color, disabled_fg)
+check(
+    "禁用选中勾选框边框与填充同色",
+    box.border_side[ft.ControlState.DISABLED].color,
+    disabled_bg,
+)
+unchecked_disabled_box = checkbox_box(None, False, lambda _e: None, disabled=True)
+check(
+    "禁用未选勾选框边框保持可读",
+    unchecked_disabled_box.border_side[ft.ControlState.DISABLED].color,
+    disabled_fg,
+)
 
 segment = SegmentedButton(options=["A"], selected=["A"])
 check("禁用分段按钮文字", segment.style.color[ft.ControlState.DISABLED], disabled_fg)

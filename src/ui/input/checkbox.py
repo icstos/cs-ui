@@ -49,7 +49,9 @@ def _box(
     disabled: bool = False,
     tristate: bool = False,
 ) -> ft.Checkbox:
-    """一个勾选框：选中填充主色、对勾反白；禁用时统一退到灰阶两档。"""
+    """一个勾选框：选中填充主色、边框同色、对勾反白；禁用时统一退到灰阶两档。"""
+    selected_fill = DISABLED_BG if disabled else CHECK_BG
+    unchecked_border = DISABLED_FG if disabled else CHECK_BORDER
     return ft.Checkbox(
         label=label,
         value=value,
@@ -57,8 +59,14 @@ def _box(
         disabled=disabled,
         on_change=on_change,
         check_color=DISABLED_FG if disabled else CHECK_FG,
-        active_color=DISABLED_BG if disabled else CHECK_BG,
-        border_side=ft.BorderSide(1, DISABLED_FG if disabled else CHECK_BORDER),
+        active_color=selected_fill,
+        border_side={
+            ft.ControlState.SELECTED: ft.BorderSide(1, selected_fill),
+            ft.ControlState.DISABLED: ft.BorderSide(
+                1, unchecked_border if value is False else selected_fill
+            ),
+            ft.ControlState.DEFAULT: ft.BorderSide(1, unchecked_border),
+        },
         label_style=ft.TextStyle(
             size=FONT_SIZE["body"],
             color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE,
@@ -337,7 +345,7 @@ SPEC = Spec(
         "一项未选，三种都由同一份列表推导，不另存一个布尔去和它对齐。"
     ),
     anatomy=[
-        ("方框", "18px 见方、1px 描边；选中填充主色并压一个反白对勾。"),
+        ("方框", "18px 见方、1px 描边；选中填充主色、边框同色并压一个反白对勾。"),
         ("标签", "方框右侧，整块可点；组的外置标签自动补冒号，必填加星号。"),
         (
             "全选行",
