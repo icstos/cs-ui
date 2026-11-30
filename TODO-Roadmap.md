@@ -11,6 +11,8 @@
 扁平化设计（Flat Design）
 
 面向智能体交互
+
+
 ## 方向
 色彩、排版、布局、图片、图标、组件、动画
 - 可定制性
@@ -130,7 +132,10 @@ Plain Tailwind 工具集，无需任何插件即可使用。
 可以轻松切换明暗两种主题风格。
 [A modern React UI component library – coss ui](https://coss.com/ui)
 [BuouUI - React & Tailwind CSS Animated UI Components and Templates](https://buouui.com/)
-2026-11-30：[Motion Primitives Pro](https://pro.motion-primitives.com/docs)：AI组件
+2026-11-30：[Motion Primitives Pro](https://pro.motion-primitives.com/docs)
+[Kokonut UI: Open-Source AI Components for React](https://kokonutui.com/)：含AI组件
+[Landing page components & templates that you can copy & paste](https://pageui.shipixen.com/)
+[BoardUI — 面向仪表盘的 React 设计系统](https://www.boardui.com/zh-hans)：精致的界面
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示
@@ -151,3 +156,5 @@ Plain Tailwind 工具集，无需任何插件即可使用。
 
 ## 参考
 [github.com](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill)：没啥大用，可以参考下demo
+2026-11-30：[Shadcn Components - Extra components for Shadcn UI](https://www.shadcnblocks.com/components)：大量样式demo，可参考
+[shadcn/ui - The Foundation for your Design System](https://ui.shadcn.com/)

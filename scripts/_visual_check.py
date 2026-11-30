@@ -61,6 +61,7 @@ ROUTES: list[tuple[str, str]] = [
     ("/components/navigation/bread_crumb", "面包屑（分隔符图标）"),
     ("/components/layout/table", "表格（行悬停 / 斑马纹）"),
     ("/components/display/calendar", "日历（单元格悬停）"),
+    ("/components/ai/chat_container", "对话容器（贴底 / 回到底部 / 限宽）"),
     ("/components/ai/composer", "对话输入（模型 / 模式 / 附件）"),
     ("/components/ai/tasks", "任务列表（运行 / 完成 / 失败）"),
     ("/components/ai/questionnaire", "问卷（多选 / 单选 / 其他）"),

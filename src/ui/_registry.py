@@ -36,6 +36,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "Carousel": "ui.display",
     "Cascader": "ui.input",
     "CascaderNode": "ui.input",
+    "ChatContainer": "ui.ai",
     "Checkbox": "ui.input",
     "CheckboxGroup": "ui.input",
     "Chip": "ui.input",

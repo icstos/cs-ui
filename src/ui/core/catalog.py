@@ -203,6 +203,7 @@ GROUPS: Final[tuple[Category, ...]] = (
     _make(
         "ai",
         ft.Icons.AUTO_AWESOME_OUTLINED,
+        ("chat_container", "ChatContainer 对话容器", "ui.ai.chat_container"),
         ("composer", "Composer 对话输入", "ui.ai.composer"),
         ("tasks", "Tasks 任务列表", "ui.ai.tasks"),
         ("questionnaire", "Questionnaire 问卷", "ui.ai.questionnaire"),
