@@ -1,7 +1,7 @@
-"""AI 交互组件：对话输入、任务日志与生成式界面控件。
+"""AI 交互组件：对话输入、任务日志、问卷与生成式界面控件。
 
 门面惰性（见 :mod:`ui._lazy`）：``Composer`` 只加载 ``composer``，
-``Tasks`` 只加载 ``tasks``。
+``Tasks`` 只加载 ``tasks``，``Questionnaire`` 只加载 ``questionnaire``。
 """
 
 from ui._lazy import lazy_exports
@@ -12,6 +12,10 @@ lazy_exports(
         "Composer": ".composer",
         "ComposerAttachment": ".composer",
         "ComposerOption": ".composer",
+        "Question": ".questionnaire",
+        "QuestionAnswer": ".questionnaire",
+        "QuestionOption": ".questionnaire",
+        "Questionnaire": ".questionnaire",
         "TaskChip": ".tasks",
         "TaskItem": ".tasks",
         "TaskStep": ".tasks",
