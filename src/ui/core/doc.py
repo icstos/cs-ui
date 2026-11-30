@@ -129,6 +129,7 @@ _GROUP_LABEL: dict[str, str] = {
     "feedback": "反馈",
     "display": "展示",
     "charts": "图表",
+    "ai": "AI",
     "media": "媒体",
     "core": "核心",
 }

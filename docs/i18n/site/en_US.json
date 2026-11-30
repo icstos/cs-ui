@@ -615,6 +615,8 @@
   "icon.tip_title": "How to find an icon",
   "nav.about.desc": "Version, principles and links",
   "nav.about.title": "About",
+  "nav.ai.desc": "Chat composers, AI interactions and generative UI",
+  "nav.ai.title": "AI",
   "nav.architecture.desc": "Layers, two kinds of components, providers and routing",
   "nav.architecture.title": "Architecture",
   "nav.charts.desc": "Line, area, bar and scatter charts",

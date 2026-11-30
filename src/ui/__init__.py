@@ -43,6 +43,7 @@ require_flet()
 #: ui 自己的子模块（``ui.layout`` 等）。必须显式登记：flet 的 ``__all__`` 里也有
 #: 同名项（``icons`` / ``padding`` …），不能靠「flet 没有再试子模块」判定。
 _SUBMODULES: tuple[str, ...] = (
+    "ai",
     "app",
     "chart",
     "core",

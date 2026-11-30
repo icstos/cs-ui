@@ -615,6 +615,8 @@
   "icon.tip_title": "找圖示的順序",
   "nav.about.desc": "版本、設計原則與相關連結",
   "nav.about.title": "關於",
+  "nav.ai.desc": "對話輸入、智慧互動與生成式介面",
+  "nav.ai.title": "AI 元件",
   "nav.architecture.desc": "分層、兩類元件、Provider 順序與路由",
   "nav.architecture.title": "架構",
   "nav.charts.desc": "折線、面積、長條與散佈",

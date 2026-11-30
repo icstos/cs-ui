@@ -200,6 +200,11 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("bar_chart", "BarChart 柱状图", "ui.chart.bar_chart"),
         ("scatter_chart", "ScatterChart 散点图", "ui.chart.scatter_chart"),
     ),
+    _make(
+        "ai",
+        ft.Icons.AUTO_AWESOME_OUTLINED,
+        ("composer", "Composer 对话输入", "ui.ai.composer"),
+    ),
 )
 
 CATEGORIES: Final[tuple[str, ...]] = tuple(item.key for item in GROUPS)

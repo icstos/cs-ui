@@ -615,6 +615,8 @@
   "icon.tip_title": "找图标的顺序",
   "nav.about.desc": "版本、设计原则与相关链接",
   "nav.about.title": "关于",
+  "nav.ai.desc": "对话输入、智能交互与生成式界面",
+  "nav.ai.title": "AI 组件",
   "nav.architecture.desc": "分层、两类组件、Provider 顺序与路由",
   "nav.architecture.title": "架构",
   "nav.charts.desc": "折线、面积、柱状与散点",

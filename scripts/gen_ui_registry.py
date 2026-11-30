@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 #: 子包导入顺序 = 覆盖顺序（后者覆盖前者），与原先 ``__init__`` 里 star-import 的顺序一致
 ORDER: tuple[str, ...] = (
+    "ai",
     "chart",
     "core",
     "display",

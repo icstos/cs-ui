@@ -129,6 +129,12 @@ M: dict[str, tuple[str, str, str]] = {
         "折線、面積、長條與散佈",
         "Line, area, bar and scatter charts",
     ),
+    "nav.ai.title": ("AI 组件", "AI 元件", "AI"),
+    "nav.ai.desc": (
+        "对话输入、智能交互与生成式界面",
+        "對話輸入、智慧互動與生成式介面",
+        "Chat composers, AI interactions and generative UI",
+    ),
     "nav.about.title": ("关于", "關於", "About"),
     "nav.about.desc": (
         "版本、设计原则与相关链接",
