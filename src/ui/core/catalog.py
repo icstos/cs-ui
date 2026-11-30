@@ -204,6 +204,7 @@ GROUPS: Final[tuple[Category, ...]] = (
         "ai",
         ft.Icons.AUTO_AWESOME_OUTLINED,
         ("composer", "Composer 对话输入", "ui.ai.composer"),
+        ("tasks", "Tasks 任务列表", "ui.ai.tasks"),
     ),
 )
 
