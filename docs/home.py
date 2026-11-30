@@ -973,61 +973,70 @@ def _playground() -> ft.Control:
 def _cta() -> ft.Control:
     tr = use_t()
     page = ft.context.page
+    r = use_responsive()
+    # 宽屏一行：文案列 expand 吃掉剩余宽度，按钮靠右。窄屏改成上下堆叠 ——
+    # 不能靠 wrap=True 折行：带 expand 的子项在换行布局里拿不到确定宽度，
+    # Flutter 会整块画成灰。
+    copy = ft.Column(
+        spacing=5,
+        expand=None if r.is_compact else True,
+        controls=[
+            ft.Text(
+                tr("home.cta.title"),
+                size=21,
+                weight=ft.FontWeight.W_800,
+                color=ft.Colors.ON_PRIMARY_CONTAINER,
+            ),
+            ft.Text(
+                tr("home.cta.desc"),
+                size=13,
+                color=ft.Colors.ON_PRIMARY_CONTAINER,
+            ),
+        ],
+    )
+    actions = ft.Row(
+        spacing=8,
+        wrap=True,
+        run_spacing=8,
+        controls=[
+            ft.FilledButton(
+                tr("home.cta.start"),
+                icon=ft.Icons.ROCKET_LAUNCH,
+                on_click=lambda _e: page.navigate("/docs/quickstart"),
+                style=ft.ButtonStyle(
+                    bgcolor=ft.Colors.ON_PRIMARY_CONTAINER,
+                    color=ft.Colors.PRIMARY_CONTAINER,
+                ),
+            ),
+            ft.OutlinedButton(
+                tr("home.cta.source"),
+                icon=ft.Icons.CODE,
+                on_click=lambda _e: page.launch_url(GITHUB_URL),
+                style=ft.ButtonStyle(color=ft.Colors.ON_PRIMARY_CONTAINER),
+            ),
+        ],
+    )
+    content = (
+        # STRETCH 让卡片在窄屏也吃满内容区宽度 —— 否则 Column 会缩到文案宽度。
+        ft.Column(
+            spacing=14,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            controls=[copy, actions],
+        )
+        if r.is_compact
+        else ft.Row(
+            alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            spacing=24,
+            controls=[copy, actions],
+        )
+    )
     return _centered(
         ft.Container(
             padding=ft.Padding.symmetric(horizontal=28, vertical=26),
             border_radius=20,
             bgcolor=ft.Colors.PRIMARY_CONTAINER,
-            content=ft.Row(
-                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=24,
-                wrap=True,
-                run_spacing=14,
-                controls=[
-                    ft.Column(
-                        spacing=5,
-                        expand=True,
-                        controls=[
-                            ft.Text(
-                                tr("home.cta.title"),
-                                size=21,
-                                weight=ft.FontWeight.W_800,
-                                color=ft.Colors.ON_PRIMARY_CONTAINER,
-                            ),
-                            ft.Text(
-                                tr("home.cta.desc"),
-                                size=13,
-                                color=ft.Colors.ON_PRIMARY_CONTAINER,
-                            ),
-                        ],
-                    ),
-                    ft.Row(
-                        spacing=8,
-                        wrap=True,
-                        run_spacing=8,
-                        controls=[
-                            ft.FilledButton(
-                                tr("home.cta.start"),
-                                icon=ft.Icons.ROCKET_LAUNCH,
-                                on_click=lambda _e: page.navigate("/docs/quickstart"),
-                                style=ft.ButtonStyle(
-                                    bgcolor=ft.Colors.ON_PRIMARY_CONTAINER,
-                                    color=ft.Colors.PRIMARY_CONTAINER,
-                                ),
-                            ),
-                            ft.OutlinedButton(
-                                tr("home.cta.source"),
-                                icon=ft.Icons.CODE,
-                                on_click=lambda _e: page.launch_url(GITHUB_URL),
-                                style=ft.ButtonStyle(
-                                    color=ft.Colors.ON_PRIMARY_CONTAINER
-                                ),
-                            ),
-                        ],
-                    ),
-                ],
-            ),
+            content=content,
         )
     )
 
