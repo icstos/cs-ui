@@ -686,7 +686,13 @@ def _checklist(
             spacing=10,
             vertical_alignment=ft.CrossAxisAlignment.START,
             controls=[
-                ft.Icon(icon, size=ICON_SIZE["md"], color=color),
+                # 正文行高 1.7 让首行行盒高于图标：直接顶对齐时图标顶着行盒上沿，
+                # 比字形高出一截。图标套进首行行盒再居中，多行要点仍贴首行。
+                ft.Row(
+                    height=FONT_SIZE["body"] * 1.7,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[ft.Icon(icon, size=ICON_SIZE["md"], color=color)],
+                ),
                 ft.Container(
                     expand=True,
                     content=ft.Text(
