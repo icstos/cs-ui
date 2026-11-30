@@ -90,9 +90,16 @@ _MAX_W = 960  # 正文最大宽度：再宽一行字就长到读不下去
 _GUTTER = 32  # 小窗时的左右留白
 _MUTED = ft.Colors.ON_SURFACE_VARIANT
 _LINE = ft.Colors.OUTLINE_VARIANT
-def _mono_style() -> ft.TextStyle:
+
+#: 文档正文的行盒高度（14px × 1.75）。与正文同排的图标、序号按它定高居中，
+#: 否则小元素顶在行盒上沿，视觉上比字形高出一截。
+_PROSE_LINE = FONT_SIZE["body"] * typography.LEADING_PROSE
+
+
+def _mono_style(*, height: float | None = None) -> ft.TextStyle:
     return ft.TextStyle(
         letter_spacing=-0.1,
+        height=height,
         font_family=fonts.monospace_family(),
         font_family_fallback=fonts.monospace_font_fallback(),
     )
@@ -504,13 +511,15 @@ def _hairline(*, color: ft.ColorValue = _LINE) -> ft.Control:
 
 
 def _marker() -> ft.Control:
-    """小节标题左侧那枚 3×14 的主色小方块 —— 让标题"挂"在正文上，而不是浮着。"""
+    """小节标题左侧那枚 3×15 的主色小竖条 —— 让标题"挂"在正文上，而不是浮着。
+
+    与标题行盒居中对齐（见 :func:`_section`）：中文的墨迹在行盒里本就上下对称。
+    """
     return ft.Container(
         width=3,
         height=15,
         border_radius=2,
         bgcolor=ft.Colors.PRIMARY,
-        margin=ft.Margin.only(top=4),
     )
 
 
@@ -524,7 +533,7 @@ def _section(anchor: str, title: str, body: Sequence[ft.Control]) -> ft.Control:
         controls=[
             ft.Row(
                 spacing=RHYTHM["block"],
-                vertical_alignment=ft.CrossAxisAlignment.START,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     _marker(),
                     ft.Text(
@@ -635,20 +644,31 @@ def _anatomy(doc: Spec) -> ft.Control:
                 controls=[
                     ft.Container(
                         width=22,
-                        content=ft.Text(
-                            f"{index:02d}",
-                            size=11,
-                            color=ft.Colors.PRIMARY,
-                            weight=ft.FontWeight.W_700,
-                            style=_mono_style(),
+                        # 序号 11px 比正文矮一截：套进正文行盒里居中，才不会顶在上沿。
+                        content=ft.Row(
+                            height=_PROSE_LINE,
+                            tight=True,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                ft.Text(
+                                    f"{index:02d}",
+                                    size=11,
+                                    color=ft.Colors.PRIMARY,
+                                    weight=ft.FontWeight.W_700,
+                                    style=_mono_style(),
+                                )
+                            ],
                         ),
                     ),
                     ft.Container(
                         width=132,
                         content=ft.Text(
                             part,
-                            size=FONT_SIZE["body"],
-                            weight=ft.FontWeight.W_600,
+                            style=typography.text_style(
+                                "body",
+                                weight=ft.FontWeight.W_600,
+                                leading=typography.LEADING_PROSE,
+                            ),
                             no_wrap=True,
                             overflow=ft.TextOverflow.ELLIPSIS,
                         ),
@@ -686,10 +706,10 @@ def _checklist(
             spacing=10,
             vertical_alignment=ft.CrossAxisAlignment.START,
             controls=[
-                # 正文行高 1.7 让首行行盒高于图标：直接顶对齐时图标顶着行盒上沿，
-                # 比字形高出一截。图标套进首行行盒再居中，多行要点仍贴首行。
+                # 图标套进正文首行行盒再居中：行盒高于图标，直接顶对齐会高出一截；
+                # 多行要点仍贴首行。
                 ft.Row(
-                    height=FONT_SIZE["body"] * 1.7,
+                    height=_PROSE_LINE,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[ft.Icon(icon, size=ICON_SIZE["md"], color=color)],
                 ),
@@ -699,7 +719,7 @@ def _checklist(
                         text,
                         size=FONT_SIZE["body"],
                         color=ft.Colors.ON_SURFACE_VARIANT,
-                        style=ft.TextStyle(height=1.7),
+                        style=ft.TextStyle(height=typography.LEADING_PROSE),
                     ),
                 ),
             ],
@@ -1007,6 +1027,10 @@ _COLS: tuple[tuple[str, int | None], ...] = (
     ("默认", 108),
 )
 
+#: API 表所有单元格共用的行高：等宽列不写字高时会退回字体默认行盒，比正文矮一截；
+#: 统一后行距一致、行高只由内边距决定（基线对齐见 :func:`_api_row`）。
+_TABLE_LEADING = 1.6
+
 
 def _api_row(cells: Sequence[ft.Control], *, head: bool = False) -> ft.Control:
     return ft.Container(
@@ -1014,7 +1038,8 @@ def _api_row(cells: Sequence[ft.Control], *, head: bool = False) -> ft.Control:
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if head else None,
         content=ft.Row(
             spacing=12,
-            vertical_alignment=ft.CrossAxisAlignment.START,
+            # 等宽列与正文字体不同，行盒等高也未必同基线；按基线对齐才是表格该有的样子。
+            vertical_alignment=ft.CrossAxisAlignment.BASELINE,
             controls=list(cells),
         ),
     )
@@ -1027,7 +1052,11 @@ def _cell(text: str, width: int | None, *, mono: bool = False, muted: bool = Fal
         color=_MUTED if muted else ft.Colors.ON_SURFACE,
         no_wrap=True,
         overflow=ft.TextOverflow.ELLIPSIS,
-        style=_mono_style() if mono else None,
+        style=(
+            _mono_style(height=_TABLE_LEADING)
+            if mono
+            else ft.TextStyle(height=_TABLE_LEADING)
+        ),
     )
     if width is None:
         return ft.Container(expand=True, content=control)
@@ -1060,7 +1089,7 @@ def _api_table(rows: Sequence[Api]) -> ft.Control:
                             item.desc or "—",
                             size=FONT_SIZE["small"],
                             color=ft.Colors.ON_SURFACE_VARIANT if item.desc else _MUTED,
-                            style=ft.TextStyle(height=1.6),
+                            style=ft.TextStyle(height=_TABLE_LEADING),
                         ),
                     ),
                 ]

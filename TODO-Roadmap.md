@@ -2,7 +2,8 @@
 - 多语言：i18n
 - 代码即文档，ui代码生成文档网站（docs/）
 - ui-mcp：
-
+精致的组件
+流畅的动画
 - [ ] 2026-11-23：中英文配置不同字体
 一套跨平台的Python UI组件库
 - 组件：简洁、易用、功能强大
@@ -112,7 +113,22 @@ docs/ 官网介绍程序的组件
 [Vexip UI | Make interesting in development](https://www.vexipui.com/zh-CN/)：参考 Tour 组件
 [React Rainbow Components](https://react-rainbow.io/#/GettingStarted)
 [Mantine UI](https://ui.mantine.dev/)
+[Radix UI](https://www.radix-ui.com/)
+[beUI Pro — Animated React & React Native Blocks and Templates](https://pro.beui.dev/)
 - [ ] 2026-11-29：[Unstyled UI components for accessible design systems · Base UI](https://base-ui.com/)：不好看，过于简洁（至简陋）
+- [ ] 2026-11-30：[Reverse UI | Premium Animated UI Components for Modern Apps](https://reverseui.com/#components-section)：比较炫酷的特效
+- [ ] 2026-11-30：[Interactive Keyboard | Vengeance UI](https://www.vengenceui.com/)：炫酷的特效
+- [ ] 2026-11-30：[Browse Free Vue Components | Vue Bits](https://vue-bits.dev/)：炫酷特效
+- [ ] 2026-11-30：[Animate UI - Animated primitives for React](https://animate-ui.com/)：炫酷动画
+- [ ] 2026-11-30：[Devsloka UI | Free Animated React Components & Blocks](https://ui.devsloka.in/)
+- [ ] 2026-11-30：[SmoothUI - Animated React Components for shadcn/ui | Motion & Tailwind](https://smoothui.dev/)
+- [ ] 2026-11-30：[Composition with Base UI (render) | ShadcnStore](https://shadcnstore.com/docs/)
+一致的标题大小、权重以及跟踪方式。
+段落格式清晰易读，行距也恰到好处。
+样式化的列表、块引用、内嵌代码以及链接。
+Plain Tailwind 工具集，无需任何插件即可使用。
+可以轻松切换明暗两种主题风格。
+
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示
