@@ -130,6 +130,7 @@ Plain Tailwind 工具集，无需任何插件即可使用。
 可以轻松切换明暗两种主题风格。
 [A modern React UI component library – coss ui](https://coss.com/ui)
 [BuouUI - React & Tailwind CSS Animated UI Components and Templates](https://buouui.com/)
+2026-11-30：[Motion Primitives Pro](https://pro.motion-primitives.com/docs)：AI组件
 ## TODO
 - [x] 2026-11-29：Checkbox组件选中后，复选框的边框颜色需要与内部一致（当前为灰色，不协调）
 - [x] 2026-11-29：对Button进行多款样式的设计与展示

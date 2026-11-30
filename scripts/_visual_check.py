@@ -64,6 +64,7 @@ ROUTES: list[tuple[str, str]] = [
     ("/components/ai/composer", "对话输入（模型 / 模式 / 附件）"),
     ("/components/ai/tasks", "任务列表（运行 / 完成 / 失败）"),
     ("/components/ai/questionnaire", "问卷（多选 / 单选 / 其他）"),
+    ("/components/ai/tool", "工具调用（状态 / 展开 / 结果）"),
 ]
 
 

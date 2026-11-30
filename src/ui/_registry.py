@@ -196,6 +196,8 @@ COMPONENT_MODULES: dict[str, str] = {
     "ThemeProvider": "ui.core",
     "ThemeState": "ui.core",
     "ThemeSwitcher": "ui.core",
+    "Tool": "ui.ai",
+    "ToolCall": "ui.ai",
     "Tour": "ui.feedback",
     "TourAnchor": "ui.feedback",
     "TourStep": "ui.feedback",

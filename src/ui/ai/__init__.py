@@ -20,6 +20,8 @@ lazy_exports(
         "TaskItem": ".tasks",
         "TaskStep": ".tasks",
         "Tasks": ".tasks",
+        "Tool": ".tool",
+        "ToolCall": ".tool",
     },
     __name__,
 )
