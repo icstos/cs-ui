@@ -13,14 +13,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import ICON_SIZE
 
-__all__ = ["Image", "ImgView"]
+__all__ = ["Image"]
 
 
 @ft.control
@@ -55,30 +53,6 @@ class Image(ft.Image):
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
             )
-
-
-@ft.control
-class ImgView(ft.Column):
-    img_path: str | Path | None = None
-    repeat: ft.ImageRepeat = ft.ImageRepeat.NO_REPEAT
-    fit: ft.BoxFit | None = ft.BoxFit.COVER
-
-    def init(self):
-        self.controls = [
-            ft.Container(
-                content=ft.Image(
-                    src=str(self.img_path), repeat=self.repeat, fit=self.fit, scale=1.0
-                ),
-                ink=True,
-                alignment=ft.Alignment.CENTER,
-                width=150,
-                height=150,
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,  # 占位底：明暗自适应
-                border_radius=ft.BorderRadius.all(6),
-            ),
-            ft.Text(value=Path(self.img_path).name, size=12),
-        ]
-        self.spacing = 0
 
 
 # ---------------------------------------------------------------------------

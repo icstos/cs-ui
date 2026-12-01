@@ -53,6 +53,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.format import format_datetime
 from ui.core.i18n import t, use_t
@@ -77,7 +78,6 @@ from ui.input.panel_field import (
     PANEL_GAP,
     PANEL_PAD,
     TEXT_SIZE,
-    _truthy,
     place_panel,
 )
 
@@ -536,7 +536,7 @@ class DateTimeInput(CalendarPanel, Label):
             border_radius=ft.BorderRadius.all(CELL_RADIUS),
             bgcolor=bgcolor,
             on_click=lambda _e, k=kind, v=value: self.set_time(**{k: v}),
-            on_hover=lambda e, kk=key: self._hover_key(kk, _truthy(e.data)),
+            on_hover=lambda e, kk=key: self._hover_key(kk, truthy(e.data)),
             content=ft.Text(
                 f"{value:02d}",
                 size=TEXT_SIZE,

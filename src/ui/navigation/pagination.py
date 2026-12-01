@@ -367,9 +367,6 @@ class PaginationState:
         if self.on_change_per_page_nums:
             self.on_change_per_page_nums(self.data_per_page_nums)
 
-    def update_sum_data_nums(self, value: int):
-        self.sum_data_nums = value
-
     def handle_goto_page_submit(self, e):
         """跳页输入框回车。非法输入直接忽略 —— 输入框随重绘回到空。"""
         try:

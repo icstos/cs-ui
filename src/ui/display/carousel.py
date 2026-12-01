@@ -58,6 +58,7 @@ import flet as ft
 from ui.core.config import logger
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block
+from ui.core.events import truthy
 from ui.core.i18n import t, use_t
 from ui.core.theme import use_theme
 from ui.core.tokens import (
@@ -145,13 +146,6 @@ def slide_offsets(count: int, index: int) -> tuple[int, ...]:
     的位置会在跨过对侧时突变 —— 补间会把它从屏幕这头扫到那头。
     """
     return tuple(i - int(index) for i in range(max(count, 0)))
-
-
-def _entering(value: object) -> bool:
-    """把 hover 事件载荷归一成"进来了吗"（可能是 bool，也可能是 ``"true"``）。"""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"true", "1", "yes"}
 
 
 # ---------------------------------------------------------------------------
@@ -337,7 +331,7 @@ class Carousel:
             self._repaint()
 
     def _hover_stage(self, e: Any) -> None:
-        entering = _entering(getattr(e, "data", e))
+        entering = truthy(getattr(e, "data", e))
         if entering == self._hovered:
             return
         self._hovered = entering
@@ -345,7 +339,7 @@ class Carousel:
 
     def _hover_item(self, key: str, e: Any) -> None:
         """箭头 / 圆点的悬停：只记一个键，范围没变就不重绘。"""
-        entering = _entering(getattr(e, "data", e))
+        entering = truthy(getattr(e, "data", e))
         if entering:
             if self._hover_key == key:
                 return
@@ -358,7 +352,7 @@ class Carousel:
 
     def _hover_dot(self, page: int, e: Any) -> None:
         """圆点悬停：``trigger="hover"`` 时顺手切过去。"""
-        entering = _entering(getattr(e, "data", e))
+        entering = truthy(getattr(e, "data", e))
         if entering and self.trigger == "hover" and page != self._index:
             self._hover_key = f"d{page}"
             self.go(page)  # go() 自己会重绘

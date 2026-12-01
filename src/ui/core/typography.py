@@ -85,7 +85,6 @@ __all__ = [
     "cols",
     "leading",
     "line_box",
-    "ratio_cols",
     "role",
     "split",
     "text_style",
@@ -432,15 +431,4 @@ def cols(
         {"xs": total, "sm": total, breakpoint: main},
         {"xs": total, "sm": total, breakpoint: aside},
     )
-
-
-def ratio_cols(
-    ratio: tuple[int, int], *, breakpoint: str = "lg", total: int = _COLUMNS
-) -> tuple[dict[str, int], dict[str, int]]:
-    """:func:`cols` 的比例版：直接给 ``(5, 7)`` 这样的字面比例。
-
-    文档 DSL 里的 ``Split(ratio=...)`` 就是这么用的 —— 作者写"左边 5 份、右边 7 份"，
-    不必先给这个比例起个名字。
-    """
-    return cols(ratio, breakpoint=breakpoint, total=total)
 

@@ -122,7 +122,7 @@ def __dir__() -> list[str]:
 
 # ``from ui import *`` 的导出面 = flet 全部公开名 + 各子包 __all__ + 子模块名 + 'ft'
 # 由几份来源拼成并集，ruff 静态看不到里面的元素类型
-__all__ = [  # noqa: PLE0604
+__all__ = [
     *sorted(
         {
             *flet.__all__,
@@ -140,8 +140,7 @@ __all__ = [  # noqa: PLE0604
 # `from ui import X` 在 X 不存在时，CPython 的 _handle_fromlist 会用
 # `f"{module.__name__}.{X}"` 去 import 子模块；一旦 __name__ 被改成 "cs-ui"，
 # 报错就变成极具误导性的 `ModuleNotFoundError: No module named 'cs-ui'`，
-# 真正缺失的名字（例如已下线的 ECharts）完全看不出来。
-# 产品名放独立字段，别占用 __name__。
+# 真正缺失的名字（拼错的组件名）反而被掩盖。产品名放独立字段，别占用 __name__。
 __pkg_name__ = "cs-ui"
 # ``__version__`` / ``FLET_VERSION`` / ``FLET_MIN`` 由 ``ui.version`` 提供（见文件顶部
 # 的导入）—— 版本只允许有一个事实源，别在这里再写一遍字面量。

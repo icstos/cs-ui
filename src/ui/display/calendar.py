@@ -50,6 +50,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.format import (
     calendar_title,
     first_weekday,
@@ -139,13 +140,6 @@ def _today() -> _dt.date:
     日历高亮的是用户眼前这一天，UTC+8 的凌晨在 UTC 里还停在昨天。
     """
     return _dt.datetime.now(tz=_dt.UTC).astimezone().date()
-
-
-def _entering(value: object) -> bool:
-    """把 hover 事件载荷归一成"进来了吗"（可能是 bool，也可能是 ``"true"``）。"""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"true", "1", "yes"}
 
 
 # ---------------------------------------------------------------------------
@@ -315,7 +309,7 @@ class Calendar:
 
     def _hover_cell(self, day: _dt.date, value: object) -> None:
         """日期格悬停：范围没变就不重绘（鼠标划过一行会来几十次事件）。"""
-        entering = _entering(value)
+        entering = truthy(value)
         current = self._hover
         if entering:
             if current == day:
@@ -329,7 +323,7 @@ class Calendar:
 
     def _hover_unit(self, key: str, value: object) -> None:
         """月 / 年格悬停，同上。"""
-        entering = _entering(value)
+        entering = truthy(value)
         if entering:
             if self._hover_key == key:
                 return

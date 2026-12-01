@@ -46,6 +46,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.empty import empty_line
+from ui.core.events import truthy
 from ui.core.float_layer import overlay_usable, use_float_layer
 from ui.core.format import format_list
 from ui.core.i18n import t, use_t
@@ -58,7 +59,7 @@ from ui.core.tokens import (
     state_layer,
 )
 from ui.input.input import Label
-from ui.input.panel_field import DISABLED_FG, _truthy
+from ui.input.panel_field import DISABLED_FG
 
 __all__ = ["MultiSelect"]
 
@@ -197,16 +198,6 @@ class MultiSelect(Label):
     # ------------------------------------------------------------------
     # 只读属性
     # ------------------------------------------------------------------
-
-    @property
-    def all_selected(self) -> bool:
-        """是否已全选。"""
-        return bool(self.options) and len(self.value) == len(self.options)
-
-    @property
-    def partially_selected(self) -> bool:
-        """是否部分选中（用于「全选」行的半选态）。"""
-        return bool(self.value) and not self.all_selected
 
     @property
     def display_text(self) -> str:
@@ -680,7 +671,7 @@ class MultiSelect(Label):
             on_click=None if blocked else on_click,
             on_hover=None
             if blocked
-            else (lambda e, k=key: self._hover_row(k, _truthy(e.data))),
+            else (lambda e, k=key: self._hover_row(k, truthy(e.data))),
             content=ft.Row(
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

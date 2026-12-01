@@ -217,12 +217,6 @@ class ResponsiveState:
     def is_expanded(self) -> bool:
         return self.size_class == "expanded"
 
-    def is_at_least(self, other: str) -> bool:
-        """当前档是否**不窄于** ``other``（``"medium"`` / ``"expanded"``）。"""
-        if other not in SIZE_CLASSES:
-            return False
-        return SIZE_CLASSES.index(self.size_class) >= SIZE_CLASSES.index(other)
-
 
 _state = ResponsiveState()
 _viewport = Viewport()

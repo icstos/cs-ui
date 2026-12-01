@@ -123,10 +123,6 @@ class QuestionAnswer:
     values: tuple[str, ...] = ()
     other: str = ""
 
-    @property
-    def is_empty(self) -> bool:
-        return not self.values and not self.other.strip()
-
 
 _EMPTY = QuestionAnswer()
 

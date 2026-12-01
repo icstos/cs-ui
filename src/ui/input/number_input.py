@@ -42,6 +42,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, disabled_layer, state_layer
 from ui.input.input import Label
@@ -105,13 +106,6 @@ def _step_decimals(step: Decimal) -> int:
     """步长自带的小数位数（``0.01`` → 2、``1`` → 0），用作 ``precision`` 的默认值。"""
     exponent = step.normalize().as_tuple().exponent
     return max(0, -int(exponent)) if isinstance(exponent, int) else 0
-
-
-def _truthy(value: object) -> bool:
-    """把 hover 事件载荷归一成布尔（可能是 ``True``，也可能是 ``"true"``）。"""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"true", "1", "yes"}
 
 
 @ft.observable
@@ -212,14 +206,6 @@ class NumberInput(Label):
             return  # 值没变：连正在输入的原文都不动（宿主每次渲染都会调到这里）
         self._text = None
         self._apply(target)
-
-    def increase(self) -> None:
-        """加一个 ``step``。"""
-        self._bump(1)
-
-    def decrease(self) -> None:
-        """减一个 ``step``。"""
-        self._bump(-1)
 
     # ------------------------------------------------------------------
     # 取值与规整
@@ -460,7 +446,7 @@ class NumberInput(Label):
             padding=ft.Padding.symmetric(horizontal=6),
             on_hover=None
             if self.disabled
-            else lambda e: self._hover_key("field", _truthy(e.data)),
+            else lambda e: self._hover_key("field", truthy(e.data)),
             content=ft.Row(
                 spacing=2,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -499,7 +485,7 @@ class NumberInput(Label):
             on_click=None if not enabled else lambda _e: self._bump(sign),
             on_hover=None
             if not enabled
-            else lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            else lambda e, k=key: self._hover_key(k, truthy(e.data)),
             content=ft.Icon(
                 icon,
                 size=spec["icon"],
@@ -534,7 +520,7 @@ class NumberInput(Label):
             on_click=None if not enabled else lambda _e: self._bump(sign),
             on_hover=None
             if not enabled
-            else lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            else lambda e, k=key: self._hover_key(k, truthy(e.data)),
             content=ft.Icon(
                 icon,
                 size=max(ICON_SIZE["xs"], spec["icon"] - 3),

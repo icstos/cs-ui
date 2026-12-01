@@ -89,7 +89,6 @@ ALIASES: dict[str, list[str]] = {
     "Calendar": ["日历", "月历", "大日历", "整月日历", "日程日历", "calendar"],
     "Carousel": ["轮播", "走马灯", "幻灯片", "轮播图", "横幅轮播", "carousel", "slider"],
     "Image": ["图片", "图像"],
-    "ImgView": ["图片预览", "看图"],
     "ImageGridView": ["图片墙", "图片网格", "相册"],
     "Descriptions": ["描述列表", "详情列表", "字段列表", "信息栏"],
     "DescriptionsItem": ["描述项", "字段项"],

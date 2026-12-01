@@ -36,6 +36,7 @@ from typing import NamedTuple
 
 import flet as ft
 
+from ui.core.events import truthy
 from ui.core.format import calendar_title, first_weekday, month_cell, weekday_names
 from ui.core.i18n import t
 from ui.core.tokens import accent_soft
@@ -49,7 +50,6 @@ from ui.input.panel_field import (
     PANEL_PAD,
     TEXT_SIZE,
     PanelField,
-    _truthy,
 )
 
 __all__ = ["CalendarPanel", "DayMark", "WEEKDAYS"]
@@ -373,7 +373,7 @@ class CalendarPanel(PanelField):
             border_radius=ft.BorderRadius.all(NAV_RADIUS),
             bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
             on_click=lambda _e: self._cal_zoom_out(),
-            on_hover=lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
             content=row,
         )
 
@@ -554,7 +554,7 @@ class CalendarPanel(PanelField):
 
     def _cal_hover(self, day: datetime.date, e: ft.Event) -> None:
         """悬停：既用于常规高亮，也用于区间"拖到尾"的预览。"""
-        entering = _truthy(e.data)
+        entering = truthy(e.data)
         current = getattr(self, "_hover_day", None)
         if entering:
             if current == day:
@@ -674,7 +674,7 @@ class CalendarPanel(PanelField):
             enabled=enabled,
             hovered=self._hover == key,  # type: ignore[attr-defined]
             on_click=lambda _e, y=year, m=month: self._cal_month_clicked(y, m),
-            on_hover=lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
             pill_w=56,
         )
 
@@ -717,7 +717,7 @@ class CalendarPanel(PanelField):
             enabled=enabled,
             hovered=self._hover == key,  # type: ignore[attr-defined]
             on_click=lambda _e, y=year: self._cal_year_clicked(y),
-            on_hover=lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
             pill_w=72,
         )
 

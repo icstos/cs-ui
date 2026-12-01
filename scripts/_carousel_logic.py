@@ -22,9 +22,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+from ui.core.events import truthy
 from ui.display.carousel import (
     Carousel,
-    _entering,
     normalize_index,
     slide_offsets,
     step_index,
@@ -200,16 +200,16 @@ def test_invalidate() -> None:
     check("清空后索引归零", c.current, 0)
 
 
-def test_entering() -> None:
-    check("bool True", _entering(True), True)
-    check("bool False", _entering(False), False)
-    check("字符串 true", _entering("true"), True)
-    check("字符串 false", _entering("false"), False)
-    check("大写 TRUE", _entering("TRUE"), True)
-    check("带空格", _entering(" true "), True)
-    check("数字 1", _entering("1"), True)
-    check("空串当离开", _entering(""), False)
-    check("None 当离开", _entering(None), False)
+def test_truthy() -> None:
+    check("bool True", truthy(True), True)
+    check("bool False", truthy(False), False)
+    check("字符串 true", truthy("true"), True)
+    check("字符串 false", truthy("false"), False)
+    check("大写 TRUE", truthy("TRUE"), True)
+    check("带空格", truthy(" true "), True)
+    check("数字 1", truthy("1"), True)
+    check("空串当离开", truthy(""), False)
+    check("None 当离开", truthy(None), False)
 
 
 def test_hover_matters() -> None:
@@ -255,7 +255,7 @@ def main() -> int:
         test_next_loop,
         test_no_animation,
         test_invalidate,
-        test_entering,
+        test_truthy,
         test_hover_matters,
         test_paused,
     ):

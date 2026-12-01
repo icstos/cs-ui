@@ -59,6 +59,7 @@ import flet as ft
 from flet import canvas as fcanvas
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_OPEN
@@ -73,7 +74,6 @@ from ui.input.panel_field import (
     LABEL_SIZE,
     SMALL_SIZE,
     PanelField,
-    _truthy,
     panel_shell,
     place_panel,
 )
@@ -1231,7 +1231,7 @@ class ColorPicker(PanelField, Label):
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             bgcolor=HOVER_BG if self._hover == "fmt" else None,
             on_click=lambda _e: self._toggle_format(),
-            on_hover=lambda e: self._hover_key("fmt", _truthy(e.data)),
+            on_hover=lambda e: self._hover_key("fmt", truthy(e.data)),
             tooltip=ft.Tooltip(message=t("ui.color.format", format=label)),
             content=ft.Text(
                 label,
@@ -1380,7 +1380,7 @@ class ColorPicker(PanelField, Label):
                 else ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
             ),
             on_click=lambda _e, c=color: self._pick_preset(c),
-            on_hover=lambda e, c=color: self._hover_key(f"p{c}", _truthy(e.data)),
+            on_hover=lambda e, c=color: self._hover_key(f"p{c}", truthy(e.data)),
             tooltip=ft.Tooltip(message=color),
         )
 

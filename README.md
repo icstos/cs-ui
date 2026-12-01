@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-A component library for [Flet](https://flet.dev/): 96 components, a computed palette, and a
+A component library for [Flet](https://flet.dev/): 95 components, a computed palette, and a
 typographic law.
 
 ## Features
@@ -485,7 +485,7 @@ files ship with the package; the server never imports `ui`:
 
 | Artifact | Contents |
 |---|---|
-| `data/api.json` | 96 components, 45 data classes, 211 functions, 7 enums, 52 token constants, plus member tables for 46 inherited external classes |
+| `data/api.json` | 95 components, 45 data classes, 211 functions, 7 enums, 52 token constants, plus member tables for 46 inherited external classes |
 | `data/examples.json` | `examples/` split by page + a real call snippet for every component |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 

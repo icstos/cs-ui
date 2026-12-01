@@ -465,7 +465,7 @@ class FileDialog:
             )
         except Exception as exc:  # noqa: BLE001
             raise FileDialogError(f"打开文件对话框失败：{exc}") from exc
-        # 取消时 flet 返回 None（历史版本是空列表），两种都当"没选"
+        # 取消时 flet 返回 None
         return [Path(item.path) for item in picked or [] if item.path]
 
     async def save_file(

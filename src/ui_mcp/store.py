@@ -261,10 +261,6 @@ class ApiStore:
     def meta(self) -> dict[str, Any]:
         return self._load().get("meta", {})
 
-    @property
-    def categories(self) -> dict[str, list[str]]:
-        return self._load().get("categories", {})
-
     def entries(self, bucket: str) -> list[dict[str, Any]]:
         self._load()
         return self._data.get(bucket, [])  # type: ignore[union-attr]

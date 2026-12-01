@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-基于 [Flet](https://flet.dev/) 的 Python UI 组件库：96 个组件、一套算出来的配色、一套排印律。
+基于 [Flet](https://flet.dev/) 的 Python UI 组件库：95 个组件、一套算出来的配色、一套排印律。
 
 ## 特点
 
@@ -456,7 +456,7 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 
 | 产物 | 内容 |
 |---|---|
-| `data/api.json` | 96 个组件、45 个数据类、211 个函数、7 个枚举、52 个令牌常量，外加组件继承到的 46 个外部类成员表 |
+| `data/api.json` | 95 个组件、45 个数据类、211 个函数、7 个枚举、52 个令牌常量，外加组件继承到的 46 个外部类成员表 |
 | `data/examples.json` | `examples/` 拆页 + 每个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 

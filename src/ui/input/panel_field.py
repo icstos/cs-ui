@@ -32,6 +32,7 @@ from collections.abc import Callable
 
 import flet as ft
 
+from ui.core.events import truthy
 from ui.core.float_layer import overlay_usable
 from ui.core.i18n import t
 from ui.core.tokens import (
@@ -86,11 +87,6 @@ DISABLED_FG = disabled_layer()  # 禁用字色（M3 禁用档 38%）
 # ---------------------------------------------------------------------------
 # 纯函数工具
 # ---------------------------------------------------------------------------
-def _truthy(value: object) -> bool:
-    """把 hover 事件载荷归一成布尔（可能是 bool，也可能是 ``"true"`` 字符串）。"""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"true", "1", "yes"}
 
 
 def place_panel(
@@ -202,7 +198,7 @@ class PanelField:
                 padding=ft.Padding.all(4),
                 border_radius=ft.BorderRadius.all(4),
                 bgcolor=HOVER_BG if self._hover == "clear" else None,  # type: ignore[attr-defined]
-                on_hover=lambda e: self._hover_key("clear", _truthy(e.data)),
+                on_hover=lambda e: self._hover_key("clear", truthy(e.data)),
                 tooltip=ft.Tooltip(message=t("ui.common.clear")),
                 content=ft.Icon(
                     ft.Icons.CLOSE, size=14, color=ft.Colors.ON_SURFACE_VARIANT
@@ -323,7 +319,7 @@ class PanelField:
             border_radius=ft.BorderRadius.all(NAV_RADIUS),
             bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
             on_click=lambda _e: on_click(),
-            on_hover=lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
             tooltip=ft.Tooltip(message=tooltip),
             content=ft.Icon(icon, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
         )
@@ -346,7 +342,7 @@ class PanelField:
             border_radius=ft.BorderRadius.all(LINK_RADIUS),
             bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
             on_click=lambda _e: on_click(),
-            on_hover=lambda e, k=key: self._hover_key(k, _truthy(e.data)),
+            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
             content=ft.Text(label, size=SMALL_SIZE, color=ft.Colors.PRIMARY),
         )
 
