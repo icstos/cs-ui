@@ -956,8 +956,8 @@ def _playground() -> ft.Control:
                                 is_primary=True,
                                 icon=ft.Icons.NOTIFICATIONS_ACTIVE_OUTLINED,
                                 on_click=lambda _e: Notification.success(
-                                    tr("home.play.notify_text"),
                                     title=tr("home.play.notify"),
+                                    content=tr("home.play.notify_text"),
                                     page=page,
                                 ),
                             ),
