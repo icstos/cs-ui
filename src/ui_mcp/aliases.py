@@ -155,9 +155,7 @@ ALIASES: dict[str, list[str]] = {
     "StyleType": ["按钮风格", "样式类型", "配色类型"],
     "ButtonShape": ["按钮形状", "圆角形状"],
     "FeedbackStyle": ["反馈配色"],
-    "FormValueType": ["表单值类型"],
     "LayoutType": ["布局类型"],
-    "SizeType": ["尺寸类型"],
     # ── responsive / tokens（本次新增）────────────────────────────────
     "apply_responsive": ["挂载响应式", "响应式初始化", "启动响应式"],
     "use_responsive": ["订阅响应式", "读窗口档位"],
@@ -214,7 +212,6 @@ ALIASES: dict[str, list[str]] = {
     "Translator": ["翻译器"],
     # ── utils / 杂项 ─────────────────────────────────────────────────
     "App": ["应用", "应用入口", "app"],
-    "Config": ["配置"],
     "Logger": ["日志器", "logger"],
     "Label": ["标签", "字段标签"],
     "pandas_to_datatable": ["dataframe 转表格", "pandas 表格"],

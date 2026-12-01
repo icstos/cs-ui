@@ -12,9 +12,7 @@
 
 import logging
 import time
-from collections.abc import Callable
 from enum import Enum
-from functools import wraps
 from pathlib import Path
 
 
@@ -157,31 +155,6 @@ class Logger:
 
     def critical(self, msg: str, *args: object, **kwargs: object) -> None:
         self.logger.critical(msg, *args, **kwargs)
-
-
-def timed_log(show_time: bool = False) -> Callable:
-    """装饰器：记录被调用方法的类名.方法名，可选展示耗时。"""
-
-    def decorator(func: Callable) -> Callable:
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            logger = logging.getLogger(func.__module__)
-            cls_name = args[0].__class__.__name__ if args else ""
-            log_msg = f"{cls_name}.{func.__name__}" if cls_name else func.__name__
-
-            if show_time:
-                start = time.perf_counter()
-                result = func(*args, **kwargs)
-                elapsed = time.perf_counter() - start
-                logger.info("%s (%.4fs)", log_msg, elapsed)
-            else:
-                result = func(*args, **kwargs)
-                logger.info(log_msg)
-            return result
-
-        return wrapper
-
-    return decorator
 
 
 if __name__ == "__main__":

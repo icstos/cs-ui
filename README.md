@@ -485,7 +485,7 @@ files ship with the package; the server never imports `ui`:
 
 | Artifact | Contents |
 |---|---|
-| `data/api.json` | 96 components, 33 data classes, 204 functions, 8 enums, 52 token constants, plus member tables for 46 inherited external classes |
+| `data/api.json` | 96 components, 45 data classes, 211 functions, 7 enums, 52 token constants, plus member tables for 46 inherited external classes |
 | `data/examples.json` | `examples/` split by page + a real call snippet for every component |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 

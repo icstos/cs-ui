@@ -101,15 +101,6 @@ def _node_start(node: ast.AST) -> int:
     return min(starts)
 
 
-def _is_component(node: ast.AST) -> bool:
-    for dec in getattr(node, "decorator_list", []) or []:
-        target = dec.func if isinstance(dec, ast.Call) else dec
-        name = target.attr if isinstance(target, ast.Attribute) else getattr(target, "id", "")
-        if name == "component":
-            return True
-    return False
-
-
 def _parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
     parents: dict[ast.AST, ast.AST] = {}
     for node in ast.walk(tree):

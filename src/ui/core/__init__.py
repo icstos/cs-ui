@@ -5,7 +5,7 @@
 ``ui.core`` 是每个组件模块的父包 —— ``from ui.core.doc import Spec`` 这行看起来
 只想要一个文档数据类，实际会先执行本文件的 ``__init__``。所以这里**不能有
 star-import**：一旦有，只要 import 任何一个组件，就要连带加载 i18n（651 键 × 3 语
-的文案表）、theme、config、logger（拖进 ``logging.handlers`` + ``pickle``）、format……
+的文案表）、theme、logger（拖进 ``logging.handlers`` + ``pickle``）、format……
 实测单项组件导入因此多付约 90~170ms，其中通常八成是当次根本用不到的。
 
 现在改成 ``_ORIGIN`` 名字表 + 模块级 ``__getattr__``：
@@ -29,18 +29,14 @@ from typing import Any
 # 键按子模块聚类，顺序与原先的 import 分组一致。
 # ---------------------------------------------------------------------------
 _ORIGIN: dict[str, str] = {
-    # config —— 全局配置对象与 logger 实例
-    "config": ".config",
+    # config —— 全局 logger 实例
     "logger": ".config",
     # constants —— 枚举与轻量标记类型
-    "RUN_MODE": ".constants",
     "ButtonShape": ".constants",
     "ButtonSize": ".constants",
     "ButtonVariant": ".constants",
     "FeedbackStyle": ".constants",
-    "FormValueType": ".constants",
     "LayoutType": ".constants",
-    "SizeType": ".constants",
     "StyleType": ".constants",
     # float_layer —— 浮层可用性探测与 hook
     "overlay_usable": ".float_layer",
@@ -215,7 +211,7 @@ _ORIGIN: dict[str, str] = {
 
 # __all__ 由 _ORIGIN 表推导（数量不写死在这里，手写两遍必然漂移）；
 # ruff 只能看到字面量，认不出 sorted() 返回的就是 list。
-__all__ = sorted(_ORIGIN)  # noqa: PLE0605
+__all__ = sorted(_ORIGIN)
 
 
 def __getattr__(name: str) -> Any:

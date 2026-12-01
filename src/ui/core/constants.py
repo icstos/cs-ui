@@ -10,34 +10,9 @@ from ui.core.tokens import CONTROL_HEIGHT
 DEFAULT_FORM_HEIGHT = CONTROL_HEIGHT["md"]
 
 
-class RUN_MODE(Enum):
-    DEV = "dev"
-    TEST = "test"
-    RELEASE = "release"
-
-
-class SizeType(Enum):
-    XS = "x_small"
-    S = "small"
-    M = "medium"
-    L = "large"
-    XL = "x_large"
-    XXL = "xx_large"
-    XXXL = "xxx_large"
-
-
 class LayoutType(Enum):
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
-
-
-class FormValueType(Enum):
-    INT = "int"
-    FLOAT = "float"
-    STR = "str"
-    FILE = "file"
-    DIR = "dir"
-    BOOL = "bool"
 
 
 @dataclass(frozen=True)

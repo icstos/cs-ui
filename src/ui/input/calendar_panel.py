@@ -82,7 +82,6 @@ PANEL_H = PANEL_PAD * 2 + 2 + HEADER_H + CAL_GRID_H + 1 + FOOTER_H  # 面板高
 # ---------------------------------------------------------------------------
 # 配色（月历独有；通用的 HOVER_BG / DISABLED_FG 在 panel_field）
 # ---------------------------------------------------------------------------
-TODAY_BG = accent_soft("primary")  # "今天"淡色底（12% 主色，与其它选中态同档）
 SELECTED_BG = ft.Colors.PRIMARY  # 选中填色
 BAND_BG = accent_soft("primary")  # 区间 / 整周连条
 

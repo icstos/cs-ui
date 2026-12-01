@@ -27,7 +27,6 @@ import flet as ft  # noqa: E402
 
 from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
 from ui.feedback.tour import (  # noqa: E402
-    TIP_GUESS,
     TOOLTIP_WIDTH,
     Tour,
     TourAnchor,

@@ -34,7 +34,6 @@ from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, overlay  # noq
 from ui.display.descriptions import Descriptions, DescriptionsItem  # noqa: E402
 from ui.layout.grid import Grid  # noqa: E402
 from ui.layout.page import PageLayout  # noqa: E402
-from ui.layout.table import Table  # noqa: E402
 
 WIDTH = int(os.environ.get("CS_UI_PROBE_WIDTH", "1400"))
 HEIGHT = int(os.environ.get("CS_UI_PROBE_HEIGHT", "900"))

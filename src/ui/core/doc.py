@@ -33,7 +33,7 @@
 ``group`` / ``key`` 不用写：``run()`` 从**调用方文件路径**推出来
 （``src/ui/navigation/pagination.py`` → 导航 / ``pagination``），文档站则用
 ``ui.core.catalog`` 里的登记表 —— 两处推导出同一个键，靠
-``scripts/_doc_logic.py`` 校验。
+``scripts/_doc_check.py`` 校验。
 """
 
 from __future__ import annotations

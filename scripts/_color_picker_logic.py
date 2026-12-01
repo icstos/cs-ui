@@ -21,7 +21,6 @@ sys.path.insert(0, str(ROOT / "src"))
 import flet as ft  # noqa: E402
 
 from ui.input.color_picker import (  # noqa: E402
-    DEFAULT_PRESETS,
     INNER_W,
     PANEL_W,
     ColorPicker,

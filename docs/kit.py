@@ -18,7 +18,6 @@ import flet as ft
 from docs.blocks import CalloutKind, Demo, Tone
 from ui import accent_text, use_i18n, use_t
 from ui.core.doc import plain_code
-from ui.core.theme import use_theme
 from ui.core.tokens import RADIUS
 
 # ---------------------------------------------------------------------------
@@ -113,11 +112,6 @@ def _cap_of(cap: int | str | None) -> int | None:
     from ui.core.tokens import CONTENT_MAX
 
     return int(CONTENT_MAX.get(str(cap).strip().lower(), CONTENT_MAX["content"]))
-    if isinstance(padding, ft.Padding):
-        return int(padding.left or 0) + int(padding.right or 0)
-    if isinstance(padding, (int, float)):
-        return int(padding) * 2
-    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -712,52 +706,6 @@ def use_stable[T](factory: Callable[[], T]) -> T:
     return cast(T, box.current)
 
 
-def locale_label(locale: str) -> str:
-    """``zh_CN`` → ``ZH``，给代码示例里的注释用。"""
-    return locale.split("_")[0].upper()
-
-
-@ft.component
-def theme_sample() -> ft.Control:
-    """一小块"当前主题长什么样"的色板，给主题章节当活道具。"""
-    theme = use_theme()
-    roles: tuple[tuple[str, ft.ColorValue, ft.ColorValue], ...] = (
-        ("primary", ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY),
-        ("secondary", ft.Colors.SECONDARY_CONTAINER, ft.Colors.ON_SECONDARY_CONTAINER),
-        ("tertiary", ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER),
-        ("surface", ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE),
-    )
-    return ft.Column(
-        spacing=8,
-        controls=[
-            ft.Row(
-                spacing=8,
-                controls=[
-                    ft.Container(
-                        width=64,
-                        height=52,
-                        border_radius=RADIUS["lg"],
-                        bgcolor=bg,
-                        alignment=ft.Alignment.CENTER,
-                        content=ft.Text(
-                            name,
-                            size=9.5,
-                            color=fg,
-                            weight=ft.FontWeight.W_600,
-                        ),
-                    )
-                    for name, bg, fg in roles
-                ],
-            ),
-            ft.Text(
-                f"{theme.mode_name} · {theme.primary}",
-                size=11,
-                color=MUTED,
-            ),
-        ],
-    )
-
-
 __all__ = [
     "BORDER",
     "MUTED",
@@ -780,9 +728,7 @@ __all__ = [
     "icon_tile",
     "kbd",
     "lead",
-    "locale_label",
     "surface",
-    "theme_sample",
     "tint",
     "tone_color",
     "tone_text",

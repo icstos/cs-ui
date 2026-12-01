@@ -58,7 +58,7 @@ from ui.core.tokens import (
     state_layer,
 )
 from ui.input.input import Label
-from ui.input.panel_field import DISABLED_FG
+from ui.input.panel_field import DISABLED_FG, _truthy
 
 __all__ = ["MultiSelect"]
 
@@ -84,13 +84,6 @@ SELECTED_BG = selected_layer()
 HOVER_BG = state_layer("hover")
 #: 到上限后被锁住的行：文字与图标一起压到禁用档的灰（与整组禁用同一档）
 LOCKED_FG = disabled_layer()
-
-
-def _truthy(value: object) -> bool:
-    """把 hover 事件载荷归一成布尔（可能是 bool，也可能是 ``"true"`` 字符串）。"""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() in {"true", "1", "yes"}
 
 
 @ft.observable

@@ -144,8 +144,6 @@ def render_text(hit: dict[str, Any]) -> str:
     bases = hit.get("bases")
     if bases:
         lines.append("bases: " + ", ".join(bases))
-    if hit.get("deprecated"):
-        lines.append(f"DEPRECATED: {hit['deprecated']}")
 
     # 函数 / 函数组件：签名里的默认值已经足够，不再重复列一遍 args
     if hit.get("kind") in ("function", "component", "hook") and hit.get("signature"):

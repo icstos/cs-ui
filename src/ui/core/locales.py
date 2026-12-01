@@ -41,7 +41,6 @@ _ZH_CN: dict[str, object] = {
             "close": "关闭",
             "clear": "清除",
             "done": "完成",
-            "reset": "重置",
             "select_all": "全选",
             "search": "搜索",
             "empty": "暂无数据",
@@ -146,7 +145,6 @@ _ZH_CN: dict[str, object] = {
             },
         },
         "date": {
-            "placeholder": "请选择日期",
             "today": "今天",
             "week": "{year} 年第 {n} 周",
             "ph": {
@@ -225,7 +223,6 @@ _ZH_TW: dict[str, object] = {
             "close": "關閉",
             "clear": "清除",
             "done": "完成",
-            "reset": "重設",
             "select_all": "全選",
             "search": "搜尋",
             "empty": "暫無資料",
@@ -330,7 +327,6 @@ _ZH_TW: dict[str, object] = {
             },
         },
         "date": {
-            "placeholder": "請選擇日期",
             "today": "今天",
             "week": "{year} 年第 {n} 週",
             "ph": {
@@ -409,7 +405,6 @@ _EN_US: dict[str, object] = {
             "close": "Close",
             "clear": "Clear",
             "done": "Done",
-            "reset": "Reset",
             "select_all": "Select all",
             "search": "Search",
             "empty": "No data",
@@ -514,7 +509,6 @@ _EN_US: dict[str, object] = {
             },
         },
         "date": {
-            "placeholder": "Select a date",
             "today": "Today",
             "week": "Week {n}, {year}",
             "ph": {

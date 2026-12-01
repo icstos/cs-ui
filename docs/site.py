@@ -261,11 +261,6 @@ CATEGORY_ROLE: Final[dict[str, str]] = {
 }
 
 
-def category_page(key: str) -> PageMeta:
-    """取分类页元数据；``key`` 必须来自 :data:`CATEGORIES`。"""
-    return _CATEGORY_PAGES[key]
-
-
 def group_entries(key: str) -> tuple[PageMeta, ...]:
     """某个分类下的组件页，按侧边栏顺序（英文名首字母）。"""
     group = catalog.group(key)
@@ -385,7 +380,6 @@ __all__ = [
     "NavGroup",
     "PageMeta",
     "build_index",
-    "category_page",
     "group_entries",
     "page_after",
     "page_before",

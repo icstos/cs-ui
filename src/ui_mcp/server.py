@@ -196,7 +196,7 @@ if _API_ON:
         """查枚举定义（cs-ui 的 StyleType / ButtonShape / FeedbackStyle …）。
 
         Args:
-            name: 枚举名，如 "StyleType"、"ButtonShape"、"FormValueType"。
+            name: 枚举名，如 "StyleType"、"ButtonShape"、"LayoutType"。
             query: 可选，只列名字含该子串的成员。
             limit: query 时的最大条数。
         """

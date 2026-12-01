@@ -24,7 +24,7 @@ from pathlib import Path
 
 from PIL import Image
 
-#: 本机实测（scripts/_calib_host.py 标定）：图像 = 原点 + 逻辑 × DPR
+#: 本机实测标定：图像 = 原点 + 逻辑 × DPR
 DPR = 1.75
 ORIGIN_X = 12.0
 ORIGIN_Y = 52.0
