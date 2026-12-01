@@ -465,8 +465,8 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 | 工具 | 用途 |
 |---|---|
 | `get_api(name, member=, query=, format=)` | 主验证器。查组件 / 数据类 / 函数 / 枚举 / 令牌常量 / 外部基类 |
-| `list_components(category=, pattern=, kind=)` | 按分类 / 范式（static / observable / function）浏览 |
-| `search_components(query)` | 中英文语义检索（"翻页表格" → Table，"间距" → SPACE） |
+| `list_components(category=, pattern=, kind=)` | 按分类 / 范式（static / observable / function）浏览，紧凑文本一行一条 |
+| `search_components(query)` | 中英文语义检索（"翻页表格" → Table，"间距" → SPACE），返回带中文别名的紧凑文本 |
 | `get_enum` / `search_enum_members` / `enum_has_member` | 枚举查证 |
 | `find_icon(query, family=)` | 按概念找图标（Material + Cupertino，内置中文映射） |
 | `search_examples` / `get_example` | 找示例页、读真实源码 |

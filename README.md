@@ -494,8 +494,8 @@ files ship with the package; the server never imports `ui`:
 | Tool | Purpose |
 |---|---|
 | `get_api(name, member=, query=, format=)` | Primary verifier. Components / data classes / functions / enums / token constants / external base classes |
-| `list_components(category=, pattern=, kind=)` | Browse by category or paradigm (static / observable / function) |
-| `search_components(query)` | Bilingual semantic search ("paging table" → Table, "spacing" → SPACE) |
+| `list_components(category=, pattern=, kind=)` | Browse by category or paradigm (static / observable / function); compact one-line text |
+| `search_components(query)` | Bilingual semantic search ("paging table" → Table, "spacing" → SPACE); returns compact lines with Chinese aliases |
 | `get_enum` / `search_enum_members` / `enum_has_member` | Enum verification |
 | `find_icon(query, family=)` | Find icons by concept (Material + Cupertino, Chinese mapping included) |
 | `search_examples` / `get_example` | Find example pages, read real source |

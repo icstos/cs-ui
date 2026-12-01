@@ -95,6 +95,33 @@ def _event_payload(type_str: str, limit: int = 46) -> str:
     return type_str[: limit - 1] + "…"
 
 
+def render_listing(items: list[dict[str, Any]], *, aliases: bool = False) -> str:
+    """把浏览 / 检索结果渲染成一行一条的紧凑文本。
+
+    列表类结果的字段（kind / pattern / module / internal …）在 JSON 里每个条目
+    都要重复一遍键名，60 条能多出五六个千字符；工具输出会进对话历史，这里只留
+    决策要用的那几项：名字、用法、分类、一句摘要。
+    """
+    lines = []
+    for entry in items:
+        kind = entry.get("kind") or ""
+        pattern = entry.get("pattern") or ""
+        tag = kind if pattern in ("", kind) else f"{kind} · {pattern}"
+        categories = entry.get("categories") or []
+        line = f"{entry.get('name')} ({tag})"
+        if categories:
+            line += f" [{categories[0]}]"
+        summary = _first_sentence(entry.get("summary") or entry.get("docstring"), 80)
+        if summary:
+            line += f" — {summary}"
+        if entry.get("internal"):
+            line += " · 内部"
+        if aliases and entry.get("aliases"):
+            line += " · " + "/".join(entry["aliases"][:4])
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def render_text(hit: dict[str, Any]) -> str:
     """把 ``get()`` 的结果渲染成紧凑文本。"""
     name = hit.get("name", "")
@@ -134,10 +161,6 @@ def render_text(hit: dict[str, Any]) -> str:
             lines.append(f"import: from ui import {name}")
         else:
             lines.append(f"import: from {module} import {name}")
-    if hit.get("aliases"):
-        lines.append("aliases: " + ", ".join(hit["aliases"]))
-    if hit.get("demo_sections"):
-        lines.append("demo 分组: " + "、".join(hit["demo_sections"]))
     if hit.get("internal"):
         lines.append("note: 内部符号（私有模块里的实现细节），一般不该直接用。")
 

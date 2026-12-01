@@ -31,7 +31,7 @@ from ui_mcp import aliases, guidelines, paths
 from ui_mcp.build import WATCHED_GLOBS, staleness
 from ui_mcp.docs import DocsIndex
 from ui_mcp.examples import ExamplesIndex
-from ui_mcp.store import api_store, render_text
+from ui_mcp.store import api_store, render_listing, render_text
 
 PASSED = 0
 
@@ -181,6 +181,14 @@ check_true("渲染含真实用法", "real usage —" in text)
 check_true("渲染不含 JSON 花括号", "{" not in text)
 check_true("函数组件渲染含 signature", "signature: Table(" in render_text(api_store.get("Table")))
 
+# 浏览/检索走一行一条的紧凑文本：条目多时比 JSON 省一半以上字符
+listing = render_listing(api_store.list_components(limit=10))
+check("列表渲染一行一条", len(listing.splitlines()), 10)
+check_true("列表行带范式", "(control · static)" in listing)
+check_true("列表渲染不含 JSON 键名", '"module"' not in listing and "{" not in listing)
+hits_text = render_listing(api_store.search("表单", limit=5), aliases=True)
+check_true("检索渲染带中文别名", " · " in hits_text and "{" not in hits_text)
+
 # ---------------------------------------------------------------- 中文检索
 print()
 print("=== 中文检索（依赖手写别名表）===")
@@ -234,6 +242,7 @@ check_true("文档搜索命中", bool(docs.search("令牌")))
 check("不存在段落给相似候选", "error" in docs.get("不存在#的段落"), True)
 outline = docs.search("")
 check_true("空 query 返回大纲", bool(outline) and all("location" in item for item in outline))
+check("大纲只列顶层（每份文档一行）", {item["level"] for item in outline}, {1})
 
 print()
 print("=== 经验条款跟着框架走 ===")

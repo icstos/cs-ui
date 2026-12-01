@@ -136,7 +136,7 @@ def _module_docstring(source: str) -> str:
         return ""
 
 
-def _snippet(content: str, query: str, width: int = 400) -> str:
+def _snippet(content: str, query: str, width: int = 300) -> str:
     """取命中行附近的片段；没命中就取开头。"""
     q = set(tokens(query))
     lines = content.splitlines()
@@ -181,13 +181,14 @@ class DocsIndex:
 
     def search(self, query: str, limit: int = 5) -> list[dict[str, Any]]:
         if not query.strip():
-            return self.outline()[:limit]
+            # 空查询给"有哪些文档"的顶层目录：每份 Markdown / 示例各一行。
+            # 取前 limit 条会把二级标题混进来，反而看不出文档结构。
+            return [s for s in self.outline() if s["level"] == 1]
         hits = rank(query, self.all(), _DOC_WEIGHTS, limit, tiebreak="location")
         return [
             {
                 "location": s["location"],
                 "title": s["title"],
-                "file": s["file"],
                 "snippet": _snippet(s.get("content") or "", query),
             }
             for _, s in hits
@@ -221,7 +222,6 @@ class DocsIndex:
         result = {
             "location": section["location"],
             "title": section["title"],
-            "path": section.get("path"),
             "content": content[:DOC_CHARS_BUDGET],
         }
         if len(content) > DOC_CHARS_BUDGET:

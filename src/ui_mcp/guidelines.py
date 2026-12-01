@@ -511,12 +511,7 @@ Python 解释器优先用 `py -3.12`；若 shell 里的 `python` 指向未安装
 
 def topics() -> list[dict[str, str]]:
     return [
-        {
-            "topic": g["topic"],
-            "title": g["title"],
-            "tags": ", ".join(g["tags"]),
-            "chars": len(g["body"]),
-        }
+        {"topic": g["topic"], "title": g["title"], "tags": ", ".join(g["tags"])}
         for g in GUIDELINES
     ]
 
