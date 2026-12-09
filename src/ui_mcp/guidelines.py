@@ -87,7 +87,7 @@ page.show_dialog**（零像素、且不报错），MultiSelect / DateInput / Col
 - `@ft.control` 子类挂在 render 树上**同样 frozen**，老组件里的 `self.update()`
   必须重写成 `use_state`（`Table` 就是这么改的，见 `get_api("Table")`）。
 
-推论二（结构）—— flet 1.1.x 的实测结论：
+推论二（结构）—— flet 1.x（含 1.2）的实测结论：
 **已挂载子树的结构补丁不保证上屏**。换 `content`、整列换一份新列表、甚至切
 `visible`，都可能"Python 状态全对、屏幕纹丝不动"；**属性补丁**（padding /
 width / 文本 / 颜色）一定生效。所以：
@@ -188,8 +188,9 @@ Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
         "title": "flet 1.1.3 适配：版本下限、按需行构建与状态修复",
         "tags": ["版本", "flet", "DataTable", "build_rows_on_demand", "observable", "省略号"],
         "body": """\
-从 1.1.3 起（cs-ui 当前基线是 1.1.4，见 `get_guidelines("flet-1.1.4")`），
-下面几条才成立；低于它**静默退化**（不报异常，只是界面不对或卡一下）：
+从 1.1.3 起（历史基线；cs-ui 当前基线是 1.2.0，见
+`get_guidelines("flet-1.2.0")`），下面几条才成立；低于它**静默退化**（不报异常，
+只是界面不对或卡一下）：
 `from ui import FLET_VERSION, FLET_MIN` 可以自查；升级后要重跑 `ui-mcp build`，
 否则索引的 `meta.flet` 还是旧版，`ui-mcp check` 会报版本漂移。
 
@@ -220,8 +221,9 @@ Plain 函数返回 coroutine 的事件处理器/effect setup 现在也会被 awa
         "title": "flet 1.1.4 适配：版本对齐、嵌入存储隔离与 Web 链接安全",
         "tags": ["版本", "flet", "storage_prefix", "FletApp", "Markdown", "链接安全"],
         "body": """\
-cs-ui 的产品版本自本版起**与所适配的 flet 基线对齐**：`pyproject.toml` 的
-`version` / `dependencies` 分别是 `1.1.4` / `flet==1.1.4`，
+cs-ui 的产品版本自 1.1.4 起**与所适配的 flet 基线对齐**（本版是历史基线，
+当前基线见 `get_guidelines("flet-1.2.0")`）：`pyproject.toml` 的
+`version` / `dependencies` 当时是 `1.1.4` / `flet==1.1.4`，
 `ui.version.FLET_MIN` 同为 `1.1.4`，`scripts/_version_logic.py` 断言三者不漂移。
 `from ui import __version__, FLET_VERSION` 可自查；升级完要重建 `ui-mcp` 索引，
 否则 `meta.flet` 仍是旧版，`ui-mcp check` 会报版本漂移。
@@ -244,6 +246,48 @@ cs-ui 本身不嵌宿主，文档示例也不要写"嵌入式应用共享宿主�
 1.1.4 上，跑 `python scripts/_flet_compat_logic.py` —— 它会实测
 `FletApp.storage_prefix`、observable 原地通知、富文本省略号、按需行构建等；
 降级 flet 时它先失败，比界面静默退化好查。""",
+    },
+    {
+        "topic": "flet-1.2.0",
+        "title": "flet 1.2.0 适配：客户端回写白名单、set 字段与 View 尺寸",
+        "tags": ["版本", "flet", "ClientPolicy", "SegmentedButton", "set", "View", "KeyboardKey"],
+        "body": """\
+cs-ui 当前基线是 **flet 1.2.0.dev0**：`pyproject.toml` 的 `version` /
+`dependencies` 是 `1.2.0.dev0` / `flet==1.2.0.dev0`，`ui.version.FLET_MIN`
+同为 `1.2.0.dev0`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
+
+**一、客户端只能回写白名单字段。** 1.2 用 `Annotated[..., ft.ClientPolicy.WRITABLE]`
+标记 Flutter 能改的 Python 字段；**子类重声明字段时，以自己的注解为准**。
+自己写 `@ft.control` 子类时，凡是用户操作会改变的值（选中项、输入值、开关）
+不要重复声明；确需重声明就带上 `ft.ClientPolicy.WRITABLE`，否则「客户端改了、
+Python 里没变」。`ft.ClientPolicy.ENABLED_ONLY` 让控件禁用时不受理输入，
+`SERVER_ONLY_EVENT` 只用于纯 Python 触发的 `on_*`。
+
+**二、`SegmentedButton.selected` 是 `set[str]`。** 用列表创建仍兼容，但用户点过
+之后不能按下标读：单选取 `next(iter(selected), None)`，多选要顺序就 `sorted()`；
+事件参数 `e.data` 是列表。其它「本质是集合」的字段也可能跟着改成 set。
+`set` / `frozenset` 现在能直接作为控件属性，按值比较、整体替换。
+
+**三、View 与尺寸。** `View` 不再继承 `LayoutControl`：`width` / `height` /
+`left` / `top` / `align` / `margin` / 变换 / `animate_*` 全部**弃用且无效**
+（1.5.0 删除），要限宽请在 View 内部用 Container；`View.on_size_change`
+现在真的触发，上报的是 appbar 与底栏之间的正文区尺寸（含 padding，键盘弹出会变），
+整页尺寸仍看 `Page.on_resize`。
+
+**四、可以直接用的新能力。** `ft.KeyboardKey` / `ft.PhysicalKeyboardKey` 给键盘
+事件提供枚举键名；`ft.use_page_size()` 是页面尺寸钩子；`FileStorage` 让应用跨运行
+存文件；`TextField.clear()` / `TextField.blur()`、`SearchBar` / `Dropdown` /
+`AutoComplete` 的 `text_input_action` 省掉手写焦点与提交逻辑。`Dropdown` 在
+拉伸父容器里会填满宽度；`DataTable` 有滚动模式（原 `DataTable2` 并入）。
+
+**五、页面方法与弹层。** `page.show_dialog()` / `page.add()` 等页面方法现在会
+顺带下发同一轮 handler 的改动；控件被隐藏、移除或移到别的 View 时，对话框不会
+再卡在屏幕上。frozen 树**没有解冻**，结构仍只在构建期定。
+
+想确认环境真的在 1.2 上，跑 `python scripts/_flet_compat_logic.py`：它实测
+`ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`
+和 1.1.x 已有的 observable / 省略号 / 按需行构建契约。""",
     },
     {
         "topic": "layout",

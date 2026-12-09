@@ -9,7 +9,7 @@
 
 用法::
 
-    view = SegmentedButton(options=["日", "周", "月"], selected=["月"])
+    view = SegmentedButton(options=["日", "周", "月"], selected={"月"})
     Column([view])
     print(view.selected)
 """
@@ -50,11 +50,13 @@ class SegmentedButton(ft.SegmentedButton):
     Args:
         options: 简写选项，字符串的值与文案相同。
         segments: 完整选项，需要图标或「值 ≠ 文案」时用它。
-        selected: 已选中的 value 列表；单选时只放一个。
+        selected: 已选中的 value 集合；单选时只放一个。传列表也兼容，
+            但客户端回写后一定是 ``set[str]``。
         allow_multiple_selection: 是否允许多选，默认 False（互斥）。
         allow_empty_selection: 是否允许一个都不选，默认 True。
         disabled: 禁用：整组降灰、不响应点击，``selected`` 仍可读。
-        on_change: 选择变化回调，入参是事件对象；选中值读 ``e.data`` 或 ``selected``。
+        on_change: 选择变化回调，入参是事件对象；选中值读 ``e.data``（列表）
+            或 ``selected``（集合）。
     """
 
     segments: list[Segment] | None = None
@@ -78,7 +80,7 @@ class SegmentedButton(ft.SegmentedButton):
 
         # allow_empty_selection=False 时 selected 不能为空，否则 flet 校验直接报错
         if not self.allow_empty_selection and not self.selected:
-            self.selected = [self.segments[0].value]
+            self.selected = {self.segments[0].value}
 
         # 禁用就断开回调：客户端即使把点击发上来，也不该产生一次「选择变化」
         if self.disabled:
@@ -122,16 +124,16 @@ class SegmentedButton(ft.SegmentedButton):
 
 
 def _picked(e: ft.ControlEvent) -> list[str]:
-    """取选中值：``e.data`` 优先，拿不到再读控件自己的 ``selected``。
+    """取选中值，统一成列表：``e.data`` 优先，拿不到再读控件自己的 ``selected``。
 
-    两个来源都试一次，是因为不同版本里 data 可能是列表、也可能为空；
-    只认其中一个，升级后就会出现「点了没反应」。
+    两个来源都试一次，是因为 ``e.data`` 是客户端发来的列表、``selected`` 是
+    ``set[str]``；只认其中一个，升级后就会出现「点了没反应」。
     """
     data = e.data
-    if isinstance(data, list):
+    if isinstance(data, (list, tuple, set, frozenset)):
         return [str(item) for item in data]
     selected = getattr(e.control, "selected", None)
-    return [str(item) for item in (selected or [])]
+    return [str(item) for item in (selected or ())]
 
 
 @ft.component
@@ -151,7 +153,7 @@ def _basic() -> ft.Control:
 
     button = SegmentedButton(
         options=["日", "周", "月"],
-        selected=[period],
+        selected={period},
         allow_empty_selection=False,
         on_change=handle_change,
     )
@@ -188,7 +190,7 @@ def _icons_multi() -> ft.Control:
                     Segment(value="周三", label="周三", icon=ft.Icons.LOOKS_3),
                     Segment(value="周五", label="周五", icon=ft.Icons.LOOKS_5),
                 ],
-                selected=days,
+                selected=set(days),
                 allow_multiple_selection=True,
                 allow_empty_selection=True,
                 # 选中时保留分段自己的图标，而不是换成默认的对勾
@@ -210,7 +212,7 @@ def _disabled() -> ft.Control:
         controls=[
             SegmentedButton(
                 options=["小", "中", "大"],
-                selected=["中"],
+                selected={"中"},
                 allow_empty_selection=False,
                 disabled=True,
             ),
@@ -221,7 +223,7 @@ def _disabled() -> ft.Control:
 
 _BASIC_CODE = """period = SegmentedButton(
     options=["日", "周", "月"],
-    selected=["月"],
+    selected={"月"},
     allow_empty_selection=False,   # 必须始终有一段选中
     on_change=lambda e: print(e.control.selected),
 )
@@ -233,7 +235,7 @@ _ICON_CODE = """SegmentedButton(
         Segment(value="周一", label="周一", icon=ft.Icons.LOOKS_ONE),
         Segment(value="周三", label="周三", icon=ft.Icons.LOOKS_3),
     ],
-    selected=["周一"],
+    selected={"周一"},
     allow_multiple_selection=True,   # 显式打开多选
     show_selected_icon=False,        # 保留分段自己的图标
 )"""
@@ -315,7 +317,12 @@ SPEC = Spec(
             "None",
             "完整选项：需要图标或「值 ≠ 文案」时用；与 options 二选一",
         ),
-        Api("selected", "list[str]", "[]", "已选中的 value 列表；单选时只放一个"),
+        Api(
+            "selected",
+            "set[str]",
+            "set()",
+            "已选中的 value 集合；单选时只放一个，传列表创建也兼容",
+        ),
         Api(
             "allow_multiple_selection",
             "bool",
@@ -339,7 +346,7 @@ SPEC = Spec(
             "on_change",
             "Callable[[ft.ControlEvent], None] | None",
             "None",
-            "选择变化回调；选中值读 e.data 或 e.control.selected",
+            "选择变化回调；选中值读 e.data（列表）或 e.control.selected（集合）",
         ),
         Api("disabled", "bool", "False", "整组禁用：降灰、不响应点击，值仍可读"),
     ],
@@ -357,6 +364,11 @@ SPEC = Spec(
         warn(
             "allow_empty_selection=False 时 selected 不能为空，否则 flet 在挂载时校验失败。"
             "组件会在 init 里自动补第一段；自己改 selected 时别把它清空。"
+        ),
+        info(
+            "flet 1.2 起 selected 是 set[str]：用列表创建仍兼容，但用户点过之后不能按"
+            "下标读，单选取 next(iter(selected), None)，多选要顺序就 sorted(selected)；"
+            "回调里统一读 e.data 更省心。"
         ),
     ],
     tags=("分段", "segmented", "切换", "互斥", "表单"),

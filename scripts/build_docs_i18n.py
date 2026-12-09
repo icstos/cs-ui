@@ -1183,15 +1183,15 @@ M: dict[str, tuple[str, str, str]] = {
         "on every pixel while dragging; notifying each time turns the UI into a slideshow.",
     ),
     "resp.rules.point4": (
-        "运行期只改属性，不改子树。flet 1.1.x（含 1.1.4）对已挂载控件树的结构补丁仍不保证上屏："
+        "运行期只改属性，不改子树。flet 1.x（含 1.2.0）对已挂载控件树的结构补丁仍不保证上屏："
         "把 content 换成新控件、整列换新列表、甚至切 visible，都可能「Python 里全对、"
         "屏幕纹丝不动」；而组件渲染出的控件树会被冻结，运行期连子控件的属性都改不动。"
         "所以结构只在构建期定，要跟随档位就让 observable 触发整页重渲染（组件）。",
-        "執行期只改屬性，不改子樹。flet 1.1.x（含 1.1.4）對已掛載元件樹的結構補丁仍不保證上屏："
+        "執行期只改屬性，不改子樹。flet 1.x（含 1.2.0）對已掛載元件樹的結構補丁仍不保證上屏："
         "把 content 換成新元件、整列換新列表、甚至切 visible，都可能「Python 裡全對、"
         "螢幕紋絲不動」；而元件渲染出的控件樹會被凍結，執行期連子控件的屬性都改不動。"
         "所以結構只在建構期定，要跟隨檔位就讓 observable 觸發整頁重繪（元件）。",
-        "At runtime, change properties only — never the tree. flet 1.1.x (including 1.1.4) "
+        "At runtime, change properties only — never the tree. flet 1.x (including 1.2.0) "
         "still does not guarantee that structural patches to an already-mounted tree reach "
         "the screen: replacing content, "
         "swapping a whole list, even toggling visible can leave Python correct and the screen "

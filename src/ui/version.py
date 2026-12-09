@@ -38,27 +38,25 @@ __all__ = [
 
 #: 受支持的 flet 最低版本。
 #:
-#: 1.1.4 在 1.1.3 修好的组件行为之上，补上了嵌入式 ``FletApp`` 的存储隔离
-#: （``storage_prefix``）与 Web 侧 URL 协议白名单：``javascript:`` / ``blob:`` /
-#: ``filesystem:`` 不再能从 ``UrlLauncher`` / ``Markdown`` 链接 / ``WebView`` 触发，
-#: 前导空白混淆也会被识破。cs-ui 的文档站跑在 Web 上，这类链接安全不该退化。
-#: 1.1.3 修好了几件会直接咬到组件的事：observable 列表/字典原地改动不再漏通知，
-#: ``use_memo`` / ``use_effect`` 看得见依赖容器里的原地改动，富文本
-#: （``Text.spans`` + ``overflow=ELLIPSIS``）终于会截断出省略号，控件级
-#: ``theme`` / ``dark_theme`` / ``theme_mode`` 改动无需等父级更新；``DataTable``
-#: 还默认按可视区构建行（``build_rows_on_demand``），大表不再一帧卡死。
-#: 所以下限取 1.1.4 —— 低于它，上面这些是"看起来能跑、实际悄悄退化"。
-FLET_MIN: str = "1.1.4"
+#: 1.2.0 收紧了客户端回写边界：控件字段用 ``Annotated[..., ft.ClientPolicy.WRITABLE]``
+#: 声明 Flutter 能改哪些值，子类重声明字段时自己的注解说了算。cs-ui 大量继承
+#: ``ft.*`` 控件，基线必须跟到这一版，否则「客户端改了、Python 里没变」会静默发生。
+#: 同一版还把 ``SegmentedButton.selected`` 改回 ``set[str]``、``View`` 的布局属性
+#: 标为弃用并修复 ``View.on_size_change``、新增 ``ft.KeyboardKey`` /
+#: ``ft.use_page_size()`` / ``FileStorage``，以及 ``page.show_dialog()`` 等页面方法
+#: 会顺带下发同一轮 handler 改动。1.1.x 已有的 observable 原地通知、富文本
+#: 省略号、``DataTable.build_rows_on_demand`` 等仍然成立。
+FLET_MIN: str = "1.2.0.dev0"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
-#: 只锁到次版本而不是 ``==1.1.4``：同一系列内的补丁版只修 bug、不加 API，
-#: 允许自动前进；跨系列（1.2 / 2.0）必须回来重新验证一遍再放行。
-FLET_SERIES: str = "1.1"
+#: 只锁到次版本而不是 ``==1.2.0.dev0``：同一系列内的补丁版/正式版只修 bug、
+#: 不加破坏性 API，允许自动前进；跨系列（1.3 / 2.0）必须回来重新验证一遍再放行。
+FLET_SERIES: str = "1.2"
 
 #: 源码目录直接运行（尚未 ``pip install``）时的兜底版本，与 pyproject 保持一致。
 #: cs-ui 的版本号自 1.1.4 起与所适配的 flet 基线对齐，便于一眼看出兼容性。
-_FALLBACK_UI_VERSION: str = "1.1.4"
+_FALLBACK_UI_VERSION: str = "1.2.0.dev0"
 
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 

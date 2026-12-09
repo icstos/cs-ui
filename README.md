@@ -1,6 +1,6 @@
 # CS UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.1.4-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.2.0.dev0-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -39,7 +39,7 @@ typographic law.
 ## Requirements
 
 - Python >= 3.12
-- flet[all] >= 1.1.4, < 1.2
+- flet[all] >= 1.2.0.dev0, < 1.3
 - flet-charts
 
 > Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) now live in the

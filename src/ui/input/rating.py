@@ -21,7 +21,7 @@
 ``Rating`` 是 ``ft.Control`` 子类，可以直接 ``page.add``，此时悬停预览由组件自己
 重绘那五颗星（最省：只下发整排图标与缩放更新）。
 
-但在 ``@ft.component`` 渲染出的树里，flet 1.1.x（含 1.1.4）给**整棵子树**打了冻结标记，
+但在 ``@ft.component`` 渲染出的树里，flet 1.x（含 1.2）给**整棵子树**打了冻结标记，
 之后 ``icon.icon = ...`` 直接抛 ``Frozen controls cannot be updated``，而 patch
 也会因 ``frozen and src is dst`` 把这棵子树整个跳过 —— 改了也上不了屏。所以那种
 场景下预览必须走**受控**通道：调用方给 ``preview`` 并把悬停意图接在 ``on_preview``

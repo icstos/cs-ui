@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import sys
 from pathlib import Path
 
@@ -354,12 +355,16 @@ print("-- 私有运行时字段不得成为 dataclass 字段 --")
 # ``@ft.control`` 会把带注解的字段变成本控件的属性，而 flet 序列化时会遍历所有
 # ``ft.Control`` 类型的字段 —— 私有控件一旦带注解，就会被当成"另一个子控件"再挂
 # 一次。于是 Python 侧状态全对、屏幕纹丝不动（补丁打到了那份看不见的副本上）。
+# 只看真正的实例字段：flet 1.2 在基类上用 ClassVar 声明 ``_client_writable`` 等
+# 运行时规则，它们会出现在 ``__dataclass_fields__`` 里，但不是本类声明的字段。
 _FLET_FIELDS = {"_values", "_dirty", "_i", "_c", "_internals"}
 for _cls in (PageLayout, Descriptions, Grid):
     _bad = [
-        f
-        for f in _cls.__dataclass_fields__
-        if f.startswith("_") and not f.startswith("__") and f not in _FLET_FIELDS
+        f.name
+        for f in dataclasses.fields(_cls)
+        if f.name.startswith("_")
+        and not f.name.startswith("__")
+        and f.name not in _FLET_FIELDS
     ]
     check(f"{_cls.__name__} 没有注解型私有字段", _bad, [])
 

@@ -1,9 +1,10 @@
 """自动完成输入框 (AutoComplete) —— 继承 flet 的原生内核，套上 cs-ui 的外壳。
 
-flet 1.1.4 的 :class:`flet.AutoComplete` 只暴露 ``value`` / ``suggestions`` /
-``on_select`` / ``on_change`` 四件事，Dart 侧的 ``fieldViewBuilder`` 是一张**没有
-InputDecoration 的裸 TextField**：没有 label、没有 placeholder、没有描边，也没有
-办法从 Python 给它加。直接把它丢进页面会像一行没画完的输入框。
+flet 的 :class:`flet.AutoComplete` 只暴露 ``value`` / ``suggestions`` /
+``on_select`` / ``on_change``（1.2 起另有 ``text_input_action``），Dart 侧的
+``fieldViewBuilder`` 是一张**没有 InputDecoration 的裸 TextField**：没有 label、
+没有 placeholder、没有描边，也没有办法从 Python 给它加。直接把它丢进页面会像
+一行没画完的输入框。
 
 本模块分两层：
 

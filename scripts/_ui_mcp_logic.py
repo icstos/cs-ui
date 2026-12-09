@@ -263,6 +263,12 @@ guide_114 = guidelines.get("flet-1.1.4")["body"]
 check_true("1.1.4 条款讲存储前缀", "storage_prefix" in guide_114)
 check_true("1.1.4 条款讲 Web 链接安全", "javascript:" in guide_114)
 check_true("1.1.4 条款指向能力契约测试", "_flet_compat_logic.py" in guide_114)
+check_true("1.2.0 条款存在", "flet-1.2.0" in topics)
+guide_120 = guidelines.get("flet-1.2.0")["body"]
+check_true("1.2.0 条款讲客户端回写策略", "ClientPolicy.WRITABLE" in guide_120)
+check_true("1.2.0 条款讲 set 选中值", "selected" in guide_120 and "set[str]" in guide_120)
+check_true("1.2.0 条款讲 View 尺寸", "on_size_change" in guide_120)
+check_true("1.2.0 条款仍守 frozen 边界", "没有解冻" in guide_120)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 
