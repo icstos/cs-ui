@@ -54,7 +54,7 @@ import asyncio
 import contextlib
 import weakref
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any
 
 import flet as ft
 
@@ -77,8 +77,6 @@ __all__ = [
     "use_responsive",
     "viewport",
 ]
-
-T = TypeVar("T")
 
 #: 三档窗口类，窄 → 宽。顺序即"能力递增"，取值时可以直接比下标。
 SIZE_CLASSES: tuple[str, ...] = ("compact", "medium", "expanded")
@@ -127,7 +125,7 @@ def at_least(width: float | int | None, breakpoint: str) -> bool:
     return _coerce(width) >= floor
 
 
-def pick(
+def pick[T](
     width: float | int | None,
     *,
     compact: T,
@@ -223,7 +221,7 @@ _viewport = Viewport()
 
 #: 已挂过 ``on_resize`` 的页面。用弱集合而不是给 Page 加属性：flet 的控件是
 #: dataclass，往上塞未声明的字段是不受支持的写法，页面销毁也收不回来。
-_BOUND_PAGES: "weakref.WeakSet[ft.Page]" = weakref.WeakSet()
+_BOUND_PAGES: weakref.WeakSet[ft.Page] = weakref.WeakSet()
 
 #: 供 :func:`use_responsive` 订阅；``default_value`` 让没挂 Provider 的孤立组件
 #: 也能拿到单例（与 :data:`ui.core.theme.theme_context` 同一套做法）。

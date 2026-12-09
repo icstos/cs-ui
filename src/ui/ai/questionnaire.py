@@ -45,6 +45,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -499,15 +500,11 @@ def Questionnaire(
             await asyncio.sleep(advance_delay)
             if pending.current is not token:
                 return
-            try:
+            with contextlib.suppress(Exception):  # 页面切走后的计时直接作废
                 _go(current + 1)
-            except Exception:  # noqa: BLE001 - 页面切走后的计时直接作废
-                pass
 
-        try:
+        with contextlib.suppress(Exception):  # 纯文档环境里没有页面也能渲染
             ft.context.page.run_task(tick)
-        except Exception:  # noqa: BLE001 - 纯文档环境里没有页面也能渲染
-            pass
 
     def _pick(item: Question, value: str) -> None:
         picked = current_answers.get(item.id, _EMPTY)

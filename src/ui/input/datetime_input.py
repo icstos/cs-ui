@@ -165,7 +165,7 @@ def _parse_time_parts(text: str | None) -> dict[str, int] | None:
 
     if len(parts) > 3 or any(not p.isdigit() for p in parts):
         return None
-    out = {k: int(p) for k, p in zip(TIME_KINDS, parts)}
+    out = {k: int(p) for k, p in zip(TIME_KINDS, parts, strict=False)}
     if (
         out.get("hour", 0) > 23
         or out.get("minute", 0) > 59

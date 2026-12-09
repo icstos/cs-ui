@@ -28,6 +28,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -499,15 +500,11 @@ def _live() -> ft.Control:
             await asyncio.sleep(1.3 if phase < 2 else 2.6)
             if token.current is not current:
                 return
-            try:
+            with contextlib.suppress(Exception):  # 页面切走后的计时直接作废
                 set_phase((phase + 1) % 3)
-            except Exception:  # noqa: BLE001 - 页面切走后的计时直接作废
-                pass
 
-        try:
+        with contextlib.suppress(Exception):  # 纯文档环境里没有页面也能渲染
             ft.context.page.run_task(tick)
-        except Exception:  # noqa: BLE001 - 纯文档环境里没有页面也能渲染
-            pass
 
     ft.use_effect(_schedule, [phase])
     status = ("pending", "running", "done")[phase]

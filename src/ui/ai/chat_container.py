@@ -27,6 +27,7 @@ Tasks 都能直接作为 children 放进来。
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Sequence
 
 import flet as ft
@@ -301,20 +302,16 @@ def _basic() -> ft.Control:
             await asyncio.sleep(0.7)
             if token.current is not current:
                 return
-            try:
+            with contextlib.suppress(Exception):  # 页面切走后计时作废
                 set_messages(
                     lambda old: [
                         *old,
                         _reply(_REPLIES[(len(old) // 2) % len(_REPLIES)]),
                     ]
                 )
-            except Exception:  # noqa: BLE001 - 页面切走后计时作废
-                pass
 
-        try:
+        with contextlib.suppress(Exception):  # 纯文档环境里没有页面
             ft.context.page.run_task(reply)
-        except Exception:  # noqa: BLE001 - 纯文档环境里没有页面
-            pass
 
     def _typed(event: ft.Event[ft.TextField]) -> None:
         set_draft(event.control.value or "")
@@ -375,10 +372,8 @@ def _stream() -> ft.Control:
                 except Exception:  # noqa: BLE001 - 页面切走后计时作废
                     return
 
-        try:
+        with contextlib.suppress(Exception):  # 纯文档环境里没有页面
             ft.context.page.run_task(tick)
-        except Exception:  # noqa: BLE001 - 纯文档环境里没有页面
-            pass
 
     messages = [
         _bubble("杭州明天什么天气？"),

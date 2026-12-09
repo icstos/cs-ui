@@ -83,7 +83,7 @@ def _snippet(source_lines: list[str], call: ast.Call) -> str:
     end = getattr(call, "end_lineno", call.lineno)
     lines = source_lines[start:end]
     if len(lines) > MAX_SNIPPET_LINES:
-        lines = lines[:MAX_SNIPPET_LINES] + ["    …"]
+        lines = [*lines[:MAX_SNIPPET_LINES], "    …"]
     return textwrap.dedent("\n".join(lines)).rstrip()
 
 
@@ -325,7 +325,7 @@ class ExamplesIndex:
                         "继续读请再调 get_example(start_line=...) 或先看组件级用法。"
                     ),
                 }
-            return {k: v for k, v in example.items()}
+            return dict(example)
         return {
             "error": f"示例 '{example_id}' 不存在",
             "available": [e["id"] for e in self.all()][:20],

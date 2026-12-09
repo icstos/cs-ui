@@ -462,10 +462,10 @@ probe = subprocess.run(
     [
         sys.executable,
         "-c",
-        "import sys; sys.path.insert(0, r'%s');"
+        f"import sys; sys.path.insert(0, r'{SRC}');"
         "import ui.core.tokens;"
         "heavy = [m for m in ('ui.core.i18n', 'ui.core.logger') if m in sys.modules];"
-        "print(','.join(heavy) or '-')" % str(SRC),
+        "print(','.join(heavy) or '-')",
     ],
     capture_output=True,
     text=True,

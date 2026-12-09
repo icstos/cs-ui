@@ -37,6 +37,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 from collections.abc import Callable
 
@@ -72,9 +73,12 @@ def carry_identities(old: object, new: object) -> None:
     """
     if not dataclasses.is_dataclass(new):
         return
-    if isinstance(new, ft.Control) and isinstance(old, ft.Control):
-        if type(old) is type(new):
-            new._i = old._i
+    if (
+        isinstance(new, ft.Control)
+        and isinstance(old, ft.Control)
+        and type(old) is type(new)
+    ):
+        new._i = old._i
     for field in dataclasses.fields(new):
         if field.metadata.get("skip", False):
             continue
@@ -86,9 +90,9 @@ def carry_identities(old: object, new: object) -> None:
             if not isinstance(ov, (list, tuple)):
                 continue
             for i, item in enumerate(nv):
-                if isinstance(item, ft.Control) and i < len(ov):
-                    carry_identities(ov[i], item)
-                elif dataclasses.is_dataclass(item) and i < len(ov):
+                if i < len(ov) and (
+                    isinstance(item, ft.Control) or dataclasses.is_dataclass(item)
+                ):
                     carry_identities(ov[i], item)
         elif dataclasses.is_dataclass(nv) and not isinstance(nv, ft.Control):
             carry_identities(ov, nv)
@@ -206,10 +210,8 @@ class _FloatLayer:
         """组件卸载：摘掉浮层（页面可能已关，吞掉 update 异常）。"""
         if not self.remove():
             return
-        try:
+        with contextlib.suppress(Exception):  # 卸载途中页面可能已关闭
             self.page.update()
-        except Exception:  # noqa: BLE001 - 卸载途中页面可能已关闭
-            pass
 
 
 def use_float_layer(

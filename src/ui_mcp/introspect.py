@@ -154,7 +154,7 @@ def _squash_long_unions(text: str, keep: int = 4) -> str:
     parts = [p.strip() for p in text.split(" | ")]
     if len(parts) <= keep + 1:
         return text
-    return " | ".join(parts[:keep] + ["…"])
+    return " | ".join([*parts[:keep], "…"])
 
 
 def default_str(value: Any, limit: int = 48) -> str | None:

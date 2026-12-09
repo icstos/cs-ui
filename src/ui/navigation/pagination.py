@@ -398,11 +398,11 @@ def get_center_pages(current_page: int, sum_page_nums: int) -> list:
         case (s, _) if s <= 6:
             return list(range(1, s + 1))
         case (s, c) if c < 5:
-            return list(range(1, 6)) + [-1, s]
+            return [*range(1, 6), -1, s]
         case (s, c) if s - 5 < c <= s:
-            return [1, -1] + list(range(s - 4, s + 1))
+            return [1, -1, *range(s - 4, s + 1)]
         case (s, c):
-            return [1, -1] + list(range(c - 2, c + 3)) + [-1, s]
+            return [1, -1, *range(c - 2, c + 3), -1, s]
 
 
 @ft.component

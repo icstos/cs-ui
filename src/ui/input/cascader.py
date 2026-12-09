@@ -491,7 +491,7 @@ class Cascader(PanelField, Label):
             return []
         return [
             c
-            for c in ((path + (ch.value,)) for ch in node.children)
+            for c in ((*path, ch.value) for ch in node.children)
             if c in self._by_path
         ]
 
@@ -571,7 +571,7 @@ class Cascader(PanelField, Label):
         if node is None or node.is_leaf:
             return
         depth = len(path) - 1
-        self._chain = self._chain[:depth] + [path]
+        self._chain = [*self._chain[:depth], path]
         self._hover = None
         self.notify()  # type: ignore[attr-defined]
         if self.on_expand_change:
@@ -632,7 +632,7 @@ class Cascader(PanelField, Label):
             if self._matched(node, keyword):
                 hits.append(path)
             for child in reversed(node.children):
-                stack.append((path + (child.value,), child))
+                stack.append(((*path, child.value), child))
         return hits
 
     # ------------------------------------------------------------------
@@ -695,7 +695,7 @@ class Cascader(PanelField, Label):
                 spacing=4,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 scroll=ft.ScrollMode.AUTO,
-                controls=chips + [self._search_box(fixed_w=90)],
+                controls=[*chips, self._search_box(fixed_w=90)],
             )
         if not self.filterable or not self.is_open:
             text = self._display_text

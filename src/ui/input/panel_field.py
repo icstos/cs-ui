@@ -113,9 +113,12 @@ def place_panel(
         left = max(SCREEN_MARGIN, page_w - panel_w - SCREEN_MARGIN)
 
     top = ay + field_h + PANEL_GAP
-    if page_h and top + panel_h > page_h - SCREEN_MARGIN:
-        if ay - panel_h - PANEL_GAP >= SCREEN_MARGIN:
-            return left, None, page_h - ay + PANEL_GAP
+    if (
+        page_h
+        and top + panel_h > page_h - SCREEN_MARGIN
+        and ay - panel_h - PANEL_GAP >= SCREEN_MARGIN
+    ):
+        return left, None, page_h - ay + PANEL_GAP
     return left, top, None
 
 

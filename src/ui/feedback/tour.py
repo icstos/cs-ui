@@ -39,6 +39,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -877,13 +878,11 @@ class _TourLayer:
         self._view_h = 0.0
         if node is None:
             return False
-        try:
+        with contextlib.suppress(Exception):  # 页面已销毁等情况
             for i, item in enumerate(self.page.overlay):
                 if item is node:  # 按身份删，避免控件的按值相等误伤别的浮层
                     del self.page.overlay[i]
                     break
-        except Exception:  # noqa: BLE001 - 页面已销毁等情况
-            pass
         return True
 
     def drop(self) -> None:
@@ -892,10 +891,8 @@ class _TourLayer:
             self._flush()
 
     def _flush(self) -> None:
-        try:
+        with contextlib.suppress(Exception):  # 卸载途中页面可能已关闭
             self.page.update()
-        except Exception:  # noqa: BLE001 - 卸载途中页面可能已关闭
-            pass
 
     # ---- 同步 --------------------------------------------------------
     def sync(
@@ -984,7 +981,7 @@ class _TourLayer:
                 (0.0, y, max(x, 0.0), h),
                 (x + w, y, max(page_w - (x + w), 0.0), h),
             )
-        for dim, (left, top, width, height) in zip(self.dims, rects):
+        for dim, (left, top, width, height) in zip(self.dims, rects, strict=True):
             dim.left = left
             dim.top = top
             dim.width = width
@@ -1354,7 +1351,7 @@ def _demo_basic() -> ft.Control:
             bx = xy[0]
             by = xy[1] + CONTROL_HEIGHT["sm"] + SPACE["4"]
             targets = (_BASIC_RECTS[0], _BASIC_RECTS[1], _BASIC_RECTS[3])
-            for step, rect in zip(tour.steps, targets):
+            for step, rect in zip(tour.steps, targets, strict=True):
                 step.anchor = TourAnchor(
                     bx + rect[0], by + rect[1], rect[2], rect[3]
                 )
@@ -1406,6 +1403,7 @@ def _placement_tour(on_close: Callable[[int], None]) -> Tour:
                 _PLACEMENT_CONTENT,
                 _PLACEMENTS_DEMO,
                 _TILE_STYLES,
+                strict=True,
             )
         ],
         width=280,
@@ -1624,7 +1622,7 @@ def _demo_permeable() -> ft.Control:
         if xy is not None:
             bx = xy[0]
             by = xy[1] + CONTROL_HEIGHT["sm"] + SPACE["4"]
-            for step, rect in zip(tour.steps, _COUNTER_RECTS):
+            for step, rect in zip(tour.steps, _COUNTER_RECTS, strict=True):
                 step.anchor = TourAnchor(
                     bx + rect[0], by + rect[1], rect[2], rect[3]
                 )

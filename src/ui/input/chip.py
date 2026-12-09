@@ -72,7 +72,7 @@ class Chip(Label):
                                 v for v in self.selected_values if v != opt
                             ]
                         else:
-                            self.selected_values = self.selected_values + [opt]
+                            self.selected_values = [*self.selected_values, opt]
                     else:
                         if self.value == opt:
                             self.value = None

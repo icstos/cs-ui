@@ -286,13 +286,13 @@ class CalendarPanel(PanelField):
         """在月网格里选中某月，回到日视图（日期选择器的"跳转"，不选值）。"""
         self._mode = "day"  # type: ignore[attr-defined]
         views = self._cal_views()
-        self._set_views([(views[0][0], month)] + views[1:])
+        self._set_views([(views[0][0], month), *views[1:]])
 
     def _cal_select_year(self, year: int) -> None:
         """在年网格里选中某年，落到月网格。"""
         self._mode = "month"  # type: ignore[attr-defined]
         views = self._cal_views()
-        self._set_views([(year, views[0][1])] + views[1:])
+        self._set_views([(year, views[0][1]), *views[1:]])
 
     # ------------------------------------------------------------------
     # 面板页头

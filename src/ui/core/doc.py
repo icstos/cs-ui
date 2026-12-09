@@ -569,9 +569,7 @@ def _muted(text: str, *, size: float | None = None) -> ft.Control:
 @ft.component
 def header(doc: Spec) -> ft.Control:
     """标题区：分类眉标 + 组件名 + 一句话定义 + 别名。"""
-    badges: list[ft.Control] = []
-    for tag in doc.tags:
-        badges.append(_chip(tag, tone=_MUTED))
+    badges = [_chip(tag, tone=_MUTED) for tag in doc.tags]
 
     return ft.Column(
         spacing=12,

@@ -11,7 +11,10 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Iterable
+from collections.abc import Iterable
+from functools import lru_cache
+from itertools import pairwise
+from typing import Any
 
 _ASCII_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*|\d+")
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -22,16 +25,20 @@ _STOPWORDS = {
 }
 
 
-def tokens(text: str) -> list[str]:
-    """分词：ASCII 词（小写）+ 汉字单字 + 汉字相邻二元组。"""
+@lru_cache(maxsize=8192)
+def tokens(text: str) -> tuple[str, ...]:
+    """分词：ASCII 词（小写）+ 汉字单字 + 汉字相邻二元组。
+
+    索引文本在同一进程里会被多次检索，缓存省掉重复正则匹配；
+    长驻的 MCP 服务因此能把逐条打分压回纯集合运算。
+    """
     if not text:
-        return []
+        return ()
     lowered = text.lower()
-    out: list[str] = [t for t in _ASCII_RE.findall(lowered)]
     cjk = _CJK_RE.findall(lowered)
-    out.extend(cjk)
-    out.extend(a + b for a, b in zip(cjk, cjk[1:]))
-    return [t for t in out if t not in _STOPWORDS]
+    out = [*_ASCII_RE.findall(lowered), *cjk]
+    out.extend(a + b for a, b in pairwise(cjk))
+    return tuple(t for t in out if t not in _STOPWORDS)
 
 
 def score(query: str, entry: dict[str, Any], weights: dict[str, float]) -> float:

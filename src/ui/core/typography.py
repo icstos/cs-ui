@@ -61,6 +61,7 @@ SPACE` 与 :data:`RHYTHM`），行高保持精确比例、由 Flutter 做亚像�
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Literal
 
 import flet as ft
@@ -176,7 +177,7 @@ def _tracking_em(size: float) -> float:
         low, high = points[-2], points[-1]
     else:
         low, high = next(
-            (lo, hi) for lo, hi in zip(points, points[1:]) if lo[0] <= size <= hi[0]
+            (lo, hi) for lo, hi in pairwise(points) if lo[0] <= size <= hi[0]
         )
     em = low[1] + (high[1] - low[1]) / (high[0] - low[0]) * (size - low[0])
     return max(-MAX_TRACKING, min(MAX_TRACKING, em))

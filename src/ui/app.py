@@ -5,6 +5,7 @@
 视图栈会盖住 ``page.overlay``，浮层面板全部失灵）。
 """
 
+import contextlib
 import traceback
 from importlib.util import module_from_spec, spec_from_file_location
 from inspect import getmembers
@@ -187,10 +188,8 @@ class App:
             )
         except Exception as e:
             error_message = f"Error: {e!s}\n\n message:\n{traceback.format_exc()}"
-            try:
+            with contextlib.suppress(Exception):
                 logger.error(error_message)
-            except Exception:
-                pass
 
 
 if __name__ == "__main__":

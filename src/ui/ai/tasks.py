@@ -40,6 +40,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
@@ -634,19 +635,15 @@ def _streaming() -> ft.Control:
             await asyncio.sleep(0.9 if seen < _TOTAL_STEPS else 2.4)
             if token.current is not current:
                 return
-            try:
+            with contextlib.suppress(Exception):  # 页面切走后的计时直接作废
                 if seen < _TOTAL_STEPS:
                     set_seen(seen + 1)
                 else:
                     set_seen(0)
                     set_revision(revision + 1)
-            except Exception:  # noqa: BLE001 - 页面切走后的计时直接作废
-                pass
 
-        try:
+        with contextlib.suppress(Exception):  # 纯文档环境里没有页面也能渲染
             ft.context.page.run_task(tick)
-        except Exception:  # noqa: BLE001 - 纯文档环境里没有页面也能渲染
-            pass
 
     ft.use_effect(_schedule, [seen, revision])
     return Tasks(
