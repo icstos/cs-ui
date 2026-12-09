@@ -40,7 +40,7 @@ typographic law.
 
 - Python >= 3.12
 - flet[all] >= 1.2.0.dev0, < 1.3
-- flet-charts
+- flet-charts == 1.2.0.dev0
 
 > Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) now live in the
 > separate [`cs-code`](../cs-code) project (cs-ui + flet-code-editor). This package

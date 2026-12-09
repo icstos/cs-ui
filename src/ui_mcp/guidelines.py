@@ -253,8 +253,9 @@ cs-ui 本身不嵌宿主，文档示例也不要写"嵌入式应用共享宿主�
         "tags": ["版本", "flet", "ClientPolicy", "SegmentedButton", "set", "View", "KeyboardKey"],
         "body": """\
 cs-ui 当前基线是 **flet 1.2.0.dev0**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.0.dev0` / `flet==1.2.0.dev0`，`ui.version.FLET_MIN`
-同为 `1.2.0.dev0`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+`dependencies` 是 `1.2.0.dev0` / `flet==1.2.0.dev0` / `flet-charts==1.2.0.dev0`
+（图表包与 flet 同基线，避免漂移），`ui.version.FLET_MIN` 同为 `1.2.0.dev0`，
+`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
 
 **一、客户端只能回写白名单字段。** 1.2 用 `Annotated[..., ft.ClientPolicy.WRITABLE]`

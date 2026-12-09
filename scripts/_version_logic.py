@@ -106,6 +106,11 @@ check(
     True,
 )
 check(
+    "pyproject 的 charts 与 flet 同基线",
+    f"flet-charts=={v.FLET_MIN}" in _pyproject["project"]["dependencies"],
+    True,
+)
+check(
     "pyproject 的产品版本 = 源码兜底版本",
     _pyproject["project"]["version"],
     v._FALLBACK_UI_VERSION,

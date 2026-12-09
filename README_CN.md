@@ -33,7 +33,7 @@
 
 - Python >= 3.12
 - flet[all] >= 1.2.0.dev0, < 1.3
-- flet-charts
+- flet-charts == 1.2.0.dev0
 
 > 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）已拆到独立项目
 > [`cs-code`](../cs-code)：它基于 cs-ui + flet-code-editor，cs-ui 本体不再依赖编辑器内核。
