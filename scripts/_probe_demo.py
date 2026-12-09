@@ -285,9 +285,9 @@ def screenshot(hwnd: int, path: Path) -> None:
     bmp = gdi32.CreateCompatibleBitmap(hdc, w, h)
     gdi32.SelectObject(memdc, bmp)
 
-    user32.PrintWindow(hwnd, memdc, 2)  # PW_RENDERFULLCONTENT（可能拿到旧帧）
+    user32.PrintWindow(hwnd, memdc, 2)  # PW_RENDERFULLCONTENT
     time.sleep(0.25)
-    user32.PrintWindow(hwnd, memdc, 2)  # 再抓一次，拿到最新帧
+    user32.PrintWindow(hwnd, memdc, 2)
 
     bmi = BITMAPINFOHEADER()
     bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)

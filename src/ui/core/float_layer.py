@@ -72,11 +72,9 @@ def carry_identities(old: object, new: object) -> None:
     """
     if not dataclasses.is_dataclass(new):
         return
-    # 新树这一节点若是控件，且旧树同位置也是同型控件，就继承它的 ID。
     if isinstance(new, ft.Control) and isinstance(old, ft.Control):
         if type(old) is type(new):
             new._i = old._i
-    # 递归到每一个可能持有控件的字段（content / controls / shapes / prefix …）。
     for field in dataclasses.fields(new):
         if field.metadata.get("skip", False):
             continue
@@ -87,7 +85,6 @@ def carry_identities(old: object, new: object) -> None:
         elif isinstance(nv, (list, tuple)) and nv:
             if not isinstance(ov, (list, tuple)):
                 continue
-            # 列表按位置配对；旧的短了就让多出来的新控件保留自己的新 ID。
             for i, item in enumerate(nv):
                 if isinstance(item, ft.Control) and i < len(ov):
                     carry_identities(ov[i], item)
@@ -178,15 +175,15 @@ class _FloatLayer:
                 box.top, box.bottom = top, None
             else:
                 box.bottom, box.top = bottom, None
-            # 先把旧树的控件 ID 迁移到新树，否则 page.update()（非冻结 diff）
-            # 会把整棵 content 当新增/删除、remount 掉面板里的 TextField —— 焦点丢失。
+            # 漏了这一步，page.update()（非冻结 diff）会把整棵 content 当增删
+            # 处理、remount 掉面板里的 TextField —— 焦点丢失。
             if isinstance(box.content, ft.Control):
                 carry_identities(box.content, content)
             box.content = content
             self.page.update()
             return
 
-        # 首次挂载，或遮罩 / 锚定方式变了：整块重建。
+        # 结构变了（首次挂载、遮罩孔洞、锚定方式）只能整块重建。
         self.remove()
         barrier = _barrier_blocks(hole, on_dismiss) if on_dismiss is not None else []
         anchor = {"top": top} if top is not None else {"bottom": bottom}

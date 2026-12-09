@@ -68,11 +68,9 @@ class Notification:
         duration: 自动关闭的毫秒数；``0`` 表示常驻。
         position: 弹出位置，见 :data:`ui.feedback._overlay.SLOTS`。
         show_close: 是否显示关闭按钮，默认显示。
-        width: 卡片宽度，默认 360。
         offset: 距窗口边缘的距离；``None`` 用该位置的默认值 24。
             **同位置的卡片共用第一次的取值**。
         on_click: 点击卡片的回调（关闭按钮不触发）。
-        on_close: 消失后的回调。
     """
 
     def __init__(
@@ -210,8 +208,8 @@ class Notification:
     # ------------------------------------------------------------------
 
     def _build(self) -> ft.Control:
-        # 两段式：标题行（图标 + 标题 + 关闭）在上，正文另起一行、只缩进到标题。
-        # 正文因此能吃到关闭按钮那 30px —— 360 宽的卡片里这是"少折一行"的关键。
+        # 正文另起一段、只缩进到标题，因此能吃满关闭按钮让出的 30px ——
+        # 360 宽的卡片里这是"少折一行"的关键。
         head: list[ft.Control] = [icon_chip(self.style_type, size=ICON)]
         head.append(self._title() if self.title else self._body_text(expand=True))
         if self.show_close:

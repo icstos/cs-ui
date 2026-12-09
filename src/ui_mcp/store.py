@@ -474,7 +474,6 @@ class ApiStore:
                         "member_kind": _MEMBER_KIND[section],
                         "member": entry,
                     }
-        # 继承链里找
         for base_key in hit.get("bases") or []:
             base = self._lookup_base(base_key)
             if base is None:

@@ -161,7 +161,6 @@ class ImageGridView:
     # ------------------------------------------------------------------
 
     def _build_header(self) -> ft.Control:
-        """标题 + 尺寸滑块。"""
         left: list[ft.Control] = []
         if self.title:
             left.append(
@@ -198,7 +197,6 @@ class ImageGridView:
         )
 
     def _build_tile(self, path: str | Path) -> ft.Control:
-        """单张图片卡片：缩略图 + 文件名。"""
         name = Path(str(path)).name
         return ft.Column(
             controls=[

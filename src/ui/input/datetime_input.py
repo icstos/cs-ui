@@ -360,7 +360,6 @@ class DateTimeInput(CalendarPanel, Label):
 
     @property
     def _min(self) -> datetime.datetime:
-        """可选下界。"""
         if self.min_datetime is not None:
             return self.min_datetime
         lo, _ = sorted(self.year_range)
@@ -368,7 +367,6 @@ class DateTimeInput(CalendarPanel, Label):
 
     @property
     def _max(self) -> datetime.datetime:
-        """可选上界。"""
         if self.max_datetime is not None:
             return self.max_datetime
         _, hi = sorted(self.year_range)

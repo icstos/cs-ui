@@ -125,7 +125,6 @@ def ChatContainer(
     Args:
         messages: 消息控件，按时间顺序排列；换新列表即触发重绘。
         height: 视口高度；``None`` 时撑满有界的父容器。
-        spacing: 消息之间的垂直间距。
         padding: 视口内边距；``None`` 时为水平 / 垂直各 16。
         max_width: 消息列最大宽度并居中；``None`` 时铺满视口。
         auto_scroll: 是否贴底跟随（新内容到达时滚到末端）。

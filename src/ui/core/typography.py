@@ -120,9 +120,6 @@ def leading(size: float) -> float:
     正文 14px 得 φ（1.618），往上逐档收紧到 36px 的 1.222，往下小幅放宽到 11px
     的 1.672 —— 小字要更松、大字要更紧，这是阅读时眼睛回行的距离决定的。
 
-    Args:
-        size: 字号（px）。
-
     Returns:
         行高倍数，保留三位小数（够 Flutter 亚像素排版用，也方便断言）。
     """
@@ -197,9 +194,6 @@ def tracking(size: float, name: str | None = None) -> float:
     Args:
         size: 字号（px）。
         name: 档位名。给了就用它在表里的值，跳过插值。
-
-    Returns:
-        字距（px），保留两位小数。
     """
     if name is not None and name in _TRACKING:
         return _TRACKING[name]
@@ -296,9 +290,6 @@ def text_style(
         family: 字体族名。``"auto"``（默认）取当前生效的字体；给 ``None`` 表示
             **刻意不指定**（等宽 / 代码块这类要由调用方自己给 ``font_family``
             的地方），给字符串则强制用该族。
-
-    Returns:
-        :class:`flet.TextStyle`，可直接交给 ``ft.Text(style=...)``。
     """
     spec = role(name)
     if family == "auto":
@@ -426,7 +417,6 @@ def cols(
     left, right = split(name)
     main = max(1, min(total - 1, round(left / (left + right) * total)))
     aside = total - main
-    # 窄屏（xs / sm）整行堆叠；到 breakpoint 才并排。
     return (
         {"xs": total, "sm": total, breakpoint: main},
         {"xs": total, "sm": total, breakpoint: aside},

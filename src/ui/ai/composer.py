@@ -318,7 +318,6 @@ def Composer(
         value: 当前草稿（受控）。
         on_change: 文本变化，收到纯字符串。
         on_submit: 发送，收到去首尾空白的文本；附件请从 ``attachments`` 读。
-        placeholder: 占位文案。
         attachments: 卡片顶部附件 chip；为空时不占位。
         on_remove_attachment: 点附件上的叉，收到附件 ``id``。
         on_attach: 有值才显示左下角的添加附件按钮。
@@ -329,15 +328,12 @@ def Composer(
         mode: 当前模式值；不传 ``on_mode_change`` 时组件内部自管。
         on_mode_change: 选中模式。
         sending: 生成中：发送键变成停止键（有 ``on_stop``）或转圈。
-        on_stop: 停止生成。
         on_voice: 有值才显示语音按钮。
         leading / trailing: 工具栏自定义控件，分别排在模型胶囊之后、发送键之前。
         hint: 卡片下方的快捷键提示；``None`` 或空串即隐藏。
         min_lines / max_lines: 输入区行数；超过 ``max_lines`` 内部滚动。
         disabled: 整卡只读，发送键禁用。
-        autofocus: 挂载后直接聚焦输入框。
         field_ref: 输入框引用，供快捷键把光标送进来。
-        radius: 卡片圆角。
         width: 卡片宽度；``None`` 跟随父容器。
     """
     draft, set_draft = ft.use_state(value)

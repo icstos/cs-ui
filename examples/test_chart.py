@@ -19,7 +19,6 @@ def main(page: ft.Page):
     page.scroll = ft.ScrollMode.AUTO
     page.padding = 20
 
-    # 准备测试数据
     large_data = [
         (i, 10 + 5 * math.sin(i * 0.3) + 3 * math.cos(i * 0.7)) for i in range(50)
     ]
@@ -30,12 +29,10 @@ def main(page: ft.Page):
         ),
         ft.Text("支持多种数据格式，自动配色，交互式提示", size=14, color="#6b7280"),
         ft.Divider(),
-        # 1. 简单数值列表
         ft.Text("1. 数值列表 → 自动生成 X 轴索引", size=16, weight=ft.FontWeight.BOLD),
         ft.Text("data=[1, 3, 2, 5, 4, 6, 8]", size=12, color="#6b7280"),
         LineChart(data=[1, 3, 2, 5, 4, 6, 8], height=250, show_points=True),
         ft.Divider(),
-        # 2. 单条折线 (字典列表)
         ft.Text("2. 字典列表", size=16, weight=ft.FontWeight.BOLD),
         ft.Text(
             "data=[{'x':1,'y':3}, {'x':2,'y':5}, {'x':3,'y':2}]",
@@ -56,7 +53,6 @@ def main(page: ft.Page):
             color="#10b981",
         ),
         ft.Divider(),
-        # 3. 多条折线 (列字典)
         ft.Text("3. 多条折线 (列字典)", size=16, weight=ft.FontWeight.BOLD),
         ft.Text(
             "data={'月份':[1,2,3,4,5], '销量A':[3,5,2,7,4], '销量B':[4,6,3,8,5]}",
@@ -76,7 +72,6 @@ def main(page: ft.Page):
             show_points=True,
         ),
         ft.Divider(),
-        # 4. 元组列表
         ft.Text("4. 元组列表", size=16, weight=ft.FontWeight.BOLD),
         ft.Text("data=[(1,3), (2,5), (3,2), (4,7), (5,4)]", size=12, color="#6b7280"),
         LineChart(
@@ -86,7 +81,6 @@ def main(page: ft.Page):
             show_points=True,
         ),
         ft.Divider(),
-        # 5. 自定义样式
         ft.Text("5. 无网格、无提示、粗线条", size=16, weight=ft.FontWeight.BOLD),
         LineChart(
             data=[(1, 2), (2, 5), (3, 3), (4, 8), (5, 6)],
@@ -97,7 +91,6 @@ def main(page: ft.Page):
             stroke_width=3.0,
         ),
         ft.Divider(),
-        # 6. 多条折线 - 字典列表
         ft.Text("6. 多条折线 (字典列表)", size=16, weight=ft.FontWeight.BOLD),
         LineChart(
             data=[
@@ -113,13 +106,11 @@ def main(page: ft.Page):
             show_points=True,
         ),
         ft.Divider(),
-        # 7. 大量数据
         ft.Text("7. 大量数据 (50个点，平滑曲线)", size=16, weight=ft.FontWeight.BOLD),
         LineChart(
             data=large_data, height=280, curved=True, show_points=False, color="#06b6d4"
         ),
         ft.Divider(),
-        # 8. 自定义配色
         ft.Text("8. 自定义配色方案", size=16, weight=ft.FontWeight.BOLD),
         LineChart(
             data={

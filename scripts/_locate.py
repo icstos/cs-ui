@@ -72,7 +72,6 @@ def find_boxes(
     if not pts:
         return []
 
-    # 先按行聚成段，再把段按 x 聚成框
     rows: dict[int, list[int]] = {}
     for x, y in pts:
         rows.setdefault(y, []).append(x)

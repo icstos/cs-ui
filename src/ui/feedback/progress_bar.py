@@ -33,10 +33,9 @@ __all__ = ["ProgressBar"]
 
 
 def _as_ratio(progress: float | None) -> float | None:
-    """把百分比或比例统一成 flet 要的 0–1。
+    """把百分比或比例统一成 flet 要的 0–1，并夹到合法区间。
 
-    整数走百分比（``62`` → ``0.62``），浮点走比例（``0.62`` → ``0.62``）；
-    两者都夹到合法区间，免得调用方传了 120 直接触发 flet 的校验。
+    不夹的话，调用方传了 120 会直接触发 flet 的校验。
     """
     if progress is None:
         return None

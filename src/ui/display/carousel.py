@@ -1,6 +1,6 @@
 """轮播 (Carousel) —— 一组内容在同一块地方里轮换。
 
-``Carousel``。它的职责很窄：**空间不够，但内容
+它的职责很窄：**空间不够，但内容
 必须都摆出来**。所以它不做"图片查看器"（那是 :class:`~ui.display.ImageGridView`），
 也不做"分页列表"（那是 :class:`~ui.navigation.Pagination`）——它只负责在同一块
 矩形里，把 N 个控件轮流搬到台前。
@@ -663,7 +663,6 @@ def _sample(index: int, title: str, subtitle: str) -> ft.Control:
 
 
 def _deck(count: int) -> list[ft.Control]:
-    """取前 ``count`` 页。"""
     return [_sample(i, title, sub) for i, (title, sub) in enumerate(_CARDS[:count])]
 
 

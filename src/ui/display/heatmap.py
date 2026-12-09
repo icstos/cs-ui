@@ -380,7 +380,6 @@ class Heatmap:
         )
 
     def _compute_range(self) -> None:
-        """色阶（随主题）与统计区间。"""
         self._ramp = self._resolve_ramp()
         self._min_color = (
             self.minimum_color if self.minimum_color is not None else DEFAULT_MIN_COLOR
@@ -410,7 +409,6 @@ class Heatmap:
         return (lo, hi) if hi > lo else (lo, lo + 1.0)
 
     def _compute_grid(self) -> None:
-        """算列数、几何尺寸与左侧标签宽度。"""
         first = self.start or (
             min(self._days) if self._days else _dt.datetime.now(tz=_dt.UTC).date()
         )

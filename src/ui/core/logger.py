@@ -51,7 +51,7 @@ class Logger:
         self.name = name
         self.log_type = log_type
         self.run_mode = run_mode
-        self._logger: logging.Logger | None = None  # 首次写日志时才建
+        self._logger: logging.Logger | None = None
 
     # ---- 惰性建链 ----
     @property
@@ -63,14 +63,12 @@ class Logger:
 
     def _build_logger(self) -> logging.Logger:
         logger = logging.getLogger(self.name)
-        # 防止重复添加 handler
         if logger.handlers:
             return logger
 
         logger.setLevel(self._get_log_level())
         formatter = logging.Formatter(fmt=_LOG_FORMAT, datefmt=_DATE_FORMAT)
 
-        # 控制台输出（仅在 DEV / TEST 模式）
         if self.run_mode in (RunMode.DEV, RunMode.TEST):
             stream_handler = logging.StreamHandler()
             stream_handler.setFormatter(formatter)

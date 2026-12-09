@@ -186,7 +186,6 @@ def main() -> int:
         shot = OUT_DIR / f"{slug(route)}{suffix}.png"
         wheel_cmd: list[str] = []
         if args.scroll:
-            # 内容区中部：滚轮要落在可滚动的列表上，落在侧栏只会滚侧栏
             wheel_cmd = ["--wheel", f"{SCROLL_AT[0]},{SCROLL_AT[1]},{-args.scroll}"]
         probe = subprocess.run(
             [

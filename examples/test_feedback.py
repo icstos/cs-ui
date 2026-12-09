@@ -30,7 +30,6 @@ def main(page: ft.Page):
     page.scroll = ft.ScrollMode.AUTO
     page.padding = 20
 
-    # 创建对话框实例
     default_dialog = AlertDialog(
         title="确认操作",
         msg="你确定要执行此操作吗？",
@@ -95,7 +94,6 @@ def main(page: ft.Page):
         ),
         ft.Text("进度条、加载状态、消息提示、通知和对话框", size=14, color="#6b7280"),
         Divider(),
-        # 1. ProgressBar
         ft.Text("1. ProgressBar 进度条", size=18, weight=ft.FontWeight.BOLD),
         ft.Text("进度 30%（百分比模式）", size=12, color="#6b7280"),
         ProgressBar(progress=30, width=400, color="#1f6feb"),
@@ -104,7 +102,6 @@ def main(page: ft.Page):
         ft.Text("进度 100%（满进度）", size=12, color="#6b7280"),
         ProgressBar(progress=100, width=400, color="#f59e0b"),
         Divider(),
-        # 2. Loading
         ft.Text("2. Loading 加载指示器", size=18, weight=ft.FontWeight.BOLD),
         Row(
             alignment="end",
@@ -134,7 +131,6 @@ def main(page: ft.Page):
             ],
         ),
         Divider(),
-        # 3. Message
         ft.Text("3. Message 消息提示", size=18, weight=ft.FontWeight.BOLD),
         ft.Text(
             "主动操作之后的回执：顶部居中、自动消失、不打断手上的事",
@@ -179,7 +175,6 @@ def main(page: ft.Page):
             ],
         ),
         Divider(),
-        # 4. Notification
         ft.Text("4. Notification 通知", size=18, weight=ft.FontWeight.BOLD),
         ft.Text(
             "系统级通报：贴右上角、带标题、一直留到你处理它",
@@ -229,7 +224,6 @@ def main(page: ft.Page):
             ],
         ),
         Divider(),
-        # 5. AlertDialog
         ft.Text("5. AlertDialog 对话框", size=18, weight=ft.FontWeight.BOLD),
         ft.Text("支持多种风格，带标题和操作按钮", size=12, color="#6b7280"),
         Row(

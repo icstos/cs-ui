@@ -123,9 +123,9 @@ SPACE_STEPS: tuple[int, ...] = (0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 
 
 SPACE: dict[str, int] = {
     str(step): step * 4 for step in SPACE_STEPS
-}  # 0 / 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80 / 96 / 128 / 160
+}
 
-#: 常用间距的语义别名（读代码时比记数字清楚）
+#: 常用间距的语义别名：读代码时比记数字清楚。
 GAP_TIGHT = SPACE["1"]  # 4  同行元素
 GAP = SPACE["2"]  # 8   控件内元素
 GAP_LOOSE = SPACE["4"]  # 16  组之间
@@ -466,9 +466,6 @@ def semantic(role: str, mode: str | None = None) -> str:
         role: 语义角色名。非法值退回 ``neutral``（不给调用方抛异常的机会 ——
             状态色错一次的代价远小于让整页崩掉）。
         mode: ``"light"`` / ``"dark"``；``None`` 表示跟随当前主题。
-
-    Returns:
-        ``"#RRGGBB"`` 形式的色串。
     """
     return SEMANTIC.get(role, SEMANTIC["neutral"])[_opt_mode(mode)]
 
@@ -571,9 +568,6 @@ def state_layer(
             ``hover``（状态色错一档的代价远小于让整页崩掉）。
         role: 用哪个颜色打底。默认 ``ON_SURFACE``（中性）；选中项上的悬停传
             ``ft.Colors.PRIMARY``，让"已选中 + 正划过"读起来仍是选中色。
-
-    Returns:
-        ``"<角色>,<透明度>"`` 形式的色串。
     """
     return ft.Colors.with_opacity(STATE.get(state, STATE["hover"]), role)
 

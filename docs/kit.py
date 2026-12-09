@@ -87,7 +87,6 @@ def bounded(
     渲染层的约束没有这个问题，还省掉一整条重绘路径。
 
     Args:
-        content: 正文。
         cap: 上限。``int`` 直接用；``"reading"`` / ``"content"`` / ``"wide"``
             取 :data:`ui.core.tokens.CONTENT_MAX`；``None`` 表示不限宽。
         padding: 内边距；``int`` 表示四边等值。

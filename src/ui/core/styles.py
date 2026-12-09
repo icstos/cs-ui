@@ -52,10 +52,8 @@ INPUT_RADIUS = RADIUS["md"]
 #: 输入类控件的默认高度（= 令牌 ``CONTROL_HEIGHT["md"]``）。
 INPUT_HEIGHT = CONTROL_HEIGHT["md"]
 
-#: 聚焦态边框默认颜色
 DEFAULT_FOCUSED_COLOR = ft.Colors.PRIMARY
 
-#: 错误态边框默认颜色
 DEFAULT_ERROR_COLOR = ft.Colors.ERROR
 
 
@@ -131,11 +129,9 @@ def outline_input(
         ft.TextField(border=outline_input(color=ft.Colors.OUTLINE_VARIANT))
 
     Args:
-        radius: 圆角半径，默认 :data:`INPUT_RADIUS`。
         color: 常规状态边框颜色。``None``（默认）交给主题解析，
             即色板里的 ``OUTLINE_VARIANT`` 一类的灰。
         focused_color: 聚焦状态边框颜色，默认主题主色。
-        width: 边框宽度，默认 1.0。
         error_color: 错误状态边框颜色，默认主题的 ``ERROR``。
 
     Returns:

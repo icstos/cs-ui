@@ -230,7 +230,6 @@ class LineChart(ftc.LineChart):
     def _build_data_points(
         points: list[tuple[float, float]], color: str, show_points: bool
     ) -> list[ftc.LineChartDataPoint]:
-        """构建数据点列表，可选显示圆点标记。"""
         return [
             ftc.LineChartDataPoint(
                 x=x_val,
@@ -251,9 +250,7 @@ class LineChart(ftc.LineChart):
 
     @staticmethod
     def _build_grid_lines(show_grid: bool) -> ftc.ChartGridLines | None:
-        """构建网格线配置。
-
-        用 ``OUTLINE_VARIANT`` 而不是固定灰：写死的 ``GREY_700`` 在深色主题的
+        """用 ``OUTLINE_VARIANT`` 而不是固定灰：写死的 ``GREY_700`` 在深色主题的
         深底上几乎看不见，而角色色由 Flutter 按当前色板解析。
         """
         return (
@@ -267,7 +264,6 @@ class LineChart(ftc.LineChart):
 
     @staticmethod
     def _build_tooltip(tooltip: bool) -> ftc.LineChartTooltip | None:
-        """构建悬停提示配置。"""
         return (
             ftc.LineChartTooltip(
                 bgcolor=TOOLTIP_BG,

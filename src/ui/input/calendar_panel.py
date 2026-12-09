@@ -95,12 +95,10 @@ WEEKDAYS = ("一", "二", "三", "四", "五", "六", "日")
 # 纯函数工具
 # ---------------------------------------------------------------------------
 def _is_leap_year(year: int) -> bool:
-    """判断是否为闰年。"""
     return (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
 
 
 def _get_days_in_month(year: int, month: int) -> int:
-    """根据年月获取该月天数，自动处理闰年二月。"""
     if month == 2:
         return 29 if _is_leap_year(year) else 28
     if month in (4, 6, 9, 11):

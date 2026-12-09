@@ -135,7 +135,7 @@ for mode in ("light", "dark"):
             max(lights) - min(lights) <= 0.02,
             f"ΔL={max(lights) - min(lights):.3f}",
         )
-        # OKLab 距离近似：用 ΔL 与色相/彩度一起看，这里取两端点的感知差
+        # OKLab 距离近似：用 ΔL 与色相/彩度一起看（相邻两色的感知差）
         gaps = [_distance(a, b) for a, b in zip(palette, palette[1:])]
         ok(f"{mode}/{name} 相邻可分辨", min(gaps) >= 0.05, f"minΔ={min(gaps):.3f}")
         ok(

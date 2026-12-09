@@ -140,14 +140,7 @@ _GROUP_LABEL: dict[str, str] = {
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True, slots=True)
 class Api:
-    """API 表的一行。
-
-    Args:
-        name: 参数 / 属性名。
-        type: 类型串（``"int"`` / ``"Callable[[int], None] | None"``）。
-        default: 默认值文本；没有默认值留空。
-        desc: 一句话说明。
-    """
+    """API 表的一行。字段顺序即表格列序。"""
 
     name: str
     type: str = ""

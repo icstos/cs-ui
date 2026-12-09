@@ -46,7 +46,6 @@ def format_number(value: float | int, decimals: int | None = None) -> str:
     """按当前语言分组数字：``1286`` → ``1,286``。
 
     Args:
-        value: 待格式化的数字。
         decimals: 固定小数位；``None`` 表示"整数就显示整数，小数原样保留"。
 
     >>> set_locale("en-US"); format_number(1286)          # doctest: +SKIP

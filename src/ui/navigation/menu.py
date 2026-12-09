@@ -37,7 +37,7 @@
 
 .. note::
     别在组件函数里**每次渲染都新建** ``Menu(...)``：新实例意味着展开状态、选中状态
-    每次都被重置回初始值。用 ``use_stable`` 把实例钉住，或把它放到状态容器里。
+    每次都被重置回初始值。用 ``use_memo`` / ``use_ref`` 把实例钉住，或把它放到状态容器里。
 
 设计取舍（改样式前先读）::
 
@@ -468,10 +468,9 @@ class Menu:
         """
         item = self._item_of(key)
         if item is None or item.disabled or not item.children:
-            return  # 禁用的父项、叶子、或键根本不存在
+            return
         trail = find_path(self.items, self.selected_key)
         if key in self._effective_expanded(trail):
-            # 收起：确认它真的从展开集合里去掉，并（若它是选中项的祖先）记账
             merged = tuple(k for k in dict.fromkeys(self.expanded_keys) if k != key)
             keep = set(self._suppressed)
             if key in trail[:-1]:
@@ -603,7 +602,6 @@ class Menu:
         expanded = self._effective_expanded(path)
         rows = visible_rows(self.items, expanded, collapsed=self.collapsed)
         ancestors = set(path[:-1])
-        # 分组标题的挂载点一次算清（原先每行回扫一遍顶层，行数 × 项数）
         group_starts = {} if self.collapsed else self._group_starts()
         body: list[ft.Control] = []
 

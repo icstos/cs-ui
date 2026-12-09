@@ -202,7 +202,6 @@ class BarChart(ftc.BarChart):
 
     @staticmethod
     def _auto_rod_width(group_count: int, series_count: int) -> int:
-        """根据数据量自适应计算柱体宽度。"""
         if group_count <= 0:
             return 22
         lane = 520 / group_count
@@ -228,9 +227,7 @@ class BarChart(ftc.BarChart):
         rounded: bool,
         label: str,
     ) -> ftc.BarChartRod:
-        """构建单个柱体。
-
-        圆角加在「看得见的那一端」：正值柱在顶部、负值柱在底部；堆叠时只有最外层
+        """圆角加在「看得见的那一端」：正值柱在顶部、负值柱在底部；堆叠时只有最外层
         那段露出来，中间段保持直角。
         """
         if rounded:

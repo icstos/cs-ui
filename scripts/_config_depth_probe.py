@@ -77,7 +77,6 @@ class Tracker:
         if self.cycle is None:
             # 只在**首次**发现重复时记录：那一刻的链路就是最短的那个环；
             # 之后再发现重复只会拿到同一个环的更长绕法。
-            # 从近到远找，取最近的一个同 id 祖先。
             for i in range(len(self.stack) - 2, -1, -1):
                 if self.stack[i][1] == id(item):
                     self.cycle = [f"{n}#{o}" for n, o in self.stack[i:]]

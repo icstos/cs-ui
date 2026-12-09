@@ -93,7 +93,6 @@ def first_sentence(text: str | None, limit: int = SUMMARY_CHARS) -> str:
         return ""
     text = _RST_ROLE_RE.sub(r"`\1`", text.strip())
     head = text.split("\n\n", 1)[0].strip()
-    # 一句结束：中文句号 / 英文句点+空格
     for sep in ("。", ". "):
         idx = head.find(sep)
         if 0 < idx < limit:

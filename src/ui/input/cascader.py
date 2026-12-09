@@ -410,11 +410,7 @@ class Cascader(PanelField, Label):
         return self.clearable and not self.disabled and has_value
 
     def get_checked_nodes(self, leaf_only: bool = False) -> list[CascaderNode]:
-        """当前选中的节点列表（多选取勾选集，单选取 0/1 个）。
-
-        Args:
-            leaf_only: 只要叶子节点。
-        """
+        """当前选中的节点列表（多选取勾选集，单选取 0/1 个）；``leaf_only`` 只要叶子。"""
         if self.multiple:
             paths = self._checked_paths()
         else:

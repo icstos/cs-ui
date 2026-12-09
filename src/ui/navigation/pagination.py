@@ -43,7 +43,7 @@ __all__ = ["Pagination", "PaginationState", "get_center_pages"]
 _log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
-# 尺寸：控件基线取本框架的 36（见模块文档第 5 条）
+# 尺寸：控件基线取本框架的 36
 # ---------------------------------------------------------------------------
 BTN = 32  # 页码 / 翻页按钮边长
 BTN_RADIUS = RADIUS["sm"]  # 4px
@@ -343,11 +343,11 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
 @ft.observable
 @dataclass
 class PaginationState:
-    sum_data_nums: int = 0  # 总数据条数
-    on_change_page: Callable[[int], None] | None = None  # 页码变更回调
-    on_change_per_page_nums: Callable[[int], None] | None = None  # 每页条数变更回调
-    data_per_page_nums: int = 10  # 每页数据条数
-    current_page: int = 1  # 当前页码
+    sum_data_nums: int = 0
+    on_change_page: Callable[[int], None] | None = None
+    on_change_per_page_nums: Callable[[int], None] | None = None
+    data_per_page_nums: int = 10
+    current_page: int = 1
     #: 数据单位。留空表示跟随界面语言（"项 / 項 / items"），
     #: 需要"条 / 行 / 人"这类业务量词时再显式传。
     data_unit: str = ""

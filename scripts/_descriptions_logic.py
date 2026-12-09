@@ -189,7 +189,7 @@ check("非法档位兜底 default", Descriptions(size="huge")._pad_h, 12)
 check("字典入参", Descriptions(items=[{"label": "a", "value": "b"}])._items[0].value, "b")
 check("二元组入参", Descriptions(items=[("a", "b")])._items[0].label, "a")
 # 空数据**不再**缩成空容器：整块塌成 0 高时，调用方会以为组件没渲染出来。
-# 现在的行为是留一行「暂无数据」占位 —— 断言就照着这个行为写。
+# 现在的行为是留一行「暂无数据」占位。
 _empty = Descriptions()
 check("空数据 → 一块占位行", type(_empty.content).__name__, "Column")
 check("空数据 → 占位行里有文案", len(_empty.content.controls), 1)

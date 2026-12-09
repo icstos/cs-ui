@@ -71,7 +71,5 @@ DISCLOSURE: ft.IconData = ft.Icons.CHEVRON_RIGHT
 CLOSE: ft.IconData = ft.Icons.CLOSE
 #: 清空输入（X，与 CLOSE 同形；单独命名是为了让"清空"能被搜到）
 CLEAR: ft.IconData = ft.Icons.CLOSE
-#: 搜索
 SEARCH: ft.IconData = ft.Icons.SEARCH
-#: 勾选 / 已选
 CHECK: ft.IconData = ft.Icons.CHECK

@@ -133,7 +133,7 @@ _PALETTE_ROOTS = (
 #: ``bgcolor``，不在这里一刀切。
 _ABSOLUTE_COLORS = ("BLACK", "WHITE")
 
-#: 走 2px 步进时允许的偶数留白（4px 网格以下的紧凑间距）。
+#: 审计规则全集，也是 ``--rule`` 的可选值。
 _RULES = (
     "裸色值",
     "字号",
@@ -374,7 +374,7 @@ def _audit_module(path: Path, rel: str, allowed: set[str]) -> list[Violation]:
 
 
 def audit(*, rules: Iterable[str] | None = None) -> list[Violation]:
-    """扫描 ``src/ui`` 下所有组件模块，返回违规清单（按文件、行号排序）。"""
+    """扫描 ``src/ui`` 下所有组件模块，返回违规清单。"""
     wanted = set(rules) if rules else set(_RULES)
     found: list[Violation] = []
     for path in sorted(SRC.joinpath("ui").rglob("*.py")):

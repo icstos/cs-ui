@@ -87,13 +87,12 @@ def NotFoundView():
 class App:
     """应用骨架：起页面、铺主题、挂路由。
 
+    ``host`` / ``port`` / ``view`` / ``assets_dir`` / ``upload_dir`` /
+    ``web_renderer`` / ``route_url_strategy`` / ``no_cdn`` / ``export_asgi_app``
+    原样透传给 ``ft.run``。
+
     Args:
         name: 窗口标题，同时作为 ``ft.run(name=...)`` 的值。
-        host / port: Web 视图下的监听地址与端口。
-        view: ``ft.AppView.FLET_APP``（桌面）等。
-        assets_dir: 静态资源目录。
-        upload_dir: 上传落盘目录。
-        web_renderer / route_url_strategy / no_cdn / export_asgi_app: 原样透传给 ``ft.run``。
         with_auto_routing: 是否扫描 ``views/`` 目录自动收集 ``ft.Route``。
     """
 

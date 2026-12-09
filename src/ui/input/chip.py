@@ -46,24 +46,13 @@ class Chip(Label):
     on_change: Callable | None = None
 
     def _on_change(self, option: str, selected: bool, e) -> None:
-        """芯片选择状态变化时的回调。
-
-        子类可重写此方法以处理自定义逻辑。
-
-        Args:
-            option: 被点击的选项文本。
-            selected: 该选项被点击后的选中状态。
-        """
+        """芯片选择状态变化时的回调；子类可重写以处理自定义逻辑。"""
         if self.on_change:
             self.on_change(e)
 
     @ft.component
     def ui(self):
-        """构建 Chip 组件的 UI。
-
-        Returns:
-            ft.Control: 包含所有 Chip 控件的行或列布局。
-        """
+        """构建 Chip 组件的 UI。"""
         chips: list[ft.Control] = []
 
         for option in self.options:
@@ -77,11 +66,6 @@ class Chip(Label):
                 """为每个 chip 创建闭包捕获当前选项值。"""
 
                 def _on_click(e=None) -> None:
-                    """芯片点击事件处理。
-
-                    Args:
-                        e: flet 事件对象（可选）。
-                    """
                     if self.multi_select:
                         if opt in self.selected_values:
                             self.selected_values = [

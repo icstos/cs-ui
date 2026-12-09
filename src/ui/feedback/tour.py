@@ -246,10 +246,6 @@ def place_tooltip(
         placement: 期望方位，``top`` / ``bottom`` / ``left`` / ``right``。
         width: 卡片宽（已按页面宽度收敛）。
         height: 卡片高；未知时用 :data:`TIP_GUESS` 估算。
-        page_w: 页面宽。
-        page_h: 页面高。
-        gap: 卡片与锚点的间距。
-        margin: 卡片与页面边缘的最小距离。
 
     Returns:
         卡片矩形与箭头中心。放不下时翻到对侧；两侧都放不下时选空间更大的

@@ -119,7 +119,7 @@ class ThemeState:
     到底跟谁走"变得难查。
     """
 
-    mode: str = "system"  # system / light / dark
+    mode: str = "system"
     primary: str = PRIMARY_SEEDS["blue"]  # 品牌色（palette 由它算出整套色板）
     #: 表面策略：``neutral``（Flet 1.1 默认）/ ``tonal``（旧的着色表面）。
     #: 放在状态里而不是写成常量，是因为"换一种表面"和"换主色"是同一类决定 ——
@@ -449,7 +449,7 @@ def apply_theme(
     平台字体配置也在这里一并选择：中文回退字体与主题、文本样式使用同一配置。
     """
     st = state or _state
-    # 先记录当前平台，再建主题，保证 Theme 与各文本样式使用同一组系统字体。
+    # 字体要先定：Theme 与各文本样式必须共用同一组系统字体，否则一半会退回系统默认。
     fonts.apply_fonts(page, st.font_family)
     page.theme = build_theme(st, "light")
     page.dark_theme = build_theme(st, "dark")

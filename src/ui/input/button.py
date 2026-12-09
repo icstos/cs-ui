@@ -95,13 +95,6 @@ def _merge_states(value, defaults: dict[ft.ControlState, str]):
     传单值时视作 DEFAULT/HOVERED/PRESSED 三态取同一个颜色（悬停反馈仍由
     overlay_color 提供），DISABLED 保留默认灰；传字典时逐键覆盖。
     这样调用方定制配色时不会因为预设色板被强制写回而出现「白底白字」。
-
-    Args:
-        value: 调用方给的状态值（None / 单值 / 状态字典）。
-        defaults: 组件预设的状态表。
-
-    Returns:
-        合并后的状态表。
     """
     merged = dict(defaults)
     if value is None:

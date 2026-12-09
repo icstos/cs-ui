@@ -85,7 +85,6 @@ class Message:
         width: 卡片宽度，默认 :data:`WIDTH`；窗口更窄时按可用宽度收缩。
         offset: 距窗口顶部的距离；``None`` 用该位置的默认值 20。
             **同位置的提示共用第一次的取值**。
-        on_close: 消失后的回调。
     """
 
     def __init__(
