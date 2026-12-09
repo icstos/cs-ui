@@ -172,6 +172,11 @@ check("枚举成员搜索排序（前缀优先）", api_store.search_enum_member
 check("枚举成员存在性", api_store.enum_has_member("StyleType", "primary"), True)
 check("枚举成员不存在性", api_store.enum_has_member("StyleType", "NOPE"), False)
 
+# 拼错的符号一次给出候选，省掉「先 search 再 get」的第二次调用
+check_true("拼错给 did_you_mean 候选", "Button" in [h["name"] for h in api_store.suggest("Buton")])
+enum_query = api_store.get("StyleType", query="P")
+check_true("枚举查询带真实成员值（不必再查一次）", all(m["value"] for m in enum_query["members"]))
+
 print()
 print("=== 文本渲染 ===")
 text = render_text(api_store.get("Button"))
@@ -234,6 +239,7 @@ page_slice = examples.get("test_form/App", start_line=1, max_lines=20)
 check_true("示例支持分页读", page_slice["total_lines"] > 20 and len(page_slice["code"].splitlines()) <= 20)
 check_true("用法回填存在", bool(examples.usage.get("SelectBox")))
 check("未知示例给候选列表", "error" in examples.get("nope/nothing"), True)
+check_true("示例不再携带内部 tags/count 字段", all("tags" not in e and "count" not in e for e in examples.all()))
 
 docs = DocsIndex()
 sections = {s["location"] for s in docs.all()}

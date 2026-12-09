@@ -176,8 +176,6 @@ def build(root: Path, known_names: set[str]) -> dict[str, Any]:
                     "summary": _first_line(docstring),
                     "docstring": docstring,
                     "components": unique_called,
-                    "tags": [c.lower() for c in unique_called][:20],
-                    "count": len(called),
                     "code": code,
                 }
             )
@@ -220,8 +218,6 @@ def build(root: Path, known_names: set[str]) -> dict[str, Any]:
                     "components": sorted(
                         {n for n in _called_names(tree) if n in known_names}
                     )[:20],
-                    "tags": [],
-                    "count": 0,
                     "code": source,
                 }
             )

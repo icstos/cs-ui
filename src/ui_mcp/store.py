@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from typing import Any
@@ -242,6 +243,7 @@ class ApiStore:
         self._data = data
         self._by_name: dict[str, list[tuple[str, dict[str, Any]]]] | None = None
         self._ancestors: dict[str, dict[str, Any]] | None = None
+        self._items: list[dict[str, Any]] | None = None
 
     # -- 加载 ---------------------------------------------------------
 
@@ -333,25 +335,38 @@ class ApiStore:
                 break
         return out
 
-    def search(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
-        items = []
-        for bucket in _BUCKETS:
-            for entry in self.entries(bucket):
-                item = dict(entry)
-                item["_bucket"] = bucket
-                props = entry.get("properties") or []
-                item["property_names"] = " ".join(p.get("name", "") for p in props)
-                item["demo_sections"] = " ".join(entry.get("demo_sections") or [])
-                # 别名既要参与打分（拼成串），又要留原件供精确命中加分
-                item["raw_aliases"] = entry.get("aliases") or []
-                item["aliases"] = " ".join(item["raw_aliases"])
-                item["snippets"] = " ".join(
-                    site.get("snippet", "") for site in entry.get("usage_sites") or []
-                )
-                items.append(item)
+    def _search_items(self) -> list[dict[str, Any]]:
+        """检索用的增强条目：拼好参与打分的字段，整个进程只做一次。
 
-        # 精确命中名字/别名时给硬加分：搜"按钮"必须先把 Button 顶上来，
-        # 而不是某个恰好 docstring 里写了"分页按钮"的辅助函数。
+        每次查询都复制 400 多个条目、重新拼 property/snippet 串，是纯浪费 ——
+        这些字段在只读索引上不会变。
+        """
+        if self._items is None:
+            items = []
+            for bucket in _BUCKETS:
+                for entry in self.entries(bucket):
+                    props = entry.get("properties") or []
+                    aliases = entry.get("aliases") or []
+                    items.append(
+                        entry
+                        | {
+                            "property_names": " ".join(
+                                p.get("name", "") for p in props
+                            ),
+                            "demo_sections": " ".join(entry.get("demo_sections") or []),
+                            # 别名既参与打分（拼成串），又留原件供精确命中加分
+                            "raw_aliases": aliases,
+                            "aliases": " ".join(aliases),
+                            "snippets": " ".join(
+                                site.get("snippet", "")
+                                for site in entry.get("usage_sites") or []
+                            ),
+                        }
+                    )
+            self._items = items
+        return self._items
+
+    def search(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
         wanted = query.strip().lower()
 
         def boost(entry: dict[str, Any]) -> float:
@@ -363,7 +378,7 @@ class ApiStore:
             return 0.0
 
         hits = []
-        for entry in items:
+        for entry in self._search_items():
             base = score(query, entry, _SEARCH_WEIGHTS)
             if base <= 0:
                 continue
@@ -378,10 +393,37 @@ class ApiStore:
                 "summary": e.get("summary") or "",
                 "aliases": e["raw_aliases"][:4],
                 "internal": bool(e.get("internal")),
-                "score": round(score_value, 2),
             }
-            for score_value, e in hits[:limit]
+            for _, e in hits[:limit]
         ]
+
+    def suggest(self, name: str, limit: int = 3) -> list[dict[str, Any]]:
+        """名字没命中时的候选：先按检索打分，再补拼写相近的名字。"""
+        out = self.search(name, limit=limit)
+        if len(out) >= limit:
+            return out
+        known = {item["name"] for item in out}
+        pool = [e for bucket in _BUCKETS for e in self.entries(bucket)]
+        for close in difflib.get_close_matches(
+            name, [e["name"] for e in pool], n=limit, cutoff=0.6
+        ):
+            if len(out) >= limit:
+                break
+            if close in known:
+                continue
+            entry = next(e for e in pool if e["name"] == close)
+            out.append(
+                {
+                    "name": entry["name"],
+                    "kind": entry.get("kind"),
+                    "pattern": entry.get("pattern"),
+                    "module": entry.get("module"),
+                    "summary": entry.get("summary") or "",
+                    "aliases": (entry.get("aliases") or [])[:4],
+                    "internal": bool(entry.get("internal")),
+                }
+            )
+        return out
 
     # -- 单点查询 -----------------------------------------------------
 
@@ -428,6 +470,7 @@ class ApiStore:
             if member or query:
                 term = member or query or ""
                 matches = self.search_enum_members(hit["name"], term, limit=20)
+                values = {m["name"]: m.get("value") for m in hit.get("members") or []}
                 return {
                     "name": hit["name"],
                     "kind": "enum",
@@ -436,7 +479,8 @@ class ApiStore:
                         if matches
                         else f"{hit['name']} 没有匹配 '{term}' 的成员"
                     ),
-                    "members": [{"name": m, "value": None} for m in matches],
+                    # 带上取值：否则还要再调一次 get_enum 才能写代码
+                    "members": [{"name": m, "value": values.get(m)} for m in matches],
                 }
             return hit
 

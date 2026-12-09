@@ -13,7 +13,7 @@ guide（经验条款）          UI_MCP_ENABLE_GUIDE        on
 ======================  =========================  ======
 
 分组的理由是**上下文预算**：每个工具的 schema 都要进系统提示词。默认全开是因为
-cs-ui 只有 12 个工具（flet-mcp 1.1 是 11 个），装得下；真要瘦身就关掉 icons/docs。
+cs-ui 只有 10 个工具（flet-mcp 1.1 是 11 个），装得下；真要瘦身就关掉 icons/docs。
 
 大小预算：单次响应控制在 ~2 万字符内。超长的示例/文档段会截断并给下钻提示 ——
 工具输出会进对话历史，每次调用都要重付 token。
@@ -68,7 +68,8 @@ mcp = FastMCP(
         f"{_COUNTS.get('constants', 0)} 个令牌常量，索引 ui {_META.get('version', '?')} / "
         f"flet {_META.get('flet', '?')}；本次启用：{', '.join(_GROUPS)}。\n"
         "工作方式：\n"
-        "1. 心里有名字就先 get_api(name) —— 最便宜的验证，not found 即确定不存在；\n"
+        "1. 心里有名字就先 get_api(name)（支持 'A,B' 逗号批量）—— 最便宜的验证，"
+        "not found 会附 did_you_mean 候选；\n"
         "2. `pattern:` 决定写法：static 直接构造；observable 必须调 .ui()，"
         "且用 state()/use_ref 固定实例；function 直接当控件用；\n"
         "3. 继承成员用 get_api(name, query='on_')；令牌取值用 get_api('SPACE')；\n"
@@ -90,13 +91,38 @@ _docs = DocsIndex()
 
 if _API_ON:
 
+    #: 一次批量查多少个符号：再多输出就超过单次响应预算了。
+    BATCH_LIMIT = 8
+
+    def _get_api_one(
+        name: str,
+        member: str | None = None,
+        query: str | None = None,
+    ) -> dict:
+        """单符号查询；没命中时附上检索与拼写相近的候选。"""
+        result = api_store.get(name, member=member, query=query)
+        if result is not None:
+            return result
+        payload: dict = {"error": f"'{name}' 不存在于 cs-ui 索引里"}
+        suggestions = api_store.suggest(name)
+        if suggestions:
+            payload["did_you_mean"] = render_listing(
+                suggestions, aliases=True
+            ).splitlines()
+        else:
+            payload["hint"] = (
+                "令牌常量（SPACE / RADIUS / FONT_SIZE / BREAKPOINT）也在这里查；"
+                "flet 基类加包名查，如 'flet.Button'。"
+            )
+        return payload
+
     @mcp.tool()
     def get_api(
         name: str,
         member: str | None = None,
         query: str | None = None,
         format: str = "text",
-    ) -> str | dict:
+    ) -> str | dict | list:
         """查 cs-ui 任一符号：组件、数据类、函数组件、hook、枚举、令牌常量、外部基类。
 
         默认返回紧凑文本，一行一个成员：
@@ -114,12 +140,15 @@ if _API_ON:
         收到的类型；`inherited from …` 只给数量，要具体成员用 query= 下钻；
         `real usage —` 是 examples/ 里跑得起来的真实调用。
 
-        下钻 / 过滤：
+        下钻 / 过滤 / 批量：
         * `member="on_click"` —— 单个成员全文与精确类型；
         * `query="label"` —— 名字含该子串的成员（含继承链）；
+        * `name="Button,TextField"` —— 逗号分隔一次验证多个符号
+          （member/query 不可同时用），省掉多轮往返；
         * `get_api("flet.Button")` —— 已索引的外部基类（包名.类名）；
         * `get_api("SPACE")` —— 令牌常量的值直接给出；
-        * `format="json"` —— 结构化 dict。
+        * `format="json"` —— 结构化 dict（批量时是 list）。
+        名字查不到时返回 `did_you_mean` 候选，不用再盲试。
 
         Args:
             name: 符号名，如 "Button"、"SelectBox"、"Table"、"TableState"、
@@ -128,14 +157,35 @@ if _API_ON:
             query: 可选，按成员名子串过滤（含继承）。
             format: "text"（默认）或 "json"。
         """
-        result = api_store.get(name, member=member, query=query)
-        if result is None:
-            return {
-                "error": f"'{name}' 不存在于 cs-ui 索引里",
-                "hint": "名字拼错？先 search_components(query) 找一找；"
-                "令牌常量（SPACE / RADIUS / FONT_SIZE / BREAKPOINT）也在这里查；"
-                "cs-ui 用到的那批 flet 基类可加包名查，如 'flet.Button'。",
-            }
+        names = [part.strip() for part in name.split(",") if part.strip()]
+        if len(names) > 1:
+            if member or query:
+                return {
+                    "error": "逗号批量只用于一次验证多个符号；"
+                    "要看成员请逐个查。"
+                }
+            names = names[:BATCH_LIMIT]
+            if format == "json":
+                return [_get_api_one(item) for item in names]
+            blocks = []
+            for item in names:
+                result = _get_api_one(item)
+                if "error" in result:
+                    line = f"✗ {result['error']}"
+                    candidates = [
+                        suggestion.split(" — ")[0]
+                        for suggestion in result.get("did_you_mean") or []
+                    ]
+                    if candidates:
+                        line += "；候选：" + " | ".join(candidates)
+                    blocks.append(line)
+                else:
+                    blocks.append(render_text(result))
+            return "\n\n".join(blocks)
+
+        result = _get_api_one(
+            names[0] if names else name.strip(), member=member, query=query
+        )
         if "error" in result or format == "json":
             return result
         return render_text(result)
@@ -188,6 +238,9 @@ if _API_ON:
     def get_enum(name: str, query: str | None = None, limit: int = 20) -> dict:
         """查枚举定义与成员取值（StyleType / ButtonShape / ButtonVariant / LayoutType …）。
 
+        `query` 直接承担成员搜索（排序：完全匹配 → 前缀 → 子串），返回带取值的
+        成员；确认某成员是否存在，看 matches 是否非空即可，不必再单独验证。
+
         Args:
             name: 枚举名，如 "StyleType"、"ButtonShape"、"LayoutType"。
             query: 可选，只列名字含该子串的成员。
@@ -196,42 +249,15 @@ if _API_ON:
         enum = api_store.get_enum(name)
         if enum is None:
             return {"error": f"枚举 '{name}' 不存在"}
-        if query:
-            matches = api_store.search_enum_members(name, query, limit=limit)
-            return {
-                "name": enum["name"],
-                "module": enum.get("module"),
-                "matches": matches,
-                "total": len(enum.get("members") or []),
-            }
-        return enum
-
-    @mcp.tool()
-    def search_enum_members(name: str, query: str, limit: int = 10) -> dict:
-        """按名字子串搜枚举成员（排序：完全匹配 → 前缀 → 子串）。
-
-        Args:
-            name: 枚举名。
-            query: 子串，如 "PRIMARY"。
-            limit: 最多返回条数。
-        """
+        if not query:
+            return enum
+        matches = api_store.search_enum_members(name, query, limit=limit)
+        values = {m["name"]: m.get("value") for m in enum.get("members") or []}
         return {
-            "enum": name,
-            "matches": api_store.search_enum_members(name, query, limit=limit),
-        }
-
-    @mcp.tool()
-    def enum_has_member(name: str, member: str) -> dict:
-        """确认枚举成员是否存在（写代码前先验证，比猜省事）。
-
-        Args:
-            name: 枚举名。
-            member: 成员名，如 "PRIMARY"。
-        """
-        return {
-            "enum": name,
-            "member": member,
-            "exists": api_store.enum_has_member(name, member),
+            "name": enum["name"],
+            "module": enum.get("module"),
+            "matches": [{"name": m, "value": values.get(m)} for m in matches],
+            "total": len(enum.get("members") or []),
         }
 
 
@@ -298,19 +324,21 @@ _ICON_SYNONYMS: dict[str, str] = {
     "退出": "logout exit_to_app",
 }
 
-_icon_cache: dict[str, list[str]] = {}
+_icon_cache: dict[str, list[tuple[str, str]]] = {}
 
 #: 图标家族 → flet 枚举属性名。顺序即默认返回顺序（Material 在前）。
 _ICON_FAMILIES: dict[str, str] = {"material": "Icons", "cupertino": "CupertinoIcons"}
 
 
-def _icon_names(family: str) -> list[str]:
+def _icon_names(family: str) -> list[tuple[str, str]]:
+    """``(短名, 大写)`` 对：几千个图标的上档只算一次，查询期只做子串判断。"""
     if family not in _icon_cache:
         try:
             import flet as ft
 
             _icon_cache[family] = [
-                m.name for m in getattr(ft, _ICON_FAMILIES[family], ())
+                (m.name, m.name.upper())
+                for m in getattr(ft, _ICON_FAMILIES[family], ())
             ]
         except Exception:
             _icon_cache[family] = []
@@ -329,13 +357,13 @@ def _search_icons(family: str, query: str, limit: int) -> list[str]:
             terms.extend(mapped.split())
     prefixes = {t.upper() for t in terms if t}
     matched = [
-        name
-        for name in names
-        if any(name.upper() == p or p in name.upper() for p in prefixes)
+        (name, upper)
+        for name, upper in names
+        if any(upper == p or p in upper for p in prefixes)
     ]
 
-    def tier(name: str) -> tuple[int, int, int, str]:
-        upper = name.upper()
+    def tier(pair: tuple[str, str]) -> tuple[int, int, int, str]:
+        name, upper = pair
         rank_ = 0 if upper in prefixes else 1 if any(
             upper.startswith(p + "_") for p in prefixes
         ) else 2
@@ -347,9 +375,9 @@ def _search_icons(family: str, query: str, limit: int) -> list[str]:
     matched.sort(key=tier)
     # Material 的 _OUTLINED/_ROUNDED/_SHARP 只是样式变体：基础名已经命中时
     # 折叠掉，否则 10 个结果位会被同一个图标占满。
-    present = set(matched)
+    present = {name for name, _ in matched}
     collapsed = []
-    for name in matched:
+    for name, _ in matched:
         base = next(
             (name[: -len(s)] for s in ("_OUTLINED", "_ROUNDED", "_SHARP") if name.endswith(s)),
             None,
@@ -369,6 +397,7 @@ if _ICONS_ON:
     ) -> dict:
         """按概念搜图标名（返回可直接用的 ``ft.Icons.XXX`` 形式）。
 
+        用法：``ft.Icon(icon=ft.Icons.XXX, size=18)``。
         支持中文关键词（内置常见概念的映射，如"删除"→ DELETE/delete）。
         Material 的 ``_OUTLINED/_ROUNDED/_SHARP`` 样式变体会折叠成基础名。
 
@@ -387,12 +416,7 @@ if _ICONS_ON:
         ]
         if not icons:
             return {"error": "当前环境没装 flet，或该关键词没有匹配的图标"}
-        return {
-            "query": query,
-            "icons": icons,
-            "note": "用法：ft.Icon(icon=ft.Icons.XXX, size=18)；"
-            "Cupertino 图标用 ft.CupertinoIcons.XXX。",
-        }
+        return {"icons": icons}
 
 
 # ---------------------------------------------------------------------------
@@ -444,6 +468,9 @@ if _EXAMPLES_ON:
             max_lines: 本次最多返回多少行。
         """
         result = _examples.get(example_id, start_line=start_line, max_lines=max_lines)
+        # docstring 在 code 里原文重复；tags/count 是建索引的内部字段 —— 都不外发
+        for key in ("docstring", "tags", "count"):
+            result.pop(key, None)
         code = result.get("code")
         if isinstance(code, str) and len(code) > EXAMPLES_BUDGET and not start_line:
             lines = code.splitlines()
