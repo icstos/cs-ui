@@ -167,6 +167,7 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("dir_picker", "DirPicker 目录选择", "ui.input.file_picker"),
         ("file_saver", "FileSaver 文件保存", "ui.input.file_picker"),
         ("image_picker", "ImagePicker 图片选择", "ui.input.image_picker"),
+        ("code_editor", "CodeEditor 代码编辑", "ui.input.code"),
     ),
     _make(
         "feedback",
@@ -191,6 +192,9 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("image_grid_view", "ImageGridView 图片网格", "ui.display.image_gridview"),
         ("tree", "Tree 树", "ui.display.tree"),
         ("log_container", "LogContainer 日志容器", "ui.display.log_container"),
+        ("code", "Code 代码块", "ui.input.code"),
+        ("json", "Json JSON 查看器", "ui.input.code"),
+        ("code_view", "CodeView 源码面板", "ui.input.code"),
     ),
     _make(
         "charts",

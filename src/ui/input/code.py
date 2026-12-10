@@ -1,0 +1,1377 @@
+"""代码类组件 (Code / Json / CodeEditor / CodeView) —— 纯 Flet 实现。
+
+四个组件共用一套内核：:func:`CodeEditor` 负责「高亮浏览 + 原生编辑」双态，
+:func:`Code` 是它的只读封装，:func:`Json` 再固定 JSON 语言与行号默认值，
+:func:`CodeView` 在最外面加一层「效果 + 可折叠源码 + 一键复制」。不依赖
+``flet-code-editor``：Flet 原生 ``TextField`` 提供光标 / 选区 / IME / 撤销，
+高亮层是一组 ``TextSpan``，二者叠在同一个 ``Stack`` 里。
+
+三条实测约束（改前先读，逐条都有真机探针背景）：
+
+1. **叠层必须同度量**：字体族 / 字号 / 行高 / 字距四项在高亮层与编辑层显式同值，
+   并给编辑框 ``force_strut_height=False`` 的 strut。否则含中文或 emoji 的行
+   会让两层行盒差 1px，光标逐行上飘。
+2. **客户端手里的文本优先**：Flet 把 Dart 上报的属性写回上一次渲染的控件对象，
+   所以「是否下发 value」必须看文档文本是否等于我们最后确知客户端持有的文本。
+   连打回车时若拿旧文档回灌，光标会跳到文末并吞掉输入。
+3. **监听器包住整个正文**：``KeyboardListener`` 只给自己松约束，包在编辑框外面
+   会让多行 TextField 缩到 intrinsic width、折行提前。放在 ``Stack`` 外层才对。
+
+组件同时面向三种读者：
+
+* 用户：等宽字体、行号、语法色、Tab 缩进、复制反馈，都是桌面编辑器的直觉；
+* 开发：所有回调沿用 Flet 事件签名，值始终从 ``event.control.value`` 取；
+* Agent：``SPECS`` 是四份可机读说明，``CodePalette`` / ``CodeLineDecor`` 的
+  字段就是全部可配置项，没有藏在闭包里的魔数。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import Callable, Sequence
+
+import flet as ft
+
+from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.i18n import register_messages, use_t
+from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
+from ui.layout.expander import Expander
+
+from ._code_text import (
+    COMMON_LANGUAGES,
+    LINE_HEIGHT,
+    CodeHeader,
+    CodeLanguage,
+    CodeLineDecor,
+    CodePalette,
+    CodeTextLayout,
+    CodeTheme,
+    GutterStyle,
+    apply_indent,
+    caret_offset_in_code,
+    edit_strut,
+    emphasize_spec,
+    highlight_lines,
+    lang_display,
+    lang_entries,
+    measure_mono_width,
+    span_style,
+)
+
+__all__ = [
+    "CODE_SPEC",
+    "EDITOR_SPEC",
+    "JSON_SPEC",
+    "SPECS",
+    "VIEW_SPEC",
+    "Code",
+    "CodeEditor",
+    "CodeHeader",
+    "CodeLanguage",
+    "CodeLineDecor",
+    "CodePalette",
+    "CodeTextLayout",
+    "CodeTheme",
+    "CodeView",
+    "GutterStyle",
+    "Json",
+]
+
+_log = logging.getLogger(__name__)
+
+# 三语文案随模块注册：顶部行的语言 / 行数 / 折叠 / 复制，以及 CodeView 的折叠标题。
+# 缺翻译时 i18n 会回退，不会把键名显示给用户，也不会因为没装 I18nProvider 就抛异常。
+for _code, _messages in (
+    (
+        "zh-CN",
+        {
+            "ui.code.copy": "复制代码",
+            "ui.code.copied": "已复制",
+            "ui.code.select_language": "选择代码语言",
+            "ui.code.fold": "折叠",
+            "ui.code.unfold": "展开",
+            "ui.code.lines": "{n} 行",
+            "ui.code.view_source": "查看代码",
+        },
+    ),
+    (
+        "zh-TW",
+        {
+            "ui.code.copy": "複製程式碼",
+            "ui.code.copied": "已複製",
+            "ui.code.select_language": "選擇程式語言",
+            "ui.code.fold": "摺疊",
+            "ui.code.unfold": "展開",
+            "ui.code.lines": "{n} 行",
+            "ui.code.view_source": "查看程式碼",
+        },
+    ),
+    (
+        "en-US",
+        {
+            "ui.code.copy": "Copy code",
+            "ui.code.copied": "Copied",
+            "ui.code.select_language": "Select language",
+            "ui.code.fold": "Collapse",
+            "ui.code.unfold": "Expand",
+            "ui.code.lines": "{n} lines",
+            "ui.code.view_source": "View code",
+        },
+    ),
+):
+    register_messages(_code, _messages)
+del _code, _messages
+
+# 紧凑头部/代码窗格的几何 token（与项目其他工具栏同一套 4px 网格）。
+_HEADER_H = 22.0
+_GAP_XS = 2.0
+_GAP_SM = 4.0
+_GAP_MD = 6.0
+_GAP_LG = 8.0
+_EDIT_MIN_WIDTH = 420.0
+_PLAIN_SIMPLE_EDIT_LINES = 80
+# 短代码块的最小高度：空内容时不能塌成一条线。
+_MIN_CODE_HEIGHT = 44
+_MIN_EDITOR_HEIGHT = 140
+
+# 语言/主题枚举与文档标签共用一份数据（cs-code 的四份 Spec 搬过来后不重复维护）。
+_LANGUAGE_LABELS = dict(COMMON_LANGUAGES)
+
+
+def _is_dark() -> bool:
+    """当前是否暗色主题；无页面上下文（离线渲染/测试）时按浅色处理。"""
+    try:
+        page = ft.context.page
+    except Exception:  # noqa: BLE001 - 仅无上下文的离线渲染（无页面即非暗色）
+        return False
+    return page is not None and page.theme_mode == ft.ThemeMode.DARK
+
+
+def _only_border(**sides: ft.BorderSide | None) -> ft.Border:
+    """只画指定的边；未指定的填 ``BorderSide.none``，不改变盒子宽度。"""
+    keys = ("left", "top", "right", "bottom")
+    return ft.Border(**{k: sides.get(k) or ft.BorderSide.none() for k in keys})
+
+
+def uses_simple_edit(is_plain_doc: bool, line_count: int) -> bool:
+    """整篇纯文本大文件在编辑态是否改用「单层可见编辑框」。
+
+    叠层每次击键都要逐行重建高亮（约 0.8ms/行），1000 行就是 ~0.8s/键。
+    超过阈值后让 Flutter 自己排版可见文字，击键成本与行数无关；代价是
+    编辑期间没有语法高亮与行号，退出编辑立即恢复。
+    """
+    return bool(is_plain_doc) and line_count > _PLAIN_SIMPLE_EDIT_LINES
+
+
+# ---------------------------------------------------------------------------
+# 顶部行：语言 / 行数 / 复制 / 折叠
+# ---------------------------------------------------------------------------
+def _build_header(
+    cfg: CodeHeader,
+    palette: CodePalette,
+    tr,
+    *,
+    font_family: str | None = None,
+    copied: bool = False,
+    on_copy=None,
+) -> ft.Control:
+    """把 :class:`CodeHeader` 配置渲染成紧凑工具栏（纯函数，不含状态）。
+
+    几何刻意与正文同一套 token：行高 ``_HEADER_H``、间距 ``_GAP_SM``、圆角
+    ``RADIUS["xs"]``，图标按钮是固定见方的 ``Container`` 而不是 ``IconButton``
+    （后者固有 40px，会把硬锁的行高顶大并静默裁切，真机探针已验证）。
+
+    ``copied`` / ``on_copy`` 由调用方（:func:`CodeEditor`）注入：它把宿主回调与
+    组件内置剪贴板合并成一个可点入口。语言选择器恒在——它同时是"当前语言"的
+    展示位，选中态本身就是信息；没有 ``on_change_language`` 时菜单项不挂回调
+    （只读展示）。折叠只有宿主给了 ``on_toggle_collapse`` 才画，避免假入口。
+    文案优先取宿主覆盖值，否则走 i18n——两条路径都不是硬编码中文，切语言即时生效。
+    """
+    fg = cfg.fg or palette.fg
+    muted = cfg.muted or palette.muted
+
+    def _icon_button(
+        icon: str,
+        tooltip: str,
+        color: str,
+        on_click,
+        *,
+        bgcolor: str | None = None,
+    ) -> ft.Control:
+        return ft.Container(
+            width=_HEADER_H,
+            height=_HEADER_H,
+            border_radius=RADIUS["xs"],
+            bgcolor=bgcolor,
+            alignment=ft.Alignment.CENTER,
+            ink=True,
+            tooltip=tooltip,
+            on_click=lambda e: on_click(),
+            content=ft.Icon(icon, size=ICON_SIZE["sm"], color=color),
+        )
+
+    controls: list[ft.Control] = []
+    if cfg.on_toggle_collapse is not None:
+        controls.append(
+            _icon_button(
+                ft.Icons.EXPAND_MORE if cfg.collapsed else ft.Icons.EXPAND_LESS,
+                (cfg.unfold_label or tr("ui.code.unfold"))
+                if cfg.collapsed
+                else (cfg.fold_label or tr("ui.code.fold")),
+                muted,
+                cfg.on_toggle_collapse,
+            )
+        )
+
+    lang_text = ft.Text(
+        value=lang_display(cfg.language),
+        size=FONT_SIZE["small"],
+        color=fg,
+        font_family=font_family,
+        max_lines=1,
+        overflow=ft.TextOverflow.ELLIPSIS,
+    )
+    entries = cfg.langs if cfg.langs is not None else lang_entries(cfg.language)
+    change_lang = cfg.on_change_language
+
+    def _lang_click(e, key: str) -> None:
+        if change_lang is not None:
+            change_lang(key)
+
+    controls.append(
+        ft.PopupMenuButton(
+            height=_HEADER_H,
+            padding=ft.Padding.symmetric(horizontal=_GAP_SM, vertical=0),
+            tooltip=cfg.select_language_label or tr("ui.code.select_language"),
+            menu_position=ft.PopupMenuPosition.UNDER,
+            shape=ft.RoundedRectangleBorder(radius=RADIUS["md"]),
+            style=ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=RADIUS["xs"]),
+                padding=ft.Padding.all(0),
+                bgcolor=ft.Colors.with_opacity(0.05, fg),
+                overlay_color=ft.Colors.with_opacity(0.10, fg),
+            ),
+            content=ft.Row(
+                controls=[
+                    lang_text,
+                    ft.Icon(
+                        ft.Icons.ARROW_DROP_DOWN, size=ICON_SIZE["sm"], color=muted
+                    ),
+                ],
+                spacing=1,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            items=[
+                ft.PopupMenuItem(
+                    height=28,
+                    content=ft.Text(
+                        value=text, size=FONT_SIZE["small"], font_family=font_family
+                    ),
+                    checked=key == cfg.language,
+                    on_click=(lambda e, k=key: _lang_click(e, k)),
+                )
+                for key, text in entries
+            ],
+        )
+    )
+
+    controls.append(ft.Container(expand=True))
+
+    if cfg.line_count > 0:
+        controls.append(
+            ft.Text(
+                value=(cfg.lines_label or tr("ui.code.lines")).format(n=cfg.line_count),
+                size=FONT_SIZE["caption"],
+                color=muted,
+                font_family=font_family,
+            )
+        )
+
+    if on_copy is not None:
+        copied_color = semantic_text("success")
+        controls.append(
+            _icon_button(
+                ft.Icons.CHECK if copied else ft.Icons.CONTENT_COPY,
+                (cfg.copied_label or tr("ui.code.copied"))
+                if copied
+                else (cfg.copy_label or tr("ui.code.copy")),
+                copied_color if copied else muted,
+                on_copy,
+                bgcolor=ft.Colors.with_opacity(0.14, copied_color) if copied else None,
+            )
+        )
+
+    return ft.Container(
+        content=ft.Row(
+            controls=controls,
+            spacing=_GAP_SM,
+            height=_HEADER_H,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        padding=ft.Padding.only(left=_GAP_MD, right=_GAP_MD),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 主组件
+# ---------------------------------------------------------------------------
+def CodeEditor(
+    value: str = "",
+    *,
+    language: str | CodeLanguage = "",
+    segments: Sequence[Sequence[tuple[str, str]]] | None = None,
+    palette: CodePalette | None = None,
+    shadow: list[ft.BoxShadow] | None = None,
+    font_family: str | None = None,
+    font_size: float = FONT_SIZE["small"],
+    line_height: float = LINE_HEIGHT,
+    word_wrap: bool = True,
+    content_width: float | None = None,
+    width: float | None = None,
+    height: int | None = None,
+    min_height: int | None = None,
+    padding: ft.PaddingValue | None = None,
+    read_only: bool = False,
+    gutter_style: GutterStyle | None = None,
+    collapsed: bool = False,
+    collapsed_content: ft.Control | None = None,
+    header: CodeHeader | ft.Control | None = None,
+    card: bool = True,
+    divider: bool = True,
+    selected: bool = False,
+    decor: CodeLineDecor | None = None,
+    layout: CodeTextLayout | None = None,
+    simple_edit: bool = False,
+    edit_request: int = 0,
+    edit_request_offset: int | None = None,
+    on_edit_request_consumed: Callable[[int], None] | None = None,
+    on_change: Callable[[str], None] | None = None,
+    on_focus: Callable[[ft.ControlEvent], None] | None = None,
+    on_blur: Callable[[], None] | None = None,
+    on_selection_change: Callable[[ft.Event], None] | None = None,
+    field_ref: ft.Ref | None = None,
+    key: str | None = None,
+) -> ft.Control:
+    """原生代码编辑框；``read_only=True`` 即为只读代码块的内核。
+
+    Args:
+        value: 源码文本（受控）。
+        language: Pygments 语言标识；``segments`` 给定时优先用预分词结果。
+        segments: ``((文本, 语义类别), …)`` 的逐行结果，行数须与 ``value`` 一致。
+        palette: 语义色与结构色；``None`` 用 M3 角色色。
+        shadow: 卡片阴影；``None`` 不画。
+        font_family / font_size / line_height: 高亮层与编辑层共用的字体度量。
+        word_wrap: 开则按容器宽度折行，关则整块横向滚动。
+        content_width: 父级可用宽度；用于把点击坐标映射为字符偏移。
+        width / height / min_height: 几何；``height`` 给定时正文在框内滚动。
+        padding: 正文内边距；``None`` 表示贴边（编辑器视口场景）。
+        read_only: 只读；仍可选中复制，但不进入编辑态。
+        gutter_style: 行号槽；默认显示行号。
+        collapsed / collapsed_content: 折叠态与预览控件。折叠由宿主控制，内核只在
+            状态切换后卸载正文（用 effect，不在渲染期写状态），保证 hook 次序稳定。
+        header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（语言选择 / 行数 /
+            复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；传
+            ``ft.Control`` 用完全自定义的头部；``None`` 不画。二者都与正文之间
+            画分隔线。
+        card: 是否画卡片底色 / 圆角 / 描边；源码视口场景传 ``False``。
+        divider: 头部与正文之间的 1px 细线。
+        selected: 整块落在向外选区里时逐行铺选中底色。
+        decor: 逐行差异标注（对比视图用），普通场景不用。
+        layout: 可选精确文本度量器（如 HarfBuzz）。
+        simple_edit: 编辑时不叠高亮层（大文件性能分支）。
+        edit_request / edit_request_offset: 外部请求进入编辑态的一次性序号与光标。
+        on_edit_request_consumed: 兑现请求后回报调用方，避免重建时重复消费。
+        on_change: 文本变化，收到纯字符串（与 SearchField 一致）。
+        on_focus / on_blur / on_selection_change: 沿用 Flet 事件签名。
+        field_ref: 外部持有的编辑框引用。
+        key: 编辑框的稳定 key；重渲染时复用控件，不打断 IME 与撤销栈。
+    """
+    p = palette or CodePalette()
+    gut = gutter_style or GutterStyle()
+    dec = decor or CodeLineDecor()
+    dark = _is_dark()
+    tr = use_t()
+
+    # ---- 顶部行状态：内建复制的反馈 ----
+    # 宿主可在 CodeHeader.on_copy 里接自己的剪贴板服务；没给时组件用内置
+    # Clipboard 兜底，这样单独 new 一个 CodeEditor 也有能用的复制按钮。
+    header_copied, set_header_copied = ft.use_state(False)
+    header_clipboard_ref = ft.use_ref(None)
+
+    # ---- 组件内状态 ----
+    # 本地文本缓冲：父组件不一定在每次击键后重渲染（文档是 observable，重渲染
+    # 可能滞后一帧），但编辑框必须立刻拿到刚敲入 / Tab 缩进后的文本。
+    # 判据是「prop 是否变了」：变了就是外部改写（撤销 / 其它视图改文档），覆盖
+    # 本地缓冲；prop 没变则以本地缓冲为准，避免把客户端抢跑的输入推回去。
+    code_ref = ft.use_ref(value or "")
+    prop_ref = ft.use_ref(value or "")
+    # 交互状态用 use_state 驱动重渲染；文本类状态用 ref 存最新值。
+    is_editing, set_editing = ft.use_state(False)
+    edit_focused, set_edit_focused = ft.use_state(False)
+    caret_line, set_caret_line = ft.use_state(-1)
+    tab_epoch, set_tab_epoch = ft.use_state(0)
+    text_epoch_ref = ft.use_ref(0)
+    bump_version, set_bump_version = ft.use_state(0)
+
+    def _bump() -> None:
+        set_bump_version(bump_version + 1)
+
+    text_epoch = text_epoch_ref.current
+    local_field_ref = ft.use_ref(None)
+    caret_ref = ft.use_ref(None)
+    shift_ref = ft.use_ref(False)
+    ctrl_ref = ft.use_ref(False)
+    tab_pending_ref = ft.use_ref(False)
+    pending_caret_ref = ft.use_ref(None)
+    tap_pos_ref = ft.use_ref(None)
+    client_text_ref = ft.use_ref(None)
+
+    incoming = value or ""
+    if prop_ref.current != incoming:
+        prop_ref.current = incoming
+        code_ref.current = incoming
+    code = code_ref.current
+    line_count = max(1, code.count("\n") + 1)
+    digits = len(str(line_count))
+
+    def _consume_edit_request() -> None:
+        """外部（相邻行方向键）请求进入编辑态；只在序号变化时消费一次。"""
+        if not edit_request or read_only:
+            return
+        if on_edit_request_consumed is not None:
+            on_edit_request_consumed(edit_request)
+        if edit_request_offset is not None:
+            off = max(0, min(int(edit_request_offset), len(code)))
+            pending_caret_ref.current = (off, off)
+        _enter_edit()
+
+    ft.use_effect(_consume_edit_request, [edit_request])
+
+    # ---- 几何 ----
+    wrap = bool(word_wrap) and content_width != float("inf")
+    text_h = round(font_size * line_height)
+    # 行号列宽 = 位数 × 单字宽 + 间距；等宽字体下拉丁数字恒 0.5em。
+    gutter_w = gut.width or max(26, round(digits * font_size * 0.5) + _GAP_LG)
+    opacity = 0.18 if dark else 0.04
+    gutter_bg = p.gutter_bg or ft.Colors.with_opacity(opacity, p.fg)
+    border_color = p.border
+    text_area_w: float = (
+        max(1.0, float(content_width) - 2 * _GAP_MD - gutter_w)
+        if wrap and content_width is not None
+        else float("inf")
+    )
+
+    # ============================ 浏览态 ============================
+    def _gutter_cell(
+        n: int,
+        active: bool = False,
+        mark: str | None = None,
+        selected_row: bool = False,
+    ) -> ft.Control:
+        """行号单元格：固定列宽、顶右对齐，行号摘出外层 SelectionArea。"""
+        num_color = p.current_line if active else ft.Colors.with_opacity(0.55, p.muted)
+        bar = dec.mark_colors.get(mark or "", "") if mark else ""
+        return ft.Container(
+            content=ft.Text(
+                value=str(n),
+                size=max(9, round(font_size * 0.78)),
+                color=num_color,
+                font_family=font_family,
+                weight=ft.FontWeight.W_500 if active else ft.FontWeight.NORMAL,
+                text_align=ft.TextAlign.RIGHT,
+                height=text_h,
+                # 自带选区容器 ⇒ 外层拖选不会把行号混进剪贴板。
+                selectable=True,
+                enable_interactive_selection=False,
+            ),
+            width=gutter_w,
+            height=text_h,
+            bgcolor=(
+                ft.Colors.with_opacity(0.26, p.current_line)
+                if active
+                else (None if selected_row else gutter_bg)
+            ),
+            border=_only_border(
+                right=ft.BorderSide(1, border_color),
+                left=ft.BorderSide(3, bar) if bar else None,
+            ),
+            alignment=ft.Alignment.TOP_RIGHT,
+            padding=ft.Padding.only(top=_GAP_SM, right=_GAP_MD),
+        )
+
+    def _nowrap_fill_width() -> float:
+        longest = max(code.split("\n"), key=len, default="")
+        return max(
+            _EDIT_MIN_WIDTH, measure_mono_width(longest, font_size, font_family, layout)
+        )
+
+    def _read_column() -> ft.Control:
+        """高亮正文列：逐逻辑行 TextSpan，折行交给 Flutter。"""
+        active_line = caret_line if is_editing else -1
+        rows: list[ft.Control] = []
+        gap_rows = dec.gap_lines if (dec.gap_lines and not is_editing) else None
+        sel_bg = p.selection if (selected and not is_editing) else ""
+        base_bg = dec.gap_background
+
+        def _gap_row() -> ft.Control:
+            return ft.Container(
+                content=ft.Row(
+                    controls=[
+                        ft.Container(
+                            width=gutter_w,
+                            height=text_h,
+                            bgcolor=gutter_bg,
+                            border=_only_border(right=ft.BorderSide(1, border_color)),
+                        ),
+                        (
+                            ft.Container(height=text_h, expand=True)
+                            if wrap
+                            else ft.Container(height=text_h, width=_nowrap_fill_width())
+                        ),
+                    ],
+                    spacing=_GAP_MD,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                ),
+                bgcolor=base_bg,
+                padding=ft.Padding.only(right=_GAP_MD),
+            )
+
+        def _emit_gaps(after_idx: int) -> None:
+            if not gap_rows:
+                return
+            for _ in range(len(gap_rows.get(after_idx) or ())):
+                rows.append(_gap_row())
+
+        _emit_gaps(-1)
+        lines = (
+            segments if segments is not None else highlight_lines(code, str(language))
+        )
+        for i, spec in enumerate(lines):
+            mark = dec.gutter_marks.get(i)
+            row_bg = dec.backgrounds.get(i, "")
+            ranges = dec.char_ranges.get(i) if mark == "modified" else None
+            emph_bg = ft.Colors.with_opacity(
+                0.30, dec.mark_colors.get(mark or "", p.current_line)
+            )
+            pieces = (
+                emphasize_spec(spec, ranges)
+                if ranges
+                else [(t, k, False) for t, k in spec]
+            )
+            spans = [
+                ft.TextSpan(
+                    text=txt,
+                    style=span_style(
+                        p.color(kind),
+                        font_size,
+                        line_height,
+                        emph_bg if emph else None,
+                        font_family,
+                    ),
+                )
+                for txt, kind, emph in pieces
+                if txt
+            ]
+            if not spans:
+                spans = [
+                    ft.TextSpan(
+                        text=" ",
+                        style=span_style(
+                            p.fg, font_size, line_height, font_family=font_family
+                        ),
+                    )
+                ]
+            rows.append(
+                ft.Container(
+                    content=ft.Row(
+                        controls=[
+                            _gutter_cell(i + 1, i == active_line, mark, bool(sel_bg)),
+                            ft.Text(
+                                spans=spans,
+                                style=span_style(
+                                    p.fg,
+                                    font_size,
+                                    line_height,
+                                    font_family=font_family,
+                                ),
+                                text_align=ft.TextAlign.LEFT,
+                                expand=wrap,
+                                no_wrap=not wrap,
+                            ),
+                        ],
+                        spacing=_GAP_MD,
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                    ),
+                    bgcolor=sel_bg or row_bg or None,
+                    ink=False,
+                    padding=ft.Padding.only(right=_GAP_MD),
+                    on_tap_down=lambda e, i=i: _record_tap(i, e),
+                    on_click=lambda e, i=i: _click_row(i, e),
+                )
+            )
+            _emit_gaps(i)
+        return ft.Column(controls=rows, spacing=0, tight=True)
+
+    def _record_tap(row_idx: int, e) -> None:
+        """只记坐标（TapEvent 才有 local_position），不在此进编辑态。"""
+        pos = getattr(e, "local_position", None)
+        if pos is None:
+            tap_pos_ref.current = None
+            return
+        tap_pos_ref.current = (
+            row_idx,
+            float(getattr(pos, "x", 0.0) or 0.0) - gutter_w - _GAP_MD,
+            float(getattr(pos, "y", 0.0) or 0.0),
+        )
+
+    def _click_row(row_idx: int, e) -> None:
+        """点击某行 → 光标落在点击处，再进入编辑态。"""
+        recorded = tap_pos_ref.current
+        tap_pos_ref.current = None
+        pos = getattr(e, "local_position", None)
+        if pos is not None:
+            x = float(getattr(pos, "x", 0.0) or 0.0) - gutter_w - _GAP_MD
+            y = float(getattr(pos, "y", 0.0) or 0.0)
+        elif recorded is not None and recorded[0] == row_idx:
+            _, x, y = recorded
+        else:
+            _enter_edit()
+            return
+        off = caret_offset_in_code(
+            code,
+            row_idx,
+            x,
+            y,
+            font_size,
+            text_area_w,
+            height=line_height,
+            layout=layout,
+        )
+        pending_caret_ref.current = (off, off)
+        _enter_edit()
+
+    def _build_read_body() -> ft.Control:
+        column = _read_column()
+        if wrap:
+            return column
+        return ft.Row(
+            controls=[column],
+            scroll=ft.ScrollMode.AUTO,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            spacing=_GAP_LG,
+        )
+
+    # ============================ 编辑态 ============================
+    def _caret_logical_line() -> int:
+        caret = caret_ref.current
+        if not caret:
+            return -1
+        base = max(0, min(int(caret[0]), len(code)))
+        return code.count("\n", 0, base)
+
+    def _build_edit_body() -> ft.Control:
+        """高亮层垫底 + 文字透明的原生编辑框叠加。"""
+        visible_edit = simple_edit
+        pending_caret = None
+        if edit_focused:
+            pending_caret = pending_caret_ref.current
+            pending_caret_ref.current = None
+
+        prev_field = local_field_ref.current
+        prev_value = prev_field.value if prev_field is not None else None
+        if prev_value is not None and code == client_text_ref.current:
+            field_value = prev_value
+        else:
+            field_value = code
+            client_text_ref.current = code
+
+        field = ft.TextField(
+            key=key,
+            ref=local_field_ref,
+            value=field_value,
+            selection=(
+                ft.TextSelection(
+                    base_offset=pending_caret[0], extent_offset=pending_caret[1]
+                )
+                if pending_caret is not None
+                else None
+            ),
+            multiline=True,
+            min_lines=line_count,
+            max_lines=None,
+            border=ft.NoInputBorder(),
+            filled=False,
+            bgcolor=ft.Colors.TRANSPARENT,
+            dense=True,
+            text_size=font_size,
+            text_style=ft.TextStyle(
+                font_family=font_family,
+                size=font_size,
+                height=line_height,
+                letter_spacing=0.25,
+                color=p.fg if visible_edit else ft.Colors.TRANSPARENT,
+            ),
+            strut_style=edit_strut(font_size, line_height, font_family),
+            cursor_color=p.cursor,
+            cursor_width=2,
+            selection_color=ft.Colors.with_opacity(0.25, p.selection or p.cursor),
+            content_padding=ft.Padding.only(
+                left=gutter_w + _GAP_MD, right=_GAP_MD, top=0, bottom=0
+            ),
+            on_change=_on_field_change,
+            on_focus=_on_edit_focus,
+            on_blur=lambda e: _exit_edit(),
+            on_selection_change=_remember_caret,
+        )
+        if field_ref is not None:
+            field_ref.current = field
+
+        if wrap:
+            field_layer: ft.Control = ft.Row(
+                controls=[ft.Container(expand=True, content=field)],
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                spacing=_GAP_LG,
+            )
+        else:
+            longest = max(code.split("\n"), key=len, default="")
+            field.width = max(
+                _EDIT_MIN_WIDTH + gutter_w + 2 * _GAP_MD,
+                gutter_w
+                + 2 * _GAP_MD
+                + measure_mono_width(longest, font_size, font_family, layout)
+                + _GAP_MD,
+            )
+            field_layer = ft.Row(
+                controls=[field],
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                spacing=_GAP_LG,
+            )
+
+        if visible_edit:
+            body: ft.Control = field_layer
+            if not wrap:
+                body = ft.Row(
+                    controls=[body],
+                    scroll=ft.ScrollMode.AUTO,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    spacing=_GAP_LG,
+                )
+        else:
+            overlay = ft.Stack(
+                alignment=ft.Alignment.TOP_LEFT,
+                controls=[_read_column(), field_layer],
+            )
+            body = overlay
+            if not wrap:
+                body = ft.Row(
+                    controls=[body],
+                    scroll=ft.ScrollMode.AUTO,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    spacing=_GAP_LG,
+                )
+        return ft.KeyboardListener(
+            content=body,
+            on_key_down=_on_edit_key_down,
+            on_key_up=_on_edit_key_up,
+        )
+
+    # ============================ 交互 ============================
+    def _on_field_change(e) -> None:
+        value_now = e.control.value or ""
+        client_text_ref.current = value_now
+        code_ref.current = value_now
+        text_epoch_ref.current = text_epoch + 1
+        _bump()
+        if on_change is not None:
+            on_change(value_now)
+
+    def _remember_caret(e) -> None:
+        sel = getattr(e, "selection", None)
+        base = int(getattr(sel, "base_offset", 0) or 0)
+        extent = int(getattr(sel, "extent_offset", 0) or 0)
+        caret_ref.current = (base, extent)
+        if base == extent:
+            new_line = _caret_logical_line()
+            if new_line != caret_line:
+                set_caret_line(new_line)
+        if on_selection_change is not None:
+            on_selection_change(e)
+
+    def _current_caret() -> tuple[str, int, int]:
+        text = code
+        caret = caret_ref.current
+        if caret is None:
+            sel = getattr(local_field_ref.current, "selection", None)
+            caret = (
+                int(getattr(sel, "base_offset", 0) or 0),
+                int(getattr(sel, "extent_offset", 0) or 0),
+            )
+        return text, caret[0], caret[1]
+
+    def _on_edit_key_down(e) -> None:
+        key = (getattr(e, "key", "") or "").lower()
+        if key.startswith("shift"):
+            shift_ref.current = True
+            return
+        if key.startswith("control"):
+            ctrl_ref.current = True
+            return
+        if key == "escape":
+            if is_editing:
+                _exit_edit()
+            return
+        if key != "tab" or ctrl_ref.current or not is_editing:
+            return
+        _apply_indent_edit(-1 if shift_ref.current else 1)
+
+    def _on_edit_key_up(e) -> None:
+        key = (getattr(e, "key", "") or "").lower()
+        if key.startswith("shift"):
+            shift_ref.current = False
+        elif key.startswith("control"):
+            ctrl_ref.current = False
+
+    def _apply_indent_edit(direction: int) -> None:
+        """Tab / Shift+Tab 缩进；文本改写会下发，光标随重渲染补发。
+
+        Tab 一定会让 Flutter 把焦点遍历走，所以无论文本是否变化都要走一遍
+        「重渲染 → 收回焦点」；文本无变化时不回调 on_change，避免空撤销条目。
+        """
+        text_now, base, extent = _current_caret()
+        new_value, new_base, new_extent = apply_indent(
+            text_now, base, extent, direction
+        )
+        tab_pending_ref.current = True
+        if new_value != text_now:
+            pending_caret_ref.current = (new_base, new_extent)
+            caret_ref.current = (new_base, new_extent)
+            code_ref.current = new_value
+            if on_change is not None:
+                on_change(new_value)
+        set_tab_epoch(tab_epoch + 1)
+
+    async def _focus_edit_field() -> None:
+        field = local_field_ref.current
+        if is_editing and field is not None:
+            with contextlib.suppress(Exception):
+                await field.focus()
+
+    ft.use_effect(_focus_edit_field, [is_editing, tab_epoch])
+
+    def _on_edit_focus(e) -> None:
+        tab_pending_ref.current = False
+        if not edit_focused:
+            set_edit_focused(True)
+        if on_focus is not None:
+            on_focus(e)
+
+    def _enter_edit() -> None:
+        if read_only:
+            return
+        if not is_editing:
+            caret_ref.current = None
+            shift_ref.current = False
+            ctrl_ref.current = False
+            client_text_ref.current = None
+            set_edit_focused(False)
+            set_caret_line(-1)
+            set_editing(True)
+
+    def _exit_edit() -> None:
+        if tab_pending_ref.current:
+            return
+        client_text_ref.current = None
+        if on_blur is not None:
+            on_blur()
+        if is_editing:
+            set_editing(False)
+
+    def _apply_collapsed() -> None:
+        """宿主折叠代码块：正文卸载，同时把编辑态与待下发光标一并复位。"""
+        if not collapsed:
+            return
+        client_text_ref.current = None
+        pending_caret_ref.current = None
+        tab_pending_ref.current = False
+        set_edit_focused(False)
+        set_caret_line(-1)
+        if is_editing:
+            set_editing(False)
+
+    ft.use_effect(_apply_collapsed, [collapsed])
+
+    # ============================ 顶部行收敛 ============================
+    def _builtin_copy() -> None:
+        """内置复制兜底：宿主未接剪贴板服务时也能用，失败不回显假的"已复制"。"""
+        async def _do() -> None:
+            cb = header_clipboard_ref.current
+            if cb is None:
+                cb = ft.Clipboard()
+                header_clipboard_ref.current = cb
+            try:
+                await cb.set(code)
+            except (ft.FletException, RuntimeError, TimeoutError, OSError) as exc:
+                _log.warning("复制代码失败：%s", exc)
+                return
+            set_header_copied(True)
+            await asyncio.sleep(1.2)
+            set_header_copied(False)
+
+        page = ft.context.page
+        if page is not None:
+            page.run_task(_do)
+
+    header_control: ft.Control | None
+    if isinstance(header, CodeHeader):
+        copied = header.copied or header_copied
+        header_control = _build_header(
+            header,
+            p,
+            tr,
+            font_family=font_family,
+            copied=copied,
+            on_copy=header.on_copy or _builtin_copy,
+        )
+    else:
+        header_control = header
+
+    # ============================ 组装 ============================
+    if collapsed:
+        # 折叠预览由宿主提供（它是 Markdown 文档专属的视觉语言）；内核仍渲染头部，
+        # 但不再产生高亮层 / 编辑框，避免旧会话的文本基线残留。
+        inner: ft.Control = (
+            collapsed_content if collapsed_content is not None else ft.Container()
+        )
+        if card:
+            controls = [x for x in (header_control, inner) if x is not None]
+            content = ft.Container(
+                content=ft.Column(controls=controls, spacing=_GAP_XS),
+                bgcolor=p.bg,
+                border_radius=RADIUS["md"],
+                border=_only_border(
+                    **{
+                        side: ft.BorderSide(1, border_color)
+                        for side in ("left", "top", "right", "bottom")
+                    }
+                ),
+                padding=ft.Padding.only(top=_GAP_XS),
+                shadow=shadow,
+                width=width,
+            )
+        else:
+            controls = [x for x in (header_control, inner) if x is not None]
+            content = ft.Container(
+                content=ft.Column(controls=controls, spacing=_GAP_XS),
+                bgcolor=p.bg,
+                width=width,
+            )
+        if min_height is not None:
+            content = ft.Container(content=content, min_height=min_height)
+        return content
+
+    if is_editing:
+        body: ft.Control = _build_edit_body()
+    else:
+        body = _build_read_body()
+        if read_only:
+            body = ft.SelectionArea(content=body)
+
+    body = ft.Container(
+        content=body,
+        padding=padding if padding is not None else ft.Padding.all(0),
+    )
+    # 头部存在时画一条通宽细线区分「工具栏」与「代码窗格」。
+    if header_control is not None and divider:
+        body = ft.Container(
+            content=body,
+            border=_only_border(top=ft.BorderSide(1, border_color)),
+        )
+
+    if height is not None:
+        body = ft.Column(
+            controls=[body],
+            height=height,
+            scroll=ft.ScrollMode.AUTO,
+            spacing=0,
+        )
+
+    content: ft.Control
+    if card:
+        controls = [x for x in (header_control, body) if x is not None]
+        content = ft.Container(
+            content=ft.Column(controls=controls, spacing=_GAP_XS),
+            bgcolor=p.bg,
+            border_radius=RADIUS["md"],
+            border=_only_border(
+                **{
+                    side: ft.BorderSide(1, border_color)
+                    for side in ("left", "top", "right", "bottom")
+                }
+            ),
+            padding=ft.Padding.only(top=_GAP_XS),
+            shadow=shadow,
+            width=width,
+        )
+    else:
+        inner = (
+            ft.Column(controls=[body], spacing=0)
+            if header_control is None
+            else ft.Column(controls=[header_control, body], spacing=_GAP_XS)
+        )
+        content = ft.Container(content=inner, bgcolor=p.bg, width=width)
+
+    if min_height is not None:
+        content = ft.Container(content=content, min_height=min_height)
+    return content
+
+
+# ---------------------------------------------------------------------------
+# 只读封装
+# ---------------------------------------------------------------------------
+@ft.component
+def Code(
+    value: str = "",
+    *,
+    language: str | CodeLanguage = CodeLanguage.PYTHON,
+    height: int | None = None,
+    palette: CodePalette | None = None,
+    gutter_style: GutterStyle | None = None,
+    word_wrap: bool = True,
+    font_size: float = FONT_SIZE["small"],
+    font_family: str | None = None,
+    theme: CodeTheme = CodeTheme.LIGHT,
+    **kwargs,
+) -> ft.Control:
+    """只读代码块：语法高亮、行号、横向滚动；可选中复制，不可编辑。"""
+    gut = gutter_style or GutterStyle()
+    return CodeEditor(
+        value,
+        language=language,
+        palette=palette,
+        gutter_style=gut,
+        word_wrap=word_wrap,
+        font_size=font_size,
+        font_family=font_family,
+        height=height,
+        min_height=_MIN_CODE_HEIGHT if height is None else None,
+        padding=kwargs.pop("padding", ft.Padding.all(SPACE["3"])),
+        read_only=True,
+        **kwargs,
+    )
+
+
+@ft.component
+def Json(
+    value: str = "",
+    *,
+    height: int | None = None,
+    palette: CodePalette | None = None,
+    gutter_style: GutterStyle | None = None,
+    **kwargs,
+) -> ft.Control:
+    """JSON 查看器：固定 JSON 高亮，默认不显示行号（配置的行号没有意义）。"""
+    gut = gutter_style or GutterStyle(show_line_numbers=False)
+    return Code(
+        value,
+        language=CodeLanguage.JSON,
+        height=height,
+        palette=palette,
+        gutter_style=gut,
+        **kwargs,
+    )
+
+
+@ft.component
+def CodeView(
+    code: str = "",
+    *,
+    component: ft.Control | None = None,
+    language: str | CodeLanguage = CodeLanguage.PYTHON,
+    title: str = "",
+    expanded: bool = False,
+    height: int | None = None,
+    copyable: bool = True,
+    on_copy: Callable[[], None] | None = None,
+    palette: CodePalette | None = None,
+    **kwargs,
+) -> ft.Control:
+    """演示控件 + 可折叠源码：语言标签、复制按钮与高亮代码。"""
+    tr = use_t()
+    copied, set_copied = ft.use_state(False)
+    clipboard_ref = ft.use_ref(None)
+
+    trailing: list[ft.Control] = [
+        ft.Text(
+            _LANGUAGE_LABELS.get(
+                str(language), str(language).replace("-", " ").title()
+            ),
+            size=FONT_SIZE["caption"],
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+    ]
+    if copyable and code:
+        trailing.append(
+            ft.Container(
+                width=26,
+                height=26,
+                border_radius=RADIUS["xs"],
+                alignment=ft.Alignment.CENTER,
+                ink=True,
+                tooltip=tr("ui.code.copied" if copied else "ui.code.copy"),
+                on_click=lambda e: _copy(),
+                content=ft.Icon(
+                    ft.Icons.CHECK if copied else ft.Icons.CONTENT_COPY,
+                    size=14,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                ),
+            )
+        )
+
+    async def _copy() -> None:
+        cb = clipboard_ref.current
+        if cb is None:
+            cb = ft.Clipboard()
+            clipboard_ref.current = cb
+        try:
+            await cb.set(code)
+        except (ft.FletException, RuntimeError, TimeoutError, OSError) as exc:
+            _log.warning("复制代码失败：%s", exc)
+            return
+        set_copied(True)
+        if on_copy is not None:
+            on_copy()
+
+    controls = [x for x in (component,) if x is not None]
+    controls.append(
+        Expander(
+            title=title or tr("ui.code.view_source"),
+            trailing=ft.Row(
+                spacing=SPACE["1"],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=trailing,
+            ),
+            density="compact",
+            expanded=expanded,
+            controls=[
+                Code(
+                    code,
+                    language=language,
+                    height=height,
+                    palette=palette,
+                    **kwargs,
+                )
+            ],
+        )
+    )
+    return ft.Column(
+        controls=controls,
+        spacing=SPACE["2"],
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 文档：四份 Spec 与可复算示例（cs-code 的四份说明搬到这里，不再有第二副本）
+# ---------------------------------------------------------------------------
+_PY = "def offset(page: int, size: int = 20) -> int:\n    return (page - 1) * size\n"
+_SQL = "SELECT id, name FROM users WHERE tenant_id = 'acme' ORDER BY id;"
+_JSON_TEXT = '{\n  "name": "cs-ui",\n  "version": "1.2",\n  "debug": false\n}'
+
+
+@ft.component
+def _code_demo() -> ft.Control:
+    return Code(value=_PY, height=120)
+
+
+@ft.component
+def _json_demo() -> ft.Control:
+    return Json(value=_JSON_TEXT, height=180)
+
+
+@ft.component
+def _editor_demo() -> ft.Control:
+    # 顶部行演示：语言 / 行数 / 复制 / 折叠四件事一次给齐。回调在此仅为展示
+    # 布局；真实应用里 on_change_language 写回文档、on_copy 接自己的剪贴板服务。
+    def _noop() -> None:
+        return None
+
+    return CodeEditor(
+        value=_PY,
+        height=170,
+        key="spec-code-editor",
+        header=CodeHeader(
+            language="python",
+            line_count=_PY.count("\n") + 1,
+            on_change_language=lambda _key: None,
+            on_copy=_noop,
+            on_toggle_collapse=_noop,
+        ),
+    )
+
+
+@ft.component
+def _view_demo() -> ft.Control:
+    return CodeView(code=_PY, expanded=True, height=120)
+
+
+CODE_SPEC = Spec(
+    name="Code",
+    summary="只读代码块：语法高亮、行号、横向滚动，按语言着色。",
+    definition=(
+        "Code 是 CodeEditor 的只读封装：等宽字体、行号、语法高亮三者共用一套度量，"
+        "选中复制与滚动行为和编辑器一致，但键盘改不动内容。完全基于 Flet 原生控件，"
+        "不依赖 flet-code-editor。"
+    ),
+    anatomy=[
+        ("语言", "language 决定高亮规则；选错只是不着色，不报错。"),
+        ("行号槽", "gutter_style.show_line_numbers 控制行号，默认开。"),
+        ("配色", "palette 提供语义色，默认走 M3 角色色，明暗自适应。"),
+        ("尺寸", "height 给定时正文在框内滚动；长行不折行，横向滚动。"),
+    ],
+    when=[
+        "展示示例代码、配置片段、命令行",
+        "需要行号对照报错",
+        "内容较长，需要滚动与选中复制",
+    ],
+    avoid=["一行命令用 Text", "需要编辑用 CodeEditor", "大段日志用 LogContainer"],
+    examples=[Example("Python", _code_demo, hint="只读、可选中复制。", height=180)],
+    api=[
+        Api("value", "str", "''", "源码文本"),
+        Api("language", "str | CodeLanguage", "PYTHON", "高亮语言"),
+        Api("height", "int | None", "None", "可视高度；超出滚动"),
+        Api("palette", "CodePalette | None", "None", "语义色与结构色"),
+        Api("gutter_style", "GutterStyle | None", "None", "行号开关"),
+        Api("word_wrap", "bool", "True", "软换行开关"),
+    ],
+    notes=[
+        tip("Code 只读但仍可选中复制；要编辑直接用 CodeEditor。"),
+        info("语义色由 palette 决定，切明暗主题不需要重新分词。"),
+    ],
+    tags=("代码", "代码块", "code", "语法高亮"),
+)
+
+JSON_SPEC = Spec(
+    name="Json",
+    summary="JSON 查看器：固定 JSON 高亮，默认不显示行号。",
+    definition=(
+        "Json 把 Code 的语言固定为 JSON、行号默认关掉。键值、字符串、数字与布尔"
+        "各一色，缩进本身就是结构提示，行号在这里反而抢视线。"
+    ),
+    anatomy=[
+        ("语言", "固定 JSON，不接受切换。"),
+        ("行号", "默认关闭；需要按行报错时传 gutter_style。"),
+        ("只读", "不能改坏原文，仍可选中复制。"),
+    ],
+    when=["展示接口响应、配置、事件负载", "需要复制其中一段原文"],
+    avoid=["需要编辑用 CodeEditor(language=JSON)", "几个键值对用 Descriptions"],
+    examples=[
+        Example("配置", _json_demo, hint="JSON 语义着色，默认无行号。", height=240)
+    ],
+    api=[
+        Api("value", "str", "''", "JSON 文本，不是 dict"),
+        Api("height", "int | None", "None", "可视高度"),
+        Api("gutter_style", "GutterStyle | None", "None", "默认不显示行号"),
+    ],
+    notes=[warn("value 必须是字符串，dict 请先 json.dumps。")],
+    tags=("json", "数据", "配置", "查看器"),
+)
+
+EDITOR_SPEC = Spec(
+    name="CodeEditor",
+    summary="可编辑代码框：行号、语法高亮、Tab 缩进，取值仍走 value。",
+    definition=(
+        "代码输入不是「多行文本加等宽字体」。CodeEditor 用原生 TextField 提供"
+        "光标 / 选区 / IME / 撤销，再叠一层 TextSpan 高亮；字体度量四项同值，"
+        "因此编辑时高亮持续可见且折行点与光标逐字对齐。顶部行也是完备控件的一部分："
+        "语言选择、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
+    ),
+    anatomy=[
+        ("顶部行", "CodeHeader：语言选择 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
+        ("编辑区", "原生多行 TextField；Tab 缩进与 Esc 退出由组件处理。"),
+        ("高亮层", "TextSpan 逐行渲染，语义色来自 palette。"),
+        ("行号槽", "当前行行号高亮，行号不进外层选区。"),
+        ("回调", "on_change 收到纯字符串；光标 / 焦点回调沿用 Flet 事件。"),
+    ],
+    when=["用户要改脚本、配置、SQL", "需要行号与高亮定位错误"],
+    avoid=["一两行普通文本用 Input", "只展示用 Code", "运行日志用 LogContainer"],
+    examples=[
+        Example(
+            "基础编辑", _editor_demo, hint="可输入，Tab 缩进，Esc 退出。", height=260
+        )
+    ],
+    api=[
+        Api("value", "str", "''", "源码文本"),
+        Api("language", "str | CodeLanguage", "''", "高亮语言"),
+        Api("segments", "Sequence | None", "None", "预分词结果，优先于 language"),
+        Api("palette", "CodePalette | None", "None", "配色"),
+        Api("header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"),
+        Api("word_wrap", "bool", "True", "软换行开关"),
+        Api("read_only", "bool", "False", "只读，仍可选中复制"),
+        Api("collapsed", "bool", "False", "折叠态：只留头部与宿主给的预览"),
+        Api("collapsed_content", "ft.Control | None", "None", "折叠摘要控件"),
+        Api(
+            "on_change",
+            "Callable[[str], None] | None",
+            "None",
+            "文本变化，收到纯字符串",
+        ),
+        Api("on_selection_change", "Callable | None", "None", "光标 / 选区变化"),
+    ],
+    notes=[
+        tip("大文件传 simple_edit=True：编辑时不再重建高亮层，击键成本与行数无关。"),
+        tip(
+            "CodeHeader 缺 on_copy 时组件用内置剪贴板兜底；接了 on_copy 就以宿主的"
+            "复制服务为准，copied 由宿主受控回显。"
+        ),
+        tip(
+            "CodeEditor 是无装饰函数：须在 @ft.component 内调用；Code 已替你做好只读封装。"
+        ),
+        warn("长行不自动折行；放进 Row 时记得给 expand 或固定宽度。"),
+    ],
+    tags=("代码编辑", "编辑器", "code editor", "语法高亮"),
+)
+
+VIEW_SPEC = Spec(
+    name="CodeView",
+    summary="演示控件 + 可折叠源码：行号、高亮、语言标签与一键复制。",
+    definition=(
+        "CodeView 把「效果」与「源码」收进同一块：component 置顶展示，下面一条"
+        "折叠标题收住只读代码；标题栏带语言标签与复制按钮，复制失败不会回显假的「已复制」。"
+    ),
+    anatomy=[
+        ("演示区", "component 非空时置顶，原样显示。"),
+        ("折叠标题", "整条可点，compact 密度 36 高。"),
+        ("复制按钮", "点击把源码写进剪贴板，成功后再回显。"),
+    ],
+    when=["组件文档要同时给效果和源码", "源码默认收起，需要时展开"],
+    avoid=["只要代码用 Code", "需要用户修改用 CodeEditor"],
+    examples=[
+        Example("基础用法", _view_demo, hint="展开后是只读高亮代码。", height=300)
+    ],
+    api=[
+        Api("code", "str", "''", "源码文本"),
+        Api("component", "ft.Control | None", "None", "演示控件"),
+        Api("language", "str | CodeLanguage", "PYTHON", "高亮语言与标签"),
+        Api("expanded", "bool", "False", "初始是否展开"),
+        Api("copyable", "bool", "True", "是否显示复制按钮"),
+        Api("on_copy", "Callable[[], None] | None", "None", "复制成功后的回调"),
+    ],
+    notes=[
+        info("剪贴板在点击时才创建，组件在页面外先构造也不会抛异常。"),
+    ],
+    tags=("代码查看", "源码", "查看代码", "复制代码"),
+)
+
+SPECS: dict[str, Spec] = {
+    "code": CODE_SPEC,
+    "json": JSON_SPEC,
+    "code_editor": EDITOR_SPEC,
+    "code_view": VIEW_SPEC,
+}
+
+
+if __name__ == "__main__":
+    run(*SPECS.values())

@@ -60,6 +60,13 @@ ALIASES: dict[str, list[str]] = {
     "FileSaver": ["保存文件", "另存为", "文件保存"],
     "ImagePicker": ["图片选择", "选图", "上传图片"],
     "CalendarPanel": ["月历", "日历面板"],
+    "Code": ["代码块", "代码展示", "语法高亮", "code block"],
+    "CodeEditor": ["代码编辑器", "代码框", "代码输入", "编辑代码", "code editor"],
+    "CodeHeader": ["代码顶部行", "代码工具栏", "语言选择行数复制", "code header"],
+    "CodeView": ["源码面板", "查看代码", "效果加源码", "code view"],
+    "Json": ["JSON 查看器", "JSON 高亮", "配置查看", "json viewer"],
+    "CodePalette": ["代码配色", "语法配色", "代码主题"],
+    "CodeLineDecor": ["代码行装饰", "差异标记", "行标记"],
     "PanelField": ["选择器外壳", "浮层面板外壳"],
     # ── layout ───────────────────────────────────────────────────────
     "Card": ["卡片"],
