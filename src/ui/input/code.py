@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 import flet as ft
 
@@ -40,8 +41,18 @@ from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
 from ui.layout.expander import Expander
 
 from ._code_text import (
+    COMMENT,
     COMMON_LANGUAGES,
+    DEFAULT,
+    ERROR,
+    FUNCTION,
+    KEYWORD,
     LINE_HEIGHT,
+    NUMBER,
+    OPERATOR,
+    STRING,
+    TYPE,
+    VARIABLE,
     CodeHeader,
     CodeLanguage,
     CodeLineDecor,
@@ -51,6 +62,7 @@ from ._code_text import (
     GutterStyle,
     apply_indent,
     caret_offset_in_code,
+    clear_highlight_cache,
     edit_strut,
     emphasize_spec,
     highlight_lines,
@@ -62,9 +74,21 @@ from ._code_text import (
 
 __all__ = [
     "CODE_SPEC",
+    "CODE_SYNTAX_DARK",
+    "CODE_SYNTAX_LIGHT",
+    "COMMENT",
+    "DEFAULT",
     "EDITOR_SPEC",
+    "ERROR",
+    "FUNCTION",
     "JSON_SPEC",
+    "KEYWORD",
+    "NUMBER",
+    "OPERATOR",
     "SPECS",
+    "STRING",
+    "TYPE",
+    "VARIABLE",
     "VIEW_SPEC",
     "Code",
     "CodeEditor",
@@ -77,6 +101,8 @@ __all__ = [
     "CodeView",
     "GutterStyle",
     "Json",
+    "clear_highlight_cache",
+    "highlight_lines",
 ]
 
 _log = logging.getLogger(__name__)
@@ -147,6 +173,38 @@ def _is_dark() -> bool:
     except Exception:  # noqa: BLE001 - 仅无上下文的离线渲染（无页面即非暗色）
         return False
     return page is not None and page.theme_mode == ft.ThemeMode.DARK
+
+
+# 语法高亮的唯一真源：语义类别 → 颜色（亮 / 暗各一套）。
+# Pygments 负责切 token，这一层负责上色；宿主传 palette.syntax 时可整体覆盖。
+# 色值沿用 GitHub Light / One Dark 色阶，主题切换只需换一套色板。
+CODE_SYNTAX_LIGHT: dict[str, str] = {
+    "kw": "#CF222E",  # 关键字、控制流
+    "str": "#0A3069",  # 字符串
+    "com": "#6E7781",  # 注释
+    "num": "#0550AE",  # 数字、常量
+    "fn": "#8250DF",  # 函数名、内置名
+    "type": "#953800",  # 类、命名空间、装饰器
+    "var": "#24292F",  # 变量、属性
+    "op": "#57606A",  # 运算符、标点
+    "err": "#CF222E",  # 词法错误
+}
+CODE_SYNTAX_DARK: dict[str, str] = {
+    "kw": "#C08BD8",  # 关键字、控制流（柔紫）
+    "str": "#8FBF7F",  # 字符串（柔绿）
+    "com": "#6E7A86",  # 注释（中性灰，最弱）
+    "num": "#D9A05B",  # 数字、常量（柔琥珀）
+    "fn": "#7FB2E8",  # 函数名、内置名（柔蓝）
+    "type": "#D8C078",  # 类、命名空间、装饰器（柔黄）
+    "var": "#D98C8C",  # 变量、属性（柔珊瑚）
+    "op": "#9AA4B0",  # 运算符、标点（中性）
+    "err": "#D98C8C",  # 词法错误
+}
+
+
+def _default_palette(dark: bool) -> CodePalette:
+    """按当前主题选内置色板，保证语法高亮默认可见。"""
+    return CodePalette(syntax=dict(CODE_SYNTAX_DARK if dark else CODE_SYNTAX_LIGHT))
 
 
 def _only_border(**sides: ft.BorderSide | None) -> ft.Border:
@@ -359,7 +417,8 @@ def CodeEditor(
 
     Args:
         value: 源码文本（受控）。
-        language: Pygments 语言标识；``segments`` 给定时优先用预分词结果。
+        language: Pygments 语言标识；为空时回退到 ``header`` 的 language。
+            ``segments`` 给定时优先用预分词结果。
         segments: ``((文本, 语义类别), …)`` 的逐行结果，行数须与 ``value`` 一致。
         palette: 语义色与结构色；``None`` 用 M3 角色色。
         shadow: 卡片阴影；``None`` 不画。
@@ -389,11 +448,28 @@ def CodeEditor(
         field_ref: 外部持有的编辑框引用。
         key: 编辑框的稳定 key；重渲染时复用控件，不打断 IME 与撤销栈。
     """
-    p = palette or CodePalette()
+    dark = _is_dark()
+    if palette is None or not palette.syntax:
+        # 宿主没给语义色（或给了空表）时补齐内置色板：空表不能把高亮"覆盖掉"。
+        p = (
+            _default_palette(dark)
+            if palette is None
+            else replace(
+                palette, syntax=dict(CODE_SYNTAX_DARK if dark else CODE_SYNTAX_LIGHT)
+            )
+        )
+    else:
+        p = palette
     gut = gutter_style or GutterStyle()
     dec = decor or CodeLineDecor()
-    dark = _is_dark()
     tr = use_t()
+
+    # 语言只解析一次：header 与正文谁给了就用谁，避免「顶部写着 Python、
+    # 正文却按纯文本渲染」这类两处不同步的高亮缺失。
+    header_cfg = header if isinstance(header, CodeHeader) else None
+    lang_key = str(language or "")
+    if not lang_key and header_cfg is not None:
+        lang_key = str(header_cfg.language or "")
 
     # ---- 顶部行状态：内建复制的反馈 ----
     # 宿主可在 CodeHeader.on_copy 里接自己的剪贴板服务；没给时组件用内置
@@ -547,7 +623,7 @@ def CodeEditor(
 
         _emit_gaps(-1)
         lines = (
-            segments if segments is not None else highlight_lines(code, str(language))
+            segments if segments is not None else highlight_lines(code, lang_key)
         )
         for i, spec in enumerate(lines):
             mark = dec.gutter_marks.get(i)
@@ -906,6 +982,7 @@ def CodeEditor(
     # ============================ 顶部行收敛 ============================
     def _builtin_copy() -> None:
         """内置复制兜底：宿主未接剪贴板服务时也能用，失败不回显假的"已复制"。"""
+
         async def _do() -> None:
             cb = header_clipboard_ref.current
             if cb is None:
@@ -925,15 +1002,20 @@ def CodeEditor(
             page.run_task(_do)
 
     header_control: ft.Control | None
-    if isinstance(header, CodeHeader):
-        copied = header.copied or header_copied
+    if header_cfg is not None:
+        cfg = (
+            header_cfg
+            if header_cfg.language or not lang_key
+            else replace(header_cfg, language=lang_key)
+        )
+        copied = cfg.copied or header_copied
         header_control = _build_header(
-            header,
+            cfg,
             p,
             tr,
             font_family=font_family,
             copied=copied,
-            on_copy=header.on_copy or _builtin_copy,
+            on_copy=cfg.on_copy or _builtin_copy,
         )
     else:
         header_control = header
@@ -1307,7 +1389,9 @@ EDITOR_SPEC = Spec(
         Api("language", "str | CodeLanguage", "''", "高亮语言"),
         Api("segments", "Sequence | None", "None", "预分词结果，优先于 language"),
         Api("palette", "CodePalette | None", "None", "配色"),
-        Api("header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"),
+        Api(
+            "header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"
+        ),
         Api("word_wrap", "bool", "True", "软换行开关"),
         Api("read_only", "bool", "False", "只读，仍可选中复制"),
         Api("collapsed", "bool", "False", "折叠态：只留头部与宿主给的预览"),
@@ -1321,6 +1405,10 @@ EDITOR_SPEC = Spec(
         Api("on_selection_change", "Callable | None", "None", "光标 / 选区变化"),
     ],
     notes=[
+        tip(
+            "语法高亮内置：传 language 即由 cs-ui 的 Pygments 分词器生成语义段，"
+            "palette 未带 syntax 时自动补齐内置亮 / 暗语义色；segments 是高级覆盖口。"
+        ),
         tip("大文件传 simple_edit=True：编辑时不再重建高亮层，击键成本与行数无关。"),
         tip(
             "CodeHeader 缺 on_copy 时组件用内置剪贴板兜底；接了 on_copy 就以宿主的"

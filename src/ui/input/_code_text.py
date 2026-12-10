@@ -61,7 +61,7 @@ __all__ = [
     "wrap_offsets_into_visual_lines",
 ]
 
-# 语义类别：与 cs-markdown-editor 的 services/code_highlight.py 一致。
+# 语义类别：CodeEditor 高亮层的唯一真源，宿主通过 palette.syntax 映射主题色。
 DEFAULT = ""
 KEYWORD = "kw"
 STRING = "str"
@@ -149,7 +149,8 @@ class CodeHeader:
       的剪贴板服务各持一个状态机。
 
     Attributes:
-        language: 围栏语言标识，展示名走 :func:`lang_display`。
+        language: 围栏语言标识，展示名走 :func:`lang_display`；CodeEditor 自身
+            ``language`` 为空时，正文高亮也回退到它。
         line_count: 逻辑行数；``0`` 表示不显示行数（如整篇纯文本视口）。
         langs: 语言菜单项 ``(标识, 展示名)``；``None`` 用常用清单。
         on_change_language: 选中菜单项 → 回调新标识；``None`` 则把语言画成静态标签。
@@ -294,7 +295,7 @@ def _pygments_module():
     if _pygments is None:
         try:
             import pygments as mod
-        except ImportError:  # pragma: no cover - 环境缺依赖时回退:  # pragma: no cover - 环境缺依赖时回退
+        except ImportError:  # pragma: no cover - 环境缺依赖时回退纯文本
             _pygments = False
         else:
             _pygments = mod

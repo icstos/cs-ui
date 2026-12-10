@@ -5,7 +5,12 @@ description = "A Python UI framework inspired by Flet"
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [{ name = "Shawn Chen", email = "cs@cstos.com" }]
-dependencies = ["flet==1.2.0.dev0", "flet-charts==1.2.0.dev0"]
+dependencies = [
+    "flet==1.2.0.dev0",
+    "flet-charts==1.2.0.dev0",
+    # CodeEditor 的内置语义高亮：lexer 惰性导入，缺依赖时回退纯文本。
+    "pygments>=2.19.0",
+]
 
 # ui-mcp（给 AI agent 的组件库 MCP 服务）是可选能力：装它不影响 ui 本身的使用。
 [project.optional-dependencies]

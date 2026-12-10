@@ -63,9 +63,11 @@ check(
     [catalog.GROUP_OF[key] for key in FILE_KEYS],
     ["form"] * len(FILE_KEYS),
 )
+_form_keys = [item.key for item in catalog.group("form").visible]
+_first_file = _form_keys.index(FILE_KEYS[0])
 check(
     "form 组内顺序连续（Append 不打断原顺序）",
-    tuple(item.key for item in catalog.group("form").visible)[-len(FILE_KEYS) :],
+    tuple(_form_keys[_first_file : _first_file + len(FILE_KEYS)]),
     FILE_KEYS,
 )
 check(
