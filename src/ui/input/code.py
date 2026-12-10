@@ -502,6 +502,7 @@ def CodeEditor(
     ctrl_ref = ft.use_ref(False)
     tab_pending_ref = ft.use_ref(False)
     pending_caret_ref = ft.use_ref(None)
+    suppress_selection_ref = ft.use_ref(None)
     tap_pos_ref = ft.use_ref(None)
     client_text_ref = ft.use_ref(None)
 
@@ -758,23 +759,27 @@ def CodeEditor(
 
         prev_field = local_field_ref.current
         prev_value = prev_field.value if prev_field is not None else None
-        if prev_value is not None and code == client_text_ref.current:
+        client_holds_text = prev_value is not None and code == client_text_ref.current
+        if client_holds_text:
             field_value = prev_value
         else:
             field_value = code
             client_text_ref.current = code
 
+        # 选区要么是本次明确要落的光标，要么沿用客户端回写的那一个：传 None 会被
+        # 下发成空选区，客户端据此把光标复位到文末。
+        field_selection = (
+            ft.TextSelection(
+                base_offset=pending_caret[0], extent_offset=pending_caret[1]
+            )
+            if pending_caret is not None
+            else (prev_field.selection if client_holds_text else None)
+        )
         field = ft.TextField(
             key=key,
             ref=local_field_ref,
             value=field_value,
-            selection=(
-                ft.TextSelection(
-                    base_offset=pending_caret[0], extent_offset=pending_caret[1]
-                )
-                if pending_caret is not None
-                else None
-            ),
+            selection=field_selection,
             multiline=True,
             min_lines=line_count,
             max_lines=None,
@@ -800,7 +805,9 @@ def CodeEditor(
             on_change=_on_field_change,
             on_focus=_on_edit_focus,
             on_blur=lambda e: _exit_edit(),
-            on_selection_change=_remember_caret,
+            on_selection_change=(
+                None if suppress_selection_ref.current else _remember_caret
+            ),
         )
         if field_ref is not None:
             field_ref.current = field
@@ -911,29 +918,62 @@ def CodeEditor(
             ctrl_ref.current = False
 
     def _apply_indent_edit(direction: int) -> None:
-        """Tab / Shift+Tab 缩进；文本改写会下发，光标随重渲染补发。
-
-        Tab 一定会让 Flutter 把焦点遍历走，所以无论文本是否变化都要走一遍
-        「重渲染 → 收回焦点」；文本无变化时不回调 on_change，避免空撤销条目。
-        """
+        """Tab / Shift+Tab 缩进；文本与目标光标同批下发。"""
         text_now, base, extent = _current_caret()
         new_value, new_base, new_extent = apply_indent(
             text_now, base, extent, direction
         )
         tab_pending_ref.current = True
+        suppress_selection_ref.current = (new_base, new_extent, new_value)
+        pending_caret_ref.current = (new_base, new_extent)
         if new_value != text_now:
-            pending_caret_ref.current = (new_base, new_extent)
             caret_ref.current = (new_base, new_extent)
             code_ref.current = new_value
             if on_change is not None:
                 on_change(new_value)
         set_tab_epoch(tab_epoch + 1)
 
+    def _restore_selection_callback() -> None:
+        pending = suppress_selection_ref.current
+        if pending is None:
+            return
+        suppress_selection_ref.current = None
+        tab_pending_ref.current = False
+        _bump()
+        if (
+            on_selection_change is not None
+            and local_field_ref.current is not None
+            and client_text_ref.current == pending[2]
+        ):
+            event = ft.ControlEvent(
+                name="selection_change", control=local_field_ref.current
+            )
+            event.selection = ft.TextSelection(
+                base_offset=pending[0], extent_offset=pending[1]
+            )
+            start, end = sorted(pending[:2])
+            event.data = {
+                "selected_text": pending[2][start:end],
+                "selection": {
+                    "base_offset": pending[0],
+                    "extent_offset": pending[1],
+                },
+            }
+            on_selection_change(event)
+
     async def _focus_edit_field() -> None:
         field = local_field_ref.current
-        if is_editing and field is not None:
-            with contextlib.suppress(Exception):
-                await field.focus()
+        if not is_editing or field is None:
+            return
+        with contextlib.suppress(Exception):
+            await field.focus()
+        if not suppress_selection_ref.current:
+            return
+        # 客户端应用 value 时会先把光标放到文末并回写选区；这一批必须没有
+        # selection_change 回调，否则回写会覆盖同批的目标选区。等客户端完成
+        # 文本构建与焦点恢复后再启用回调，光标从不到文末，也不需要二次补发。
+        await asyncio.sleep(0.05)
+        _restore_selection_callback()
 
     ft.use_effect(_focus_edit_field, [is_editing, tab_epoch])
 
@@ -952,6 +992,7 @@ def CodeEditor(
             shift_ref.current = False
             ctrl_ref.current = False
             client_text_ref.current = None
+            suppress_selection_ref.current = None
             set_edit_focused(False)
             set_caret_line(-1)
             set_editing(True)
@@ -959,6 +1000,7 @@ def CodeEditor(
     def _exit_edit() -> None:
         if tab_pending_ref.current:
             return
+        suppress_selection_ref.current = None
         client_text_ref.current = None
         if on_blur is not None:
             on_blur()
@@ -971,6 +1013,7 @@ def CodeEditor(
             return
         client_text_ref.current = None
         pending_caret_ref.current = None
+        suppress_selection_ref.current = None
         tab_pending_ref.current = False
         set_edit_focused(False)
         set_caret_line(-1)
