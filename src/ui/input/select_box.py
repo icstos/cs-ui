@@ -23,9 +23,11 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
+from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.styles import INPUT_RADIUS, menu_surface, outline_input
-from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, SPACE
+from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, SPACE
 from ui.input.input import Label
+from ui.input.panel_field import DISABLED_FG
 
 __all__ = ["SelectBox", "SelectOption"]
 
@@ -39,6 +41,11 @@ INPUT_HEIGHT = CONTROL_HEIGHT["md"]
 DEFAULT_WIDTH = 240
 #: 标签与框之间：与 :class:`~ui.input.input.Input` 同一档，横排才能对齐。
 SPACING = SPACE["2"]
+#: 箭头尺寸：与 :class:`~ui.input.multi_select.MultiSelect` 同一档（ICON_SIZE xl）。
+ARROW_SIZE = ICON_SIZE["xl"]
+#: 文本与箭头之间留一点缝，长文本和光标不会顶到三角上。
+ARROW_GAP = SPACE["1"]
+ARROW_RIGHT = 4
 
 
 @ft.control
@@ -104,6 +111,84 @@ class SelectBox(Label):
                 out.append(ft.DropdownOption(key=str(option), text=str(option)))
         return out
 
+    def _field(self, *, fill: bool, on_select: Callable) -> ft.Control:
+        """输入框本体：原生 Dropdown + 一支自己画的展开箭头。
+
+        箭头不能交给 ``Dropdown`` 的 ``trailing_icon``：给了 ``height`` 之后，
+        Flutter 侧把 icon 槽按 48 的点击区排布，而边框盒只有 ~33 高，箭头会落到
+        靠右下角（真机实测偏下 7px、离右边只剩 5px）。所以把原生箭头收成 0 尺寸，
+        用 ``Stack`` 按框的**中线**另画一支 —— 位置只由这里的常量决定，
+        不再受 Material 内部槽位影响；图标与尺寸沿用 ``icons.PANEL_OPEN``
+        和 ``MultiSelect`` 那一档，右侧留白取 :data:`ARROW_RIGHT`（对齐框内的
+        悬浮圆，见该常量的说明）。
+        """
+
+        dropdown = ft.Dropdown(
+            value=self.value,
+            options=self._dropdown_options(),
+            # 宽度交给外层 Stack：Dropdown 自带宽度时会在 Stack 里缩成内容宽，
+            # 右边框跑到箭头左边；``expand`` 让它撑满整格。
+            width=None,
+            expand=True,
+            height=INPUT_HEIGHT,
+            text_size=TEXT_SIZE,
+            dense=self.dense,
+            filled=self.filled,
+            disabled=self.disabled,
+            hint_text=self.hint_text or t("ui.common.placeholder"),
+            # 可编辑与筛选是一件事的两半：只开 editable，输入不会过滤候选；
+            # 只开 enable_filter，框根本没法聚焦输入。
+            editable=self.editable,
+            enable_filter=self.editable,
+            # 36 高的框里留 10 的上下内边距，14px 文字才落在中线上；
+            # 右边多留出箭头占的那一条，长文本与光标不会压在三角上。
+            content_padding=ft.Padding.only(
+                left=PADDING,
+                right=ARROW_RIGHT + ARROW_SIZE + ARROW_GAP,
+                top=10,
+                bottom=10,
+            ),
+            # 原生箭头收成 0 尺寸：收起态与展开态的三角都别画，位置交给下面那支。
+            # 展开态给的是 size=0 的图标而不是空 Container —— 空盒子会被当成
+            # "没设置"，Flutter 侧回落成默认的上三角，又从右下角冒出来。
+            trailing_icon=ft.Container(width=0, height=0),
+            selected_trailing_icon=ft.Icon(PANEL_CLOSE, size=0),
+            # 描边走角色色：GREY_200 这种定值在深色主题下是一块亮灰
+            border=outline_input(
+                INPUT_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
+            ),
+            menu_style=menu_surface(),
+            on_select=on_select,
+        )
+
+        return ft.Stack(
+            width=None if fill else self.width,
+            height=INPUT_HEIGHT,
+            expand=fill,
+            controls=[
+                dropdown,
+                # 透明转发必须包在**定位子项**这一层：箭头自己套一层 Container
+                # 再交给 TransparentPointer，点击会被那层 Container 吃掉
+                # （点框没反应，真机实测）。包在外面就只透传、不挡。
+                ft.TransparentPointer(
+                    left=0,
+                    top=0,
+                    right=ARROW_RIGHT,
+                    bottom=0,
+                    content=ft.Container(
+                        alignment=ft.Alignment.CENTER_RIGHT,
+                        content=ft.Icon(
+                            PANEL_OPEN,
+                            size=ARROW_SIZE,
+                            color=DISABLED_FG
+                            if self.disabled
+                            else ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                    ),
+                ),
+            ],
+        )
+
     @ft.component
     def ui(self):
         """渲染下拉框：可选标签 + 一行输入区 + 可展开的候选列表。"""
@@ -117,30 +202,7 @@ class SelectBox(Label):
         # ``width=None`` 时吃掉剩余宽度：Row 的 mainAxisSize 默认 max，
         # 由 expand 的子项拿走标签之外的全部空间。
         fill = self.width is None
-        v_ui = ft.Dropdown(
-            value=self.value,
-            options=self._dropdown_options(),
-            width=None if fill else self.width,
-            expand=True if fill else None,
-            height=INPUT_HEIGHT,
-            text_size=TEXT_SIZE,
-            dense=self.dense,
-            filled=self.filled,
-            disabled=self.disabled,
-            hint_text=self.hint_text or t("ui.common.placeholder"),
-            # 可编辑与筛选是一件事的两半：只开 editable，输入不会过滤候选；
-            # 只开 enable_filter，框根本没法聚焦输入。
-            editable=self.editable,
-            enable_filter=self.editable,
-            # 42 高的框里留 10 的上下内边距，14px 文字才落在中线上
-            content_padding=ft.Padding.symmetric(horizontal=PADDING, vertical=10),
-            # 描边走角色色：GREY_200 这种定值在深色主题下是一块亮灰
-            border=outline_input(
-                INPUT_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
-            ),
-            menu_style=menu_surface(),
-            on_select=_on_select,
-        )
+        v_ui = self._field(fill=fill, on_select=_on_select)
 
         if self.v_label is None:
             return v_ui
@@ -156,7 +218,7 @@ class SelectBox(Label):
         return ft.Row(
             controls=[self.v_label, v_ui],
             spacing=SPACING,
-            # 42 高的框要和标签中线对齐，否则标签浮在框顶
+            # 框要和标签中线对齐，否则标签浮在框顶
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             width=None if fill else self.label_width + SPACING + self.width,
         )
@@ -281,12 +343,19 @@ SPEC = Spec(
         "滚动查找的那几步。"
     ),
     anatomy=[
-        ("标签", "框的左侧、右对齐并补冒号（与 Input 一致）；is_vertical 时挪到框上方。"),
+        (
+            "标签",
+            "框的左侧、右对齐并补冒号（与 Input 一致）；is_vertical 时挪到框上方。",
+        ),
         ("输入区", "42px 高、6px 圆角、1px 描边；聚焦转主色，禁用整体降灰。"),
         ("选中值", "选中项回填进框里；未选时显示占位文案（默认跟随界面语言）。"),
         ("筛选输入", "editable 打开后可直接打字，候选按文本忽略大小写过滤。"),
         ("候选弹层", "点箭头或框展开，宽度与输入框同宽，超出屏幕高度时内部滚动。"),
-        ("展开箭头", "固定在最右侧，禁用时一起变灰 —— 灰箭头已经在说「点不开」。"),
+        (
+            "展开箭头",
+            "固定在最右侧、按框中线摆正，悬浮时正好落在框内那圈浅灰圆心上；"
+            "禁用时一起变灰 —— 灰箭头已经在说「点不开」。",
+        ),
     ],
     when=[
         "选项超过七八个，摊开会把表单撑得很长",

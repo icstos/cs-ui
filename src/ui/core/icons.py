@@ -8,7 +8,7 @@
 ====================================  ==================================
 位置                                  用的图标
 ====================================  ==================================
-``SelectBox``                         （交给 flet 内置）
+``SelectBox``                         ``PANEL_OPEN``
 ``Cascader``                          ``KEYBOARD_ARROW_DOWN``
 ``ColorPicker``                       ``KEYBOARD_ARROW_DOWN``
 ``Calendar``                          ``ARROW_DROP_DOWN_ROUNDED``
