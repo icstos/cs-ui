@@ -1433,7 +1433,7 @@ def run(
         target.window.height = height
         target.window.min_width = 720
         target.window.min_height = 560
-        # 记录当前平台，主题与文本样式据此选择系统字体。
+        # 登记随包字体并记录当前平台：主题与文本样式据此选择字体族与回退链。
         apply_fonts(target)
         if dark:
             theme_state().set_mode("dark")

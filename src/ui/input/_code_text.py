@@ -26,6 +26,8 @@ from enum import StrEnum
 
 import flet as ft
 
+from ui.core.fonts import mono_advance_em
+
 __all__ = [
     "COMMON_LANGUAGES",
     "DEFAULT",
@@ -476,7 +478,12 @@ def measure_mono_width(
     font_family: str | None = None,
     layout: CodeTextLayout | None = None,
 ) -> float:
-    """等宽文本宽度：注入的测量器优先，否则按 0.5em / CJK 1em 估算。"""
+    """等宽文本宽度：注入的测量器优先，否则按该字体的单字宽 / CJK 1em 估算。
+
+    单字宽不写死 0.5em：JetBrains Mono 是 0.6em、Consolas 是 0.55em，用一个
+    数字去量所有等宽字体，光标与折行点会随字符数线性漂。见
+    :func:`ui.core.fonts.mono_advance_em`。
+    """
     if not text:
         return 0.0
     if layout is not None and layout.width is not None:
@@ -484,17 +491,19 @@ def measure_mono_width(
             return float(layout.width(text))
         except Exception:  # noqa: BLE001, S110 - 外部测量器失效时回退等宽估算:
             pass
-    return sum(
-        size if (_CJK_RE.match(ch) or ord(ch) > 0xFF) else size * 0.5 for ch in text
-    )
+    ratio = mono_advance_em(font_family)
+    return sum(size if _is_wide(ch) else size * ratio for ch in text)
 
 
-def _default_offsets(text: str, size: float) -> list[float]:
+def _is_wide(ch: str) -> bool:
+    """是否按 1em 排的宽字符（CJK / 全角 / 其他非拉丁码位）。"""
+    return bool(_CJK_RE.match(ch)) or ord(ch) > 0xFF
+
+
+def _default_offsets(text: str, size: float, ratio: float) -> list[float]:
     out = [0.0]
     for ch in text:
-        out.append(
-            out[-1] + (size if (_CJK_RE.match(ch) or ord(ch) > 0xFF) else size * 0.5)
-        )
+        out.append(out[-1] + (size if _is_wide(ch) else size * ratio))
     return out
 
 
@@ -578,10 +587,13 @@ def caret_offset_in_code(
     *,
     height: float = LINE_HEIGHT,
     layout: CodeTextLayout | None = None,
+    font_family: str | None = None,
 ) -> int:
     """把代码文本区内的点击坐标映射为全文字符偏移。
 
     行由调用方给出（行容器闭包，精确）；行内用与渲染同源的折行 + 命中算法。
+    ``font_family`` 只影响没有测量器时估算单字宽的那一步 —— 给错字体名会让
+    光标逐行偏移（0.5em 与 0.6em 的差别）。
     """
     lines = code.split("\n")
     if not lines:
@@ -592,15 +604,16 @@ def caret_offset_in_code(
     if not row_text:
         return min(base_off, len(code))
 
+    ratio = mono_advance_em(font_family)
     if layout is not None and layout.offsets is not None:
         try:
             offsets = list(layout.offsets(row_text))
         except Exception:  # noqa: BLE001 - 外部测量器失效时回退等宽估算:
-            offsets = _default_offsets(row_text, size)
+            offsets = _default_offsets(row_text, size, ratio)
     else:
-        offsets = _default_offsets(row_text, size)
+        offsets = _default_offsets(row_text, size, ratio)
     if len(offsets) != len(row_text) + 1:
-        offsets = _default_offsets(row_text, size)
+        offsets = _default_offsets(row_text, size, ratio)
 
     vlines = wrap_offsets_into_visual_lines(offsets, row_text, text_width)
     vline_idx = max(0, min(int(y // code_line_h(size, height)), len(vlines) - 1))

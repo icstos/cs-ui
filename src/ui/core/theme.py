@@ -125,7 +125,7 @@ class ThemeState:
     #: 放在状态里而不是写成常量，是因为"换一种表面"和"换主色"是同一类决定 ——
     #: 都由主题运行时统一下发，组件不需要知道。
     surfaces: str = "neutral"
-    font_family: str | None = None  # None = 按运行平台选择系统字体
+    font_family: str | None = None  # None = 框架随包字体（系统字体排在回退链里）
     platform_brightness: str = "light"  # 系统亮度，仅 mode=="system" 时生效
     _bound: bool = False  # 是否已挂过 platform_brightness 监听
 
@@ -446,7 +446,9 @@ def apply_theme(
     写出去之后，切模式只是换一棵现成的树，颜色一次都不用再算。
 
     幂等：重复调用不会重复挂监听（``system`` 模式下系统亮度变了才有意义）。
-    平台字体配置也在这里一并选择：中文回退字体与主题、文本样式使用同一配置。
+    平台字体配置也在这里一并选择：随包字体在 :func:`ui.core.fonts.register_fonts`
+    登记、平台回退链由 :func:`ui.core.fonts.body_font_fallback` 给出，主题与文本
+    样式必须共用同一组族名——否则一半会退回系统默认。
     """
     st = state or _state
     # 字体要先定：Theme 与各文本样式必须共用同一组系统字体，否则一半会退回系统默认。

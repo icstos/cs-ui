@@ -106,14 +106,21 @@ _ORIGIN: dict[str, str] = {
     "INPUT_RADIUS": ".styles",
     "outline_input": ".styles",
     "underline_input": ".styles",
-    # fonts —— 按运行平台选择系统字体与回退族
+    # fonts —— 随包字体（阿里巴巴普惠体 / JetBrains Mono）+ 平台回退链
+    "BODY_FAMILY": ".fonts",
+    "FONT_ASSETS_DIR": ".fonts",
+    "MONO_FAMILY": ".fonts",
     "active_family": ".fonts",
     "apply_fonts": ".fonts",
     "body_font_fallback": ".fonts",
+    "font_sources": ".fonts",
     "get_body_font_config": ".fonts",
     "get_monospace_font_config": ".fonts",
+    "mono_advance_em": ".fonts",
     "monospace_family": ".fonts",
     "monospace_font_fallback": ".fonts",
+    "register_fonts": ".fonts",
+    "stage_fonts": ".fonts",
     # theme —— 明暗模式、表面策略、主色种子
     "MODES": ".theme",
     "ThemeProvider": ".theme",

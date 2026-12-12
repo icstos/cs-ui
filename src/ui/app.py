@@ -13,6 +13,7 @@ from pathlib import Path
 
 import flet as ft
 
+from ui.core import fonts
 from ui.core.config import logger
 from ui.core.i18n import t, use_t
 from ui.core.responsive import apply_responsive
@@ -172,6 +173,11 @@ class App:
         self.add_route(routes)
 
     def run(self):
+        # 浏览器读不到服务端文件系统：随包字体必须先铺到 assets 目录，Web 端才按
+        # 相对路径取得到（桌面端直接用绝对路径，不必复制）。这一步要在 ft.run 之前，
+        # 否则静态资源目录已经映射完了。
+        if self.view == ft.AppView.WEB_BROWSER and self.assets_dir:
+            fonts.stage_fonts(self.assets_dir)
         try:
             ft.run(
                 lambda page: page.render(self._app),

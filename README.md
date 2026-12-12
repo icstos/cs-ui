@@ -20,6 +20,9 @@ typographic law.
   derives the other three: leading `φ − 0.018 × (size − 14)`, tracking as an optical correction in
   em, weight in four steps. Components never pass `height=` or `letter_spacing=`; the four travel
   together.
+- **Fonts ship with the library, fall back to the system** — body text uses the bundled Alibaba
+  PuHuiTi 3.0 and code uses JetBrains Mono, ready out of the box; each platform's own families stay
+  in the fallback chain, so the UI still typesets correctly if a bundled font cannot load.
 - **Spacing snaps to a 4px grid, leading does not** — `RHYTHM` (4 / 8 / 12 / 20 / 32 / 52, adjacent
   ratios 1.4–2.1, hugging φ) governs the space between blocks. Body leading is 22.65px; snapping it
   to 20 or 24 misses φ by a whole step.

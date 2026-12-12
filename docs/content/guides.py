@@ -185,7 +185,7 @@ Header_3("小节标题")             # 24 / 1.438 / -0.36 / 600"""
 _FONT_CONFIG = """from ui import theme_state
 
 theme_state().font_family = "Microsoft YaHei"
-# None：交给平台默认字体与中文回退"""
+# None：用随包的阿里巴巴普惠体（系统字体仍在回退链里）"""
 
 _RHYTHM = """from ui import ft
 from ui.core.typography import RHYTHM

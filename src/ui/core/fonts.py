@@ -1,19 +1,61 @@
-"""按当前 Flet 平台选择系统字体族。"""
+"""框架字体：随包字体打底，平台系统字体排在回退链后面。
+
+正文用随包的阿里巴巴普惠体 3.0（``AlibabaPuHuiTi-3-55-Regular.otf``），等宽用
+随包的 JetBrains Mono（``JetBrainsMono-Regular.otf``）；两个文件都放在
+``ui/data/fonts`` 里随包分发，装完即用，应用不必自己去找、去登记。
+
+**字体是"会失败"的资源**，所以这里给的不是一个字体名，而是一条链：
+
+    font_family = 随包字体族  →  font_family_fallback = 该平台原有的系统字体
+
+桌面端 ``page.fonts`` 用绝对路径登记，客户端直接读盘；Web 端浏览器读不到服务端
+文件系统，只能按 ``assets`` 目录下的相对路径取（:func:`stage_fonts` 负责把字体
+铺进去）。任一端取不到时，Flutter 不会报错，只会静默退回系统字体 —— 这正是把
+原来的系统字体留在回退链里、而不是删掉的原因：缺字体时界面仍然排得对，只是少
+了这一层"自己的字"。
+
+回退链的**顺序**也不是随手排的：先本平台的正文字体（Windows 的 Segoe UI、
+macOS 的 Helvetica Neue），再中文屏显字体（微软雅黑 / 苹方 / Noto CJK），最后
+落 ``sans-serif`` / ``monospace`` 这个通用族。等宽字体一样：JetBrains Mono 之后
+接 Consolas / Menlo / Courier New，但**中文必须走到雅黑/苹方**才不出现方框
+（JetBrains Mono 没有 CJK 字形）。
+
+**只有一个字重**：两个随包字体都是 Regular（普惠体 55 / JetBrains Mono
+Regular）。Flutter 不会合成本粗体，所以主题里 600 / 700 的标题在字面上就是
+Regular —— 层级仍由字号与字距表达。若某个应用真需要四档字重，把同族其它字重
+文件一并放进 ``ui/data/fonts`` 并在 ``page.fonts`` 里用**另一个族名**登记，再把
+标题样式的 ``font_family`` 指过去（flet 的 ``page.fonts`` 一个族只收一个文件）。
+"""
 
 from __future__ import annotations
 
+import logging
+import shutil
+from pathlib import Path
 from typing import TypedDict
 
 import flet as ft
 
+logger = logging.getLogger(__name__)
+
 __all__ = [
+    "BODY_FAMILY",
+    "BODY_FONT_FILE",
+    "FONT_ASSETS_DIR",
+    "FONT_DIR",
+    "MONO_FAMILY",
+    "MONO_FONT_FILE",
     "active_family",
     "apply_fonts",
     "body_font_fallback",
+    "font_sources",
     "get_body_font_config",
     "get_monospace_font_config",
+    "mono_advance_em",
     "monospace_family",
     "monospace_font_fallback",
+    "register_fonts",
+    "stage_fonts",
 ]
 
 
@@ -22,100 +64,142 @@ class FontConfig(TypedDict):
     fallback: list[str]
 
 
-_BODY_FONTS: dict[str, FontConfig] = {
-    "windows": {
-        "font_family": "Segoe UI",
-        "fallback": ["Microsoft YaHei", "sans-serif"],
-    },
-    "macos": {
-        "font_family": "Helvetica Neue",
-        "fallback": ["PingFang SC", "sans-serif"],
-    },
-    "ios": {
-        "font_family": "Helvetica Neue",
-        "fallback": ["PingFang SC", "sans-serif"],
-    },
-    "android": {
-        "font_family": "Roboto",
-        "fallback": ["Source Han Sans CN", "sans-serif"],
-    },
-    "linux": {
-        "font_family": "DejaVu Sans",
-        "fallback": ["Noto Sans CJK SC", "sans-serif"],
-    },
-    "web": {
-        "font_family": "system-ui",
-        "fallback": [
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica Neue",
-            "Arial",
-            "Microsoft YaHei",
-            "sans-serif",
-        ],
-    },
+#: 随包正文字体族名。取的是字体文件内部的 family name（``name`` 表 nameID 1），
+#: 不是文件名 —— 同一个字体如果被系统装过，这个名字在客户端也能直接命中，
+#: 相当于多了一层免费的回退。
+BODY_FAMILY = "Alibaba PuHuiTi 3.0"
+#: 随包等宽字体族名（同上，``JetBrains Mono`` 是文件内的 family name）。
+MONO_FAMILY = "JetBrains Mono"
+
+#: 字体文件所在目录（随包分发，见 ``pyproject.toml`` 的 package-data 约定）。
+FONT_DIR = Path(__file__).resolve().parents[1] / "data" / "fonts"
+BODY_FONT_FILE = FONT_DIR / "AlibabaPuHuiTi-3-55-Regular.otf"
+MONO_FONT_FILE = FONT_DIR / "JetBrainsMono-Regular.otf"
+
+#: Web 端字体在 assets 目录下的子目录名。:func:`stage_fonts` 写它、
+#: :func:`font_sources` 引用它，两边必须是同一个字符串。
+FONT_ASSETS_DIR = "fonts"
+
+#: 各平台**原有**的系统正文字体（曾经是首选）。现在是回退链的前半段：
+#: 随包字体加载失败、或某个字符它没有覆盖时，落到这里。
+_SYSTEM_BODY: dict[str, list[str]] = {
+    "windows": ["Segoe UI", "Microsoft YaHei"],
+    "macos": ["Helvetica Neue", "PingFang SC"],
+    "ios": ["Helvetica Neue", "PingFang SC"],
+    "android": ["Roboto", "Source Han Sans CN"],
+    "linux": ["DejaVu Sans", "Noto Sans CJK SC"],
+    "web": [
+        "system-ui",
+        "-apple-system",
+        "BlinkMacSystemFont",
+        "Segoe UI",
+        "Roboto",
+        "Helvetica Neue",
+        "Arial",
+        "Microsoft YaHei",
+    ],
 }
 
-_MONOSPACE_FONTS: dict[str, FontConfig] = {
-    "windows": {
-        "font_family": "Consolas",
-        "fallback": ["Microsoft YaHei", "monospace"],
-    },
-    "macos": {"font_family": "Menlo", "fallback": ["PingFang SC", "monospace"]},
-    "ios": {"font_family": "Menlo", "fallback": ["PingFang SC", "monospace"]},
-    "android": {
-        "font_family": "Droid Sans Mono",
-        "fallback": ["Roboto Mono", "Source Han Sans CN", "monospace"],
-    },
-    "linux": {
-        "font_family": "DejaVu Sans Mono",
-        "fallback": ["Noto Sans CJK SC", "monospace"],
-    },
-    "web": {
-        "font_family": "Consolas",
-        "fallback": [
-            "Menlo",
-            "Monaco",
-            "Courier New",
-            "Microsoft YaHei",
-            "monospace",
-        ],
-    },
+#: 各平台**原有**的系统等宽字体。同样退居回退链，顺序保持原来的偏好。
+_SYSTEM_MONO: dict[str, list[str]] = {
+    "windows": ["Consolas", "Microsoft YaHei"],
+    "macos": ["Menlo", "PingFang SC"],
+    "ios": ["Menlo", "PingFang SC"],
+    "android": ["Droid Sans Mono", "Roboto Mono", "Source Han Sans CN"],
+    "linux": ["DejaVu Sans Mono", "Noto Sans CJK SC"],
+    "web": ["Consolas", "Menlo", "Monaco", "Courier New", "Microsoft YaHei"],
 }
+
+#: 平台未知（还没调过 :func:`apply_fonts`，或跑在不认识的平台上）时的回退链。
+#: 把三大平台的代表字体都列上，比给一条空链更能兜住"字从哪来"。
+_GENERIC_TAIL: dict[str, list[str]] = {
+    "sans-serif": [
+        "Segoe UI",
+        "Helvetica Neue",
+        "Microsoft YaHei",
+        "PingFang SC",
+        "Noto Sans CJK SC",
+    ],
+    "monospace": [
+        "Consolas",
+        "Menlo",
+        "Monaco",
+        "Courier New",
+        "Microsoft YaHei",
+        "PingFang SC",
+        "Noto Sans CJK SC",
+    ],
+}
+
+#: 常见等宽字体的单字前进宽度（em）。注入精确测量器时用不上；没有测量器时
+#: 光标定位、行号列宽都靠它估算，差 0.1em 就是每行几十像素的偏移。
+#: 键是字体族名去掉空格与连字符后的小写形式。
+_MONO_ADVANCE_EM: dict[str, float] = {
+    "jetbrainsmono": 0.6,
+    "consolas": 0.55,
+    "menlo": 0.6,
+    "monaco": 0.6,
+    "couriernew": 0.6,
+    "dejavusansmono": 0.6,
+    "droidsansmono": 0.6,
+    "robotomono": 0.6,
+    "sourcecodepro": 0.6,
+    "firacode": 0.6,
+    "cascadiacode": 0.6,
+    "cascadiamono": 0.6,
+    "sfmono": 0.6,
+    "hack": 0.6,
+    "ubuntumono": 0.5,
+}
+#: 查不到字体时的默认单字宽度。0.6 覆盖绝大多数编程字体（Consolas 是唯一的
+#: 常见例外），比 0.5 更接近真实排版。
+_DEFAULT_MONO_EM = 0.6
 
 _platform: ft.PagePlatform | str | None = None
 
 
+# ---------------------------------------------------------------------------
+# 族名 → 回退链
+# ---------------------------------------------------------------------------
 def _platform_key(platform: ft.PagePlatform | str | None) -> str:
     value = getattr(platform, "value", platform)
     return str(value).lower() if value is not None else ""
 
 
+def _chain(primary: str, systems: list[str], generic: str) -> list[str]:
+    """拼回退链：系统字体在前，通用族（``sans-serif`` / ``monospace``）收尾。
+
+    去重与"别把自己写进回退链"都在这里做：``font_family`` 与
+    ``font_family_fallback`` 里出现同一个名字时，Flutter 会在两者间反复试，
+    白白多一次查找。
+    """
+    tail = systems or _GENERIC_TAIL.get(generic, [])
+    out: list[str] = []
+    for name in [*tail, generic]:
+        if name and name != primary and name not in out:
+            out.append(name)
+    return out
+
+
 def get_body_font_config(platform: ft.PagePlatform | str | None) -> FontConfig:
-    """获取平台正文字体及中文、通用回退字体。"""
-    config = _BODY_FONTS.get(
-        _platform_key(platform),
-        {"font_family": "sans-serif", "fallback": []},
-    )
+    """获取正文字体族（随包阿里巴巴普惠体）及平台系统回退链。"""
     return {
-        "font_family": config["font_family"],
-        "fallback": list(config["fallback"]),
+        "font_family": BODY_FAMILY,
+        "fallback": _chain(
+            BODY_FAMILY, _SYSTEM_BODY.get(_platform_key(platform), []), "sans-serif"
+        ),
     }
 
 
 def get_monospace_font_config(
     platform: ft.PagePlatform | str | None,
 ) -> FontConfig:
-    """获取平台等宽字体及中文、通用回退字体。"""
-    config = _MONOSPACE_FONTS.get(
-        _platform_key(platform),
-        {"font_family": "monospace", "fallback": []},
-    )
+    """获取等宽字体族（随包 JetBrains Mono）及平台系统回退链。"""
     return {
-        "font_family": config["font_family"],
-        "fallback": list(config["fallback"]),
+        "font_family": MONO_FAMILY,
+        "fallback": _chain(
+            MONO_FAMILY, _SYSTEM_MONO.get(_platform_key(platform), []), "monospace"
+        ),
     }
 
 
@@ -125,7 +209,7 @@ def body_font_fallback() -> list[str]:
 
 
 def monospace_family() -> str:
-    """获取当前平台的首选等宽字体族。"""
+    """获取当前平台的首选等宽字体族（随包 JetBrains Mono）。"""
     return get_monospace_font_config(_platform)["font_family"]
 
 
@@ -135,24 +219,125 @@ def monospace_font_fallback() -> list[str]:
 
 
 def active_family() -> str:
-    """获取当前正文字体族，优先使用应用显式设置的字体。"""
+    """获取当前正文字体族，优先使用应用显式设置的字体。
+
+    没显式设置时就是随包字体 —— 回退链是**另一条**信息（:func:`body_font_fallback`），
+    由调用方一并写进 ``font_family_fallback``。应用把 ``theme_state().font_family``
+    设成别的族时，回退链不变，仍然兜得住。
+    """
     from ui.core.theme import theme_state
 
-    return (
-        theme_state().font_family
-        or get_body_font_config(_platform)["font_family"]
-    )
+    return theme_state().font_family or get_body_font_config(_platform)["font_family"]
+
+
+def mono_advance_em(family: str | None) -> float:
+    """等宽字体单字前进宽度（em）：按字体名查表，未知字体给 ``0.6``。
+
+    只有"没有精确测量器"的场合才需要它（代码编辑器估算光标位置、行号列宽），
+    但它决定了点击定位准不准 —— 用 0.5 去算 0.6em 的 JetBrains Mono，光标会
+    每行偏掉 16%。
+    """
+    key = "".join(ch for ch in str(family or "").lower() if ch.isalnum())
+    return _MONO_ADVANCE_EM.get(key, _DEFAULT_MONO_EM)
+
+
+# ---------------------------------------------------------------------------
+# 字体文件登记
+# ---------------------------------------------------------------------------
+def font_sources(web: bool = False) -> dict[str, str]:
+    """字体族名 → 字体文件来源。
+
+    Args:
+        web: 是否 Web 端。桌面客户端能直接读盘，所以给**绝对路径**；
+            Web 端只能取 assets 目录下的资源，给 ``fonts/<文件名>`` 相对路径
+            （需要 :func:`stage_fonts` 先把文件铺到 assets 目录）。
+
+    Returns:
+        ``{族名: 来源}``，可直接并进 ``page.fonts``。
+    """
+    if web:
+        return {
+            BODY_FAMILY: f"{FONT_ASSETS_DIR}/{BODY_FONT_FILE.name}",
+            MONO_FAMILY: f"{FONT_ASSETS_DIR}/{MONO_FONT_FILE.name}",
+        }
+    return {BODY_FAMILY: str(BODY_FONT_FILE), MONO_FAMILY: str(MONO_FONT_FILE)}
+
+
+def stage_fonts(
+    dest_dir: str | Path, *, subdir: str = FONT_ASSETS_DIR
+) -> dict[str, str]:
+    """把随包字体铺进 assets 目录，Web 端才取得到。
+
+    Web 端的字体是浏览器按 URL 拉的，服务端文件系统对它不可见 —— 字体必须先
+    落到 ``assets`` 目录（也就是 ``ft.run(assets_dir=...)`` 指向的那个目录），
+    否则 ``page.fonts`` 里那条相对路径会 404，界面静默退回系统字体。
+
+    幂等：目标文件大小一致就不再复制，重复启动不会每次写 7MB。
+
+    Args:
+        dest_dir: assets 目录（不要求已存在，会自动建）。
+        subdir: 相对于该目录的子目录名，与 :func:`font_sources` 必须一致。
+
+    Returns:
+        ``{族名: 相对来源}``；某个文件写不进去时不含它（界面退回系统字体）。
+    """
+    target = Path(dest_dir) / subdir
+    staged: dict[str, str] = {}
+    try:
+        target.mkdir(parents=True, exist_ok=True)
+    except OSError as err:
+        logger.warning("字体目录 %s 建不出来，Web 端将使用系统字体：%s", target, err)
+        return staged
+
+    for family, source in (
+        (BODY_FAMILY, BODY_FONT_FILE),
+        (MONO_FAMILY, MONO_FONT_FILE),
+    ):
+        if not source.exists():  # 打包漏了字体文件：不拦启动，退回系统字体。
+            logger.warning("随包字体缺失：%s", source)
+            continue
+        dest = target / source.name
+        try:
+            if not dest.exists() or dest.stat().st_size != source.stat().st_size:
+                shutil.copy2(source, dest)
+        except OSError as err:
+            logger.warning("字体 %s 没能写进 assets：%s", source.name, err)
+            continue
+        staged[family] = f"{subdir}/{source.name}"
+    return staged
+
+
+def register_fonts(page: ft.Page) -> dict[str, str]:
+    """把随包字体登记到 ``page.fonts``，返回登记后的整张表。
+
+    用 ``setdefault`` 合并：应用自己声明过的族名（同名的换成自己的字体文件）
+    优先，框架只补缺的那几个。桌面端用绝对路径，Web 端用 assets 相对路径
+    （见 :func:`font_sources` 与 :func:`stage_fonts`）。
+    """
+    registered = dict(getattr(page, "fonts", None) or {})
+    web = bool(getattr(page, "web", False))
+    for family, source in font_sources(web).items():
+        registered.setdefault(family, source)
+    if getattr(page, "fonts", None) != registered:
+        try:
+            page.fonts = registered
+        except AttributeError:  # 测试替身 / 探针里的鸭子类型页面：能读不能写
+            pass
+    return registered
 
 
 def apply_fonts(page: ft.Page, family: str | None = None) -> str:
-    """记录页面平台并返回正文字体族，不注册字体资源。
+    """记录页面平台、登记随包字体，返回正文字体族。
 
-    系统字体由操作系统提供；``family`` 可用于返回应用显式指定的字体。
+    平台决定**回退链**（:func:`get_body_font_config`），登记决定**首选字体能不
+    能用**，两件事都必须在首帧之前做：``Theme`` 与各文本样式要共用同一组族名。
+    ``family`` 可用于返回应用显式指定的字体（主题状态里的覆盖值）。
     """
     global _platform
     _platform = (
         "web" if getattr(page, "web", False) else getattr(page, "platform", None)
     )
+    register_fonts(page)
     if family:
         return family
     return active_family()

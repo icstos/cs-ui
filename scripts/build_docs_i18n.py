@@ -797,20 +797,22 @@ M: dict[str, tuple[str, str, str]] = {
         "文件長文使用 1.75 行高，程式碼使用 1.55；它們是特定場景的覆蓋，不另起一套字階。",
         "Long-form prose uses 1.75 leading and code uses 1.55 — scenario-specific overrides, not another type scale.",
     ),
-    "type.fonts.title": ("字体与平台回退", "字型與平台回退", "Fonts and platform fallbacks"),
+    "type.fonts.title": ("字体与回退", "字型與回退", "Fonts and fallbacks"),
     "type.fonts.desc": (
-        "正文优先使用平台系统字体，并显式带上中文回退；代码使用平台等宽字体。"
-        "字体栈由 ui.core.fonts 统一选择，不在组件里写系统字体名。",
-        "內文優先使用平台系統字型，並明確帶上中文回退；程式碼使用平台等寬字型。"
-        "字型堆疊由 ui.core.fonts 統一選擇，不在元件裡寫系統字型名。",
-        "Body text prefers the platform system font with explicit CJK fallbacks; code uses the platform monospace font. ui.core.fonts owns the stacks — components do not hard-code system font names.",
+        "正文用随包附带的阿里巴巴普惠体 3.0，代码用随包的 JetBrains Mono；"
+        "两者装完即用，加载不到时自动退回后面的平台系统字体与中文回退。",
+        "內文用隨包附帶的阿裡巴巴普惠體 3.0，程式碼用隨包的 JetBrains Mono；"
+        "兩者裝完即用，載入不到時自動退回後面的平台系統字型與中文回退。",
+        "Body text uses the bundled Alibaba PuHuiTi 3.0 and code uses the bundled JetBrains Mono; both work out of the box and fall back to the platform system fonts listed after them when they cannot load.",
     ),
     "type.fonts.desc2": (
         "text_style() 会同时写字体族、字号和颜色，因为 Flet 的 TextStyle 是整体替换，"
-        "不是与主题样式合并。theme_state().font_family 可在应用启动前覆盖正文族。",
+        "不是与主题样式合并。theme_state().font_family 可在应用启动前覆盖正文族；"
+        "Web 端要先用 fonts.stage_fonts(assets_dir) 把字体文件铺进 assets 目录。",
         "text_style() 會同時寫字型族、字級和顏色，因為 Flet 的 TextStyle 是整體取代，"
-        "不是與主題樣式合併。theme_state().font_family 可在應用啟動前覆蓋內文族。",
-        "text_style() writes the family, size and color explicitly because Flet replaces TextStyle rather than merging it with the theme. Override the body family through theme_state().font_family before app startup.",
+        "不是與主題樣式合併。theme_state().font_family 可在應用啟動前覆蓋內文族；"
+        "Web 端要先用 fonts.stage_fonts(assets_dir) 把字型檔鋪進 assets 目錄。",
+        "text_style() writes the family, size and color explicitly because Flet replaces TextStyle rather than merging it with the theme. Override the body family through theme_state().font_family before app startup; on the web, call fonts.stage_fonts(assets_dir) first so the browser can fetch the font files.",
     ),
     "type.fonts.body": ("当前正文栈", "目前內文堆疊", "Current body stack"),
     "type.fonts.code": ("当前等宽栈", "目前等寬堆疊", "Current monospace stack"),

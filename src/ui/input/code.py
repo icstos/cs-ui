@@ -36,7 +36,7 @@ from dataclasses import replace
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.fonts import monospace_family
+from ui.core.fonts import mono_advance_em, monospace_family
 from ui.core.i18n import register_messages, use_t
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
 from ui.layout.expander import Expander
@@ -627,8 +627,11 @@ def CodeEditor(
     # ---- 几何 ----
     wrap = bool(word_wrap) and content_width != float("inf")
     text_h = round(font_size * line_height)
-    # 行号列宽 = 位数 × 单字宽 + 间距；等宽字体下拉丁数字恒 0.5em。
-    gutter_w = gut.width or max(26, round(digits * font_size * 0.5) + _GAP_LG)
+    # 行号列宽 = 位数 × 单字宽 + 间距。单字宽跟着字体走（JetBrains Mono 0.6em、
+    # Consolas 0.55em）：写死 0.5em 会让四位行号被吃掉一截。
+    gutter_w = gut.width or max(
+        26, round(digits * font_size * mono_advance_em(font_family)) + _GAP_LG
+    )
     opacity = 0.18 if dark else 0.04
     gutter_bg = p.gutter_bg or ft.Colors.with_opacity(opacity, p.fg)
     border_color = p.border
