@@ -66,15 +66,21 @@ def _walk(control: ft.Control) -> list[ft.Control]:
     return found
 
 
-def _header(cfg: CodeHeader, *, copied: bool = False) -> ft.Control:
+def _header(
+    cfg: CodeHeader, *, copied: bool = False, palette: CodePalette | None = None
+) -> ft.Control:
     return _build_header(
         cfg,
-        CodePalette(),
+        palette or CodePalette(),
         lambda key: key,
         font_family="Consolas",
         copied=copied,
         on_copy=lambda: None,
     )
+
+
+def _menu(control: ft.Control) -> ft.PopupMenuButton:
+    return next(c for c in _walk(control) if isinstance(c, ft.PopupMenuButton))
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +139,46 @@ check(
     sum(isinstance(c, ft.PopupMenuButton) for c in _walk(menu)),
     1,
 )
+
+menu_btn = _menu(menu)
+check("菜单项与语言清单一一对应", len(menu_btn.items), len(lang_entries("python")))
+check("菜单行高收紧且一致", {item.height for item in menu_btn.items}, {30})
+check(
+    "选中项只有一枚对钩",
+    sum(
+        1
+        for item in menu_btn.items
+        for c in _walk(item.content)
+        if isinstance(c, ft.Icon) and c.icon == ft.Icons.CHECK_ROUNDED
+    ),
+    1,
+)
+check("弃用 Material checked 缩进", any(item.checked for item in menu_btn.items), False)
+check(
+    "菜单用发丝描边",
+    (menu_btn.shape.side.width, menu_btn.shape.side.color),
+    (1, CodePalette().border),
+)
+check("菜单轻阴影", menu_btn.elevation, 4)
+check("菜单限高以免撑满窗口", menu_btn.size_constraints.max_height, 340)
+check("菜单宽度收紧", (menu_btn.size_constraints.min_width, menu_btn.size_constraints.max_width), (196, 236))
+check("默认色板菜单交给主题", menu_btn.bgcolor, None)
+
+dark_menu = _menu(
+    _header(
+        CodeHeader(language="python", on_change_language=lambda _key: None),
+        palette=CODE_PALETTE_DARK,
+    )
+)
+check(
+    "深色菜单贴合顶部行",
+    (dark_menu.bgcolor, dark_menu.shape.side.color),
+    (CODE_PALETTE_DARK.header_bg, CODE_PALETTE_DARK.border),
+)
+selected_text = next(
+    c for c in _walk(dark_menu.items[1].content) if isinstance(c, ft.Text)
+)
+check("选中语言取强调色", selected_text.color, CODE_PALETTE_DARK.current_line)
 
 copied = _header(CodeHeader(language="python"), copied=True)
 icons = [

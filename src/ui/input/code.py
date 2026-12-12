@@ -336,17 +336,64 @@ def _build_header(
         controls.append(lang_text)
     else:
         entries = cfg.langs if cfg.langs is not None else lang_entries(cfg.language)
+        accent = palette.current_line or ft.Colors.PRIMARY
+        check_size = ICON_SIZE["xs"]
 
         def _lang_click(e, key: str) -> None:
             change_lang(key)
+
+        def _lang_item(key: str, text: str) -> ft.Control:
+            selected = key == cfg.language
+            return ft.PopupMenuItem(
+                height=30,
+                padding=ft.Padding.symmetric(horizontal=10),
+                mouse_cursor=ft.MouseCursor.CLICK,
+                on_click=(lambda e, k=key: _lang_click(e, k)),
+                content=ft.Row(
+                    spacing=_GAP_MD,
+                    tight=True,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        # 选中标记占固定槽位：不用 Material 的 checked——它只给
+                        # 选中行加宽前导，未选中行不会同步缩进，整列文字左缘参差。
+                        ft.Icon(ft.Icons.CHECK_ROUNDED, size=check_size, color=accent)
+                        if selected
+                        else ft.Container(width=check_size, height=check_size),
+                        ft.Text(
+                            value=text,
+                            size=FONT_SIZE["small"],
+                            color=accent if selected else fg,
+                            weight=ft.FontWeight.W_500
+                            if selected
+                            else ft.FontWeight.W_400,
+                            font_family=font_family,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                    ],
+                ),
+            )
 
         controls.append(
             ft.PopupMenuButton(
                 height=_HEADER_H,
                 padding=ft.Padding.symmetric(horizontal=_GAP_SM, vertical=0),
+                border_radius=RADIUS["xs"],
                 tooltip=cfg.select_language_label or tr("ui.code.select_language"),
                 menu_position=ft.PopupMenuPosition.UNDER,
-                shape=ft.RoundedRectangleBorder(radius=RADIUS["md"]),
+                bgcolor=palette.header_bg or None,
+                elevation=4,
+                shape=ft.RoundedRectangleBorder(
+                    radius=RADIUS["md"],
+                    side=ft.BorderSide(1, palette.border),
+                ),
+                menu_padding=ft.Padding.symmetric(vertical=4, horizontal=4),
+                size_constraints=ft.BoxConstraints(
+                    min_width=196, max_width=236, max_height=340
+                ),
+                popup_animation_style=ft.AnimationStyle(
+                    duration=140, curve=ft.AnimationCurve.EASE_OUT
+                ),
                 style=ft.ButtonStyle(
                     shape=ft.RoundedRectangleBorder(radius=RADIUS["xs"]),
                     padding=ft.Padding.all(0),
@@ -373,19 +420,7 @@ def _build_header(
                     tight=True,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
-                items=[
-                    ft.PopupMenuItem(
-                        height=28,
-                        content=ft.Text(
-                            value=text,
-                            size=FONT_SIZE["small"],
-                            font_family=font_family,
-                        ),
-                        checked=key == cfg.language,
-                        on_click=(lambda e, k=key: _lang_click(e, k)),
-                    )
-                    for key, text in entries
-                ],
+                items=[_lang_item(key, text) for key, text in entries],
             )
         )
 
