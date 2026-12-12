@@ -86,9 +86,7 @@ def _render(block: Block, tr: Translator) -> ft.Control:
         case Bullets():
             return kit.bullets([tr(key) for key in block.keys], tone=block.tone)
         case Code():
-            return kit.code_block(
-                block.source, filename=block.filename, language=block.language
-            )
+            return kit.code_block(block.source, language=block.language)
         case CodeTabs():
             return _code_tabs(block)
         case Callout():

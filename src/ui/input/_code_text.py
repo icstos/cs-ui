@@ -138,7 +138,6 @@ class CodeHeader:
     通知谁」；布局、配色、文案与紧凑几何都由 :func:`CodeEditor` 统一负责。
 
     * ``language`` / ``line_count`` 由宿主传入（行数是代码事实，组件不猜）；
-    * ``filename`` 是文件名 / 路径标签，画在语言左侧；为空时该位置不占宽度；
     * 三个 ``on_*`` 是**可选**回调：给了才画对应按钮，没给就不画，避免"看得见
       点不动"的假按钮。语言没有 ``on_change_language`` 时画成静态标签，不再
       用一个点了没反应的菜单假装可选；宿主既可用它把事件转发到自己的文档
@@ -154,8 +153,6 @@ class CodeHeader:
         language: 围栏语言标识，展示名走 :func:`lang_display`；CodeEditor 自身
             ``language`` 为空时，正文高亮也回退到它。
         line_count: 逻辑行数；``0`` 表示不显示行数（如整篇纯文本视口）。
-        filename: 文件名或路径；``None`` / 空串不画，长路径展示时省略中以 tooltip
-            给出全文。
         langs: 语言菜单项 ``(标识, 展示名)``；``None`` 用常用清单。
         on_change_language: 选中菜单项 → 回调新标识；``None`` 则把语言画成静态标签。
         on_copy: 复制按钮点击；``None`` 时组件仍提供内置剪贴板复制。
@@ -169,7 +166,6 @@ class CodeHeader:
 
     language: str = ""
     line_count: int = 0
-    filename: str | None = None
     langs: Sequence[tuple[str, str]] | None = None
     on_change_language: Callable[[str], None] | None = None
     on_copy: Callable[[], None] | None = None

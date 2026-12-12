@@ -848,8 +848,8 @@ def plain_code(
 
 # -- 代码面板 ---------------------------------------------------------------
 @ft.component
-def code_panel(source: str, *, filename: str | None = None) -> ft.Control:
-    """只读代码面板：深色 Code + 文件名 + 高亮 + 复制反馈。
+def code_panel(source: str) -> ft.Control:
+    """只读代码面板：深色 Code + 高亮 + 复制反馈。
 
     延迟导入 Code 是必须的：``ui.input.code`` 反向依赖本模块的 Spec 类型，
     顶层导入会成环；渲染期导入时两边都已加载完毕。
@@ -863,7 +863,7 @@ def code_panel(source: str, *, filename: str | None = None) -> ft.Control:
     return Code(
         source,
         language="python",
-        header=CodeHeader(filename=filename, language="python"),
+        header=CodeHeader(language="python"),
         palette=CODE_PALETTE_DARK,
         font_family=monospace_family(),
         font_size=size,
@@ -927,7 +927,7 @@ def _example_card(item: Example) -> ft.Control:
                         _hairline(),
                         ft.Container(
                             padding=ft.Padding.all(12),
-                            content=code_panel(item.code, filename=f"{item.title}"),
+                            content=code_panel(item.code),
                         ),
                     ]
                     if show_code and item.code

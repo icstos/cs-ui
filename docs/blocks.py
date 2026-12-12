@@ -49,7 +49,7 @@ class Bullets:
 
 @dataclass(frozen=True, slots=True)
 class Code:
-    """代码块。``filename`` 同时是代码标签页的名字。"""
+    """代码块。``filename`` 仅用作代码标签页的名字，不画进代码面板。"""
 
     source: str
     filename: str | None = None

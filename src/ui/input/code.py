@@ -322,39 +322,6 @@ def _build_header(
             )
         )
 
-    if cfg.filename:
-        # 长路径省略中段不如省略尾部可用：目录通常同源，末尾的文件名才是锚点。
-        controls.append(
-            ft.Container(
-                max_width=220,
-                tooltip=cfg.filename,
-                content=ft.Row(
-                    spacing=_GAP_SM,
-                    tight=True,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    controls=[
-                        ft.Icon(
-                            ft.Icons.DESCRIPTION_OUTLINED,
-                            size=ICON_SIZE["xs"],
-                            color=muted,
-                        ),
-                        ft.Container(
-                            max_width=196,
-                            content=ft.Text(
-                                value=cfg.filename,
-                                size=FONT_SIZE["small"],
-                                color=fg,
-                                weight=ft.FontWeight.W_500,
-                                font_family=font_family,
-                                max_lines=1,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                        ),
-                    ],
-                ),
-            )
-        )
-
     lang_text = ft.Text(
         value=lang_display(cfg.language),
         size=FONT_SIZE["small"],
@@ -488,7 +455,6 @@ def CodeEditor(
     collapsed: bool = False,
     collapsed_content: ft.Control | None = None,
     header: CodeHeader | ft.Control | None = None,
-    filename: str | None = None,
     card: bool = True,
     divider: bool = True,
     selected: bool = False,
@@ -523,13 +489,10 @@ def CodeEditor(
         gutter_style: 行号槽；默认显示行号。
         collapsed / collapsed_content: 折叠态与预览控件。折叠由宿主控制，内核只在
             状态切换后卸载正文（用 effect，不在渲染期写状态），保证 hook 次序稳定。
-        header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（文件名 / 语言 /
-            行数 / 复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；
-            传 ``ft.Control`` 用完全自定义的头部；``None`` 且未给 ``filename``
-            时不画。二者都与正文之间画分隔线。
-        filename: 文件名 / 路径。``header`` 为 ``None`` 时自动生成含文件名的
-            内建顶部行；与 :class:`CodeHeader` 同用时覆盖其 ``filename``；
-            自定义 ``header`` 控件时不参与渲染。
+        header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（语言 / 行数 /
+            复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；
+            传 ``ft.Control`` 用完全自定义的头部；``None`` 时不画。
+            二者都与正文之间画分隔线。
         card: 是否画卡片底色 / 圆角 / 描边；源码视口场景传 ``False``。
         divider: 头部与正文之间的 1px 细线。
         selected: 整块落在向外选区里时逐行铺选中底色。
@@ -568,14 +531,6 @@ def CodeEditor(
     lang_key = str(language or "")
     if not lang_key and header_cfg is not None:
         lang_key = str(header_cfg.language or "")
-
-    # 只给文件名也要有一个能放它的顶部行：没有 header 时自动生成内建工具栏，
-    # 宿主不必为了"显示文件名 + 复制"手写一遍 CodeHeader。
-    if filename:
-        if header_cfg is not None:
-            header_cfg = replace(header_cfg, filename=filename)
-        elif header is None:
-            header_cfg = CodeHeader(filename=filename, language=lang_key)
 
     # ---- 顶部行状态：内建复制的反馈 ----
     # 宿主可在 CodeHeader.on_copy 里接自己的剪贴板服务；没给时组件用内置
@@ -1276,7 +1231,6 @@ def Code(
     value: str = "",
     *,
     language: str | CodeLanguage = CodeLanguage.PYTHON,
-    filename: str | None = None,
     height: int | None = None,
     palette: CodePalette | None = None,
     gutter_style: GutterStyle | None = None,
@@ -1288,14 +1242,12 @@ def Code(
 ) -> ft.Control:
     """只读代码块：语法高亮、行号、横向滚动；可选中复制，不可编辑。
 
-    ``filename`` 非空时自动生成内建顶部行：文件名在左、语言标签随后、复制在右，
-    与 CodeEditor 的顶部行同一套几何。
+    顶部行（语言 / 行数 / 复制）按需传入 ``header``；不需要工具栏时不画。
     """
     gut = gutter_style or GutterStyle()
     return CodeEditor(
         value,
         language=language,
-        filename=filename,
         palette=palette,
         gutter_style=gut,
         word_wrap=word_wrap,
@@ -1313,7 +1265,6 @@ def Code(
 def Json(
     value: str = "",
     *,
-    filename: str | None = None,
     height: int | None = None,
     palette: CodePalette | None = None,
     gutter_style: GutterStyle | None = None,
@@ -1324,7 +1275,6 @@ def Json(
     return Code(
         value,
         language=CodeLanguage.JSON,
-        filename=filename,
         height=height,
         palette=palette,
         gutter_style=gut,
@@ -1439,12 +1389,12 @@ _JSON_TEXT = '{\n  "name": "cs-ui",\n  "version": "1.2",\n  "debug": false\n}'
 
 @ft.component
 def _code_demo() -> ft.Control:
-    return Code(value=_PY, filename="offset.py", height=120)
+    return Code(value=_PY, height=120, header=CodeHeader(language="python"))
 
 
 @ft.component
 def _json_demo() -> ft.Control:
-    return Json(value=_JSON_TEXT, filename="response.json", height=180)
+    return Json(value=_JSON_TEXT, height=180, header=CodeHeader(language="json"))
 
 
 @ft.component
@@ -1460,7 +1410,6 @@ def _editor_demo() -> ft.Control:
         key="spec-code-editor",
         header=CodeHeader(
             language="python",
-            filename="offset.py",
             line_count=_PY.count("\n") + 1,
             on_change_language=lambda _key: None,
             on_copy=_noop,
@@ -1483,7 +1432,6 @@ CODE_SPEC = Spec(
         "不依赖 flet-code-editor。"
     ),
     anatomy=[
-        ("文件名", "filename 非空时顶部行显示文件 / 路径，长路径省略并以 tooltip 补全。"),
         ("语言", "language 决定高亮规则；选错只是不着色，不报错。"),
         ("行号槽", "gutter_style.show_line_numbers 控制行号，默认开。"),
         ("配色", "palette 提供语义色，默认走 M3 角色色，明暗自适应。"),
@@ -1499,7 +1447,6 @@ CODE_SPEC = Spec(
     api=[
         Api("value", "str", "''", "源码文本"),
         Api("language", "str | CodeLanguage", "PYTHON", "高亮语言"),
-        Api("filename", "str | None", "None", "文件名 / 路径；非空时画顶部行"),
         Api("height", "int | None", "None", "可视高度；超出滚动"),
         Api("palette", "CodePalette | None", "None", "语义色与结构色"),
         Api("gutter_style", "GutterStyle | None", "None", "行号开关"),
@@ -1531,7 +1478,6 @@ JSON_SPEC = Spec(
     ],
     api=[
         Api("value", "str", "''", "JSON 文本，不是 dict"),
-        Api("filename", "str | None", "None", "文件名 / 路径；非空时画顶部行"),
         Api("height", "int | None", "None", "可视高度"),
         Api("gutter_style", "GutterStyle | None", "None", "默认不显示行号"),
     ],
@@ -1546,10 +1492,10 @@ EDITOR_SPEC = Spec(
         "代码输入不是「多行文本加等宽字体」。CodeEditor 用原生 TextField 提供"
         "光标 / 选区 / IME / 撤销，再叠一层 TextSpan 高亮；字体度量四项同值，"
         "因此编辑时高亮持续可见且折行点与光标逐字对齐。顶部行也是完备控件的一部分："
-        "文件名、语言、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
+        "语言、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
     ),
     anatomy=[
-        ("顶部行", "CodeHeader：文件名 / 语言 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
+        ("顶部行", "CodeHeader：语言 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
         ("编辑区", "原生多行 TextField；Tab 缩进与 Esc 退出由组件处理。"),
         ("高亮层", "TextSpan 逐行渲染，语义色来自 palette。"),
         ("行号槽", "当前行行号高亮，行号不进外层选区。"),
@@ -1570,7 +1516,6 @@ EDITOR_SPEC = Spec(
         Api(
             "header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"
         ),
-        Api("filename", "str | None", "None", "文件名 / 路径；无 header 时自动生顶部行"),
         Api("word_wrap", "bool", "True", "软换行开关"),
         Api("read_only", "bool", "False", "只读，仍可选中复制"),
         Api("collapsed", "bool", "False", "折叠态：只留头部与宿主给的预览"),

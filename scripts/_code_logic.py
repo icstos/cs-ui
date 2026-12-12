@@ -1,8 +1,8 @@
 """Code / Json / CodeEditor 纯逻辑单测（不需要窗口）。
 
 覆盖：分词行数与文本还原、未知语言回退纯文本、Tab 缩进的光标换算、
-顶部行的文件名 / 语言 / 复制三件事（无回调时语言是静态标签、复制成功
-换成绿色对钩），以及固定深色色板的关键字段。
+顶部行的语言 / 复制两件事（无回调时语言是静态标签、复制成功换成绿色
+对钩），以及固定深色色板的关键字段。
 
 渲染与真实击键交给 smoke_test / 真机探针。
 
@@ -110,12 +110,12 @@ check("固定深色板带顶部行底色", CODE_PALETTE_DARK.header_bg, "#151A22
 check("固定深色板带深底可见的成功色", CODE_PALETTE_DARK.success, "#3FB950")
 
 # ---------------------------------------------------------------------------
-section("顶部行：文件名 / 语言 / 复制")
-check("CodeHeader.filename 默认空", CodeHeader().filename, None)
+section("顶部行：语言 / 复制")
+check("CodeHeader 不再持有 filename", "filename" in CodeHeader.__dataclass_fields__, False)
 
-control = _header(CodeHeader(filename="src/orders.py", language="python"))
+control = _header(CodeHeader(language="python"))
 texts = [c.value for c in _walk(control) if isinstance(c, ft.Text)]
-check("文件名与语言同时出现", texts, ["src/orders.py", "Python"])
+check("顶部行只画语言", texts, ["Python"])
 check(
     "无回调时语言不画成菜单",
     sum(isinstance(c, ft.PopupMenuButton) for c in _walk(control)),
@@ -127,10 +127,6 @@ check(
     1,
 )
 
-empty = _header(CodeHeader(language="python"))
-empty_texts = [c.value for c in _walk(empty) if isinstance(c, ft.Text)]
-check("无文件名时该位置不占内容", empty_texts, ["Python"])
-
 menu = _header(CodeHeader(language="python", on_change_language=lambda _key: None))
 check(
     "有回调时语言画成菜单",
@@ -138,7 +134,7 @@ check(
     1,
 )
 
-copied = _header(CodeHeader(filename="a.py", language="python"), copied=True)
+copied = _header(CodeHeader(language="python"), copied=True)
 icons = [
     c
     for c in _walk(copied)

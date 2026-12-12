@@ -313,12 +313,11 @@ def _fitted_height(source: str, size: float = _CODE_SIZE) -> int:
 def code_block(
     source: str,
     *,
-    filename: str | None = None,
     language: str = "python",
     height: int | None = None,
     font_size: float | None = None,
 ) -> ft.Control:
-    """只读代码块：固定深色 Code + 文件名 + 语言标签 + 一键复制。
+    """只读代码块：固定深色 Code + 语言标签 + 一键复制。
 
     站点与组件页共用同一套 Code 内核（语法高亮、行号、复制反馈），不再维护
     第二份"深色面板"实现。配色走 :data:`ui.CODE_PALETTE_DARK`：浅色界面里它
@@ -329,7 +328,7 @@ def code_block(
     return Code(
         source,
         language=language,
-        header=CodeHeader(filename=filename, language=language),
+        header=CodeHeader(language=language),
         palette=CODE_PALETTE_DARK,
         font_family=fonts.monospace_family(),
         font_size=size,
@@ -345,10 +344,10 @@ def code_tabs(
     *,
     language: str = "python",
 ) -> ft.Control:
-    """多方案代码：``[("pip", "..."), ("uv", "...")]``，标签名即文件名。"""
+    """多方案代码：``[("pip", "..."), ("uv", "...")]``，标签名即方案名。"""
     active, set_active = ft.use_state(0)
     index = min(active, len(items) - 1)
-    name, source = items[index]
+    source = items[index][1]
 
     def pick(position: int) -> Callable[[ft.Event[ft.Container]], None]:
         return lambda _e: set_active(position)
@@ -385,7 +384,7 @@ def code_tabs(
                     for position, (label, _source) in enumerate(items)
                 ],
             ),
-            code_block(source, filename=name, language=language),
+            code_block(source, language=language),
         ],
     )
 

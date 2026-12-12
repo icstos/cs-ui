@@ -876,7 +876,7 @@ def _code_section() -> ft.Control:
                 ),
                 ft.Container(
                     col={"xs": 12, "lg": 7},
-                    content=kit.code_block(_CODE, filename="orders.py"),
+                    content=kit.code_block(_CODE),
                 ),
             ],
         )
