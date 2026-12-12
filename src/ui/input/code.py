@@ -36,6 +36,7 @@ from dataclasses import replace
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.fonts import monospace_family
 from ui.core.i18n import register_messages, use_t
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
 from ui.layout.expander import Expander
@@ -73,6 +74,7 @@ from ._code_text import (
 )
 
 __all__ = [
+    "CODE_PALETTE_DARK",
     "CODE_SPEC",
     "CODE_SYNTAX_DARK",
     "CODE_SYNTAX_LIGHT",
@@ -202,6 +204,23 @@ CODE_SYNTAX_DARK: dict[str, str] = {
 }
 
 
+#: 固定深色代码面板：明暗主题下都保持"纸与墨"的对比（文档站与示例面板用）。
+#: 顶部行单列一档底色，复制成功的绿色也取深底可见的一档。
+CODE_PALETTE_DARK = CodePalette(
+    fg="#C9D1D9",
+    bg="#0E1117",
+    header_bg="#151A22",
+    gutter_bg="#0E1117",
+    border="#232A35",
+    current_line="#58A6FF",
+    cursor="#58A6FF",
+    selection="#264F78",
+    muted="#8B949E",
+    success="#3FB950",
+    syntax=dict(CODE_SYNTAX_DARK),
+)
+
+
 def _default_palette(dark: bool) -> CodePalette:
     """按当前主题选内置色板，保证语法高亮默认可见。"""
     return CodePalette(syntax=dict(CODE_SYNTAX_DARK if dark else CODE_SYNTAX_LIGHT))
@@ -224,8 +243,29 @@ def uses_simple_edit(is_plain_doc: bool, line_count: int) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 顶部行：语言 / 行数 / 复制 / 折叠
+# 顶部行：文件 / 语言 / 行数 / 复制 / 折叠
 # ---------------------------------------------------------------------------
+def _copy_icon(copied: bool, color: str) -> ft.Control:
+    """复制反馈图标：缩放切换出对钩，状态变化才动。
+
+    显式 ``key`` 是必要的：光标移动、行号高亮等重渲染会重建同一控件树，
+    没有 key 时 AnimatedSwitcher 会把"新对象"当成新内容反复播放动画。
+    """
+    return ft.AnimatedSwitcher(
+        content=ft.Icon(
+            ft.Icons.CHECK_ROUNDED if copied else ft.Icons.CONTENT_COPY,
+            size=ICON_SIZE["sm"],
+            color=color,
+            key="copied" if copied else "copy",
+        ),
+        duration=180,
+        reverse_duration=120,
+        switch_in_curve=ft.AnimationCurve.EASE_OUT,
+        switch_out_curve=ft.AnimationCurve.EASE_OUT,
+        transition=ft.AnimatedSwitcherTransition.SCALE,
+    )
+
+
 def _build_header(
     cfg: CodeHeader,
     palette: CodePalette,
@@ -242,27 +282,26 @@ def _build_header(
     （后者固有 40px，会把硬锁的行高顶大并静默裁切，真机探针已验证）。
 
     ``copied`` / ``on_copy`` 由调用方（:func:`CodeEditor`）注入：它把宿主回调与
-    组件内置剪贴板合并成一个可点入口。语言选择器恒在——它同时是"当前语言"的
-    展示位，选中态本身就是信息；没有 ``on_change_language`` 时菜单项不挂回调
-    （只读展示）。折叠只有宿主给了 ``on_toggle_collapse`` 才画，避免假入口。
+    组件内置剪贴板合并成一个可点入口。复制成功后图标缩放出绿色对钩并铺一层同色
+    淡底，1.2 秒后自行退回（定时器在调用方，本函数保持无状态）。
+    没有 ``on_change_language`` 时语言画静态标签：只读代码块的菜单点不动，
+    不该长得像能点。折叠只有宿主给了 ``on_toggle_collapse`` 才画，避免假入口。
     文案优先取宿主覆盖值，否则走 i18n——两条路径都不是硬编码中文，切语言即时生效。
     """
     fg = cfg.fg or palette.fg
     muted = cfg.muted or palette.muted
+    success = palette.success or semantic_text("success")
 
     def _icon_button(
         icon: str,
         tooltip: str,
         color: str,
         on_click,
-        *,
-        bgcolor: str | None = None,
     ) -> ft.Control:
         return ft.Container(
             width=_HEADER_H,
             height=_HEADER_H,
             border_radius=RADIUS["xs"],
-            bgcolor=bgcolor,
             alignment=ft.Alignment.CENTER,
             ink=True,
             tooltip=tooltip,
@@ -283,58 +322,105 @@ def _build_header(
             )
         )
 
+    if cfg.filename:
+        # 长路径省略中段不如省略尾部可用：目录通常同源，末尾的文件名才是锚点。
+        controls.append(
+            ft.Container(
+                max_width=220,
+                tooltip=cfg.filename,
+                content=ft.Row(
+                    spacing=_GAP_SM,
+                    tight=True,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[
+                        ft.Icon(
+                            ft.Icons.DESCRIPTION_OUTLINED,
+                            size=ICON_SIZE["xs"],
+                            color=muted,
+                        ),
+                        ft.Container(
+                            max_width=196,
+                            content=ft.Text(
+                                value=cfg.filename,
+                                size=FONT_SIZE["small"],
+                                color=fg,
+                                weight=ft.FontWeight.W_500,
+                                font_family=font_family,
+                                max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            ),
+                        ),
+                    ],
+                ),
+            )
+        )
+
     lang_text = ft.Text(
         value=lang_display(cfg.language),
         size=FONT_SIZE["small"],
-        color=fg,
+        color=muted,
         font_family=font_family,
         max_lines=1,
         overflow=ft.TextOverflow.ELLIPSIS,
     )
-    entries = cfg.langs if cfg.langs is not None else lang_entries(cfg.language)
     change_lang = cfg.on_change_language
 
-    def _lang_click(e, key: str) -> None:
-        if change_lang is not None:
+    if change_lang is None:
+        controls.append(lang_text)
+    else:
+        entries = cfg.langs if cfg.langs is not None else lang_entries(cfg.language)
+
+        def _lang_click(e, key: str) -> None:
             change_lang(key)
 
-    controls.append(
-        ft.PopupMenuButton(
-            height=_HEADER_H,
-            padding=ft.Padding.symmetric(horizontal=_GAP_SM, vertical=0),
-            tooltip=cfg.select_language_label or tr("ui.code.select_language"),
-            menu_position=ft.PopupMenuPosition.UNDER,
-            shape=ft.RoundedRectangleBorder(radius=RADIUS["md"]),
-            style=ft.ButtonStyle(
-                shape=ft.RoundedRectangleBorder(radius=RADIUS["xs"]),
-                padding=ft.Padding.all(0),
-                bgcolor=ft.Colors.with_opacity(0.05, fg),
-                overlay_color=ft.Colors.with_opacity(0.10, fg),
-            ),
-            content=ft.Row(
-                controls=[
-                    lang_text,
-                    ft.Icon(
-                        ft.Icons.ARROW_DROP_DOWN, size=ICON_SIZE["sm"], color=muted
-                    ),
+        controls.append(
+            ft.PopupMenuButton(
+                height=_HEADER_H,
+                padding=ft.Padding.symmetric(horizontal=_GAP_SM, vertical=0),
+                tooltip=cfg.select_language_label or tr("ui.code.select_language"),
+                menu_position=ft.PopupMenuPosition.UNDER,
+                shape=ft.RoundedRectangleBorder(radius=RADIUS["md"]),
+                style=ft.ButtonStyle(
+                    shape=ft.RoundedRectangleBorder(radius=RADIUS["xs"]),
+                    padding=ft.Padding.all(0),
+                    bgcolor=ft.Colors.with_opacity(0.05, fg),
+                    overlay_color=ft.Colors.with_opacity(0.10, fg),
+                ),
+                content=ft.Row(
+                    controls=[
+                        ft.Text(
+                            value=lang_display(cfg.language),
+                            size=FONT_SIZE["small"],
+                            color=fg,
+                            font_family=font_family,
+                            max_lines=1,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Icon(
+                            ft.Icons.ARROW_DROP_DOWN,
+                            size=ICON_SIZE["sm"],
+                            color=muted,
+                        ),
+                    ],
+                    spacing=1,
+                    tight=True,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                items=[
+                    ft.PopupMenuItem(
+                        height=28,
+                        content=ft.Text(
+                            value=text,
+                            size=FONT_SIZE["small"],
+                            font_family=font_family,
+                        ),
+                        checked=key == cfg.language,
+                        on_click=(lambda e, k=key: _lang_click(e, k)),
+                    )
+                    for key, text in entries
                 ],
-                spacing=1,
-                tight=True,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            items=[
-                ft.PopupMenuItem(
-                    height=28,
-                    content=ft.Text(
-                        value=text, size=FONT_SIZE["small"], font_family=font_family
-                    ),
-                    checked=key == cfg.language,
-                    on_click=(lambda e, k=key: _lang_click(e, k)),
-                )
-                for key, text in entries
-            ],
+            )
         )
-    )
 
     controls.append(ft.Container(expand=True))
 
@@ -349,20 +435,25 @@ def _build_header(
         )
 
     if on_copy is not None:
-        copied_color = semantic_text("success")
         controls.append(
-            _icon_button(
-                ft.Icons.CHECK if copied else ft.Icons.CONTENT_COPY,
-                (cfg.copied_label or tr("ui.code.copied"))
+            ft.Container(
+                width=_HEADER_H,
+                height=_HEADER_H,
+                border_radius=RADIUS["xs"],
+                bgcolor=ft.Colors.with_opacity(0.16, success) if copied else None,
+                animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+                alignment=ft.Alignment.CENTER,
+                ink=True,
+                tooltip=(cfg.copied_label or tr("ui.code.copied"))
                 if copied
                 else (cfg.copy_label or tr("ui.code.copy")),
-                copied_color if copied else muted,
-                on_copy,
-                bgcolor=ft.Colors.with_opacity(0.14, copied_color) if copied else None,
+                on_click=lambda e: on_copy(),
+                content=_copy_icon(copied, success if copied else muted),
             )
         )
 
     return ft.Container(
+        bgcolor=palette.header_bg or None,
         content=ft.Row(
             controls=controls,
             spacing=_GAP_SM,
@@ -397,6 +488,7 @@ def CodeEditor(
     collapsed: bool = False,
     collapsed_content: ft.Control | None = None,
     header: CodeHeader | ft.Control | None = None,
+    filename: str | None = None,
     card: bool = True,
     divider: bool = True,
     selected: bool = False,
@@ -431,10 +523,13 @@ def CodeEditor(
         gutter_style: 行号槽；默认显示行号。
         collapsed / collapsed_content: 折叠态与预览控件。折叠由宿主控制，内核只在
             状态切换后卸载正文（用 effect，不在渲染期写状态），保证 hook 次序稳定。
-        header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（语言选择 / 行数 /
-            复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；传
-            ``ft.Control`` 用完全自定义的头部；``None`` 不画。二者都与正文之间
-            画分隔线。
+        header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（文件名 / 语言 /
+            行数 / 复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；
+            传 ``ft.Control`` 用完全自定义的头部；``None`` 且未给 ``filename``
+            时不画。二者都与正文之间画分隔线。
+        filename: 文件名 / 路径。``header`` 为 ``None`` 时自动生成含文件名的
+            内建顶部行；与 :class:`CodeHeader` 同用时覆盖其 ``filename``；
+            自定义 ``header`` 控件时不参与渲染。
         card: 是否画卡片底色 / 圆角 / 描边；源码视口场景传 ``False``。
         divider: 头部与正文之间的 1px 细线。
         selected: 整块落在向外选区里时逐行铺选中底色。
@@ -463,6 +558,9 @@ def CodeEditor(
     gut = gutter_style or GutterStyle()
     dec = decor or CodeLineDecor()
     tr = use_t()
+    # 代码控件默认等宽：漏传字体家族时，高亮层与编辑层的度量都按比例字体算，
+    # 折行点与光标会随字符累积漂移。
+    font_family = font_family or monospace_family()
 
     # 语言只解析一次：header 与正文谁给了就用谁，避免「顶部写着 Python、
     # 正文却按纯文本渲染」这类两处不同步的高亮缺失。
@@ -471,11 +569,20 @@ def CodeEditor(
     if not lang_key and header_cfg is not None:
         lang_key = str(header_cfg.language or "")
 
+    # 只给文件名也要有一个能放它的顶部行：没有 header 时自动生成内建工具栏，
+    # 宿主不必为了"显示文件名 + 复制"手写一遍 CodeHeader。
+    if filename:
+        if header_cfg is not None:
+            header_cfg = replace(header_cfg, filename=filename)
+        elif header is None:
+            header_cfg = CodeHeader(filename=filename, language=lang_key)
+
     # ---- 顶部行状态：内建复制的反馈 ----
     # 宿主可在 CodeHeader.on_copy 里接自己的剪贴板服务；没给时组件用内置
     # Clipboard 兜底，这样单独 new 一个 CodeEditor 也有能用的复制按钮。
     header_copied, set_header_copied = ft.use_state(False)
     header_clipboard_ref = ft.use_ref(None)
+    copy_seq_ref = ft.use_ref(0)
 
     # ---- 组件内状态 ----
     # 本地文本缓冲：父组件不一定在每次击键后重渲染（文档是 observable，重渲染
@@ -535,6 +642,8 @@ def CodeEditor(
     opacity = 0.18 if dark else 0.04
     gutter_bg = p.gutter_bg or ft.Colors.with_opacity(opacity, p.fg)
     border_color = p.border
+    # 顶部行有独立底色时贴紧卡片顶边，否则 2px 内边距会露出一条正文底色。
+    header_gap = 0 if p.header_bg else _GAP_XS
     text_area_w: float = (
         max(1.0, float(content_width) - 2 * _GAP_MD - gutter_w)
         if wrap and content_width is not None
@@ -1036,9 +1145,13 @@ def CodeEditor(
             except (ft.FletException, RuntimeError, TimeoutError, OSError) as exc:
                 _log.warning("复制代码失败：%s", exc)
                 return
+            # 连点期间只让最后一次点击决定回退时刻，避免前一个定时器提前熄灭。
+            copy_seq_ref.current += 1
+            seq = copy_seq_ref.current
             set_header_copied(True)
             await asyncio.sleep(1.2)
-            set_header_copied(False)
+            if copy_seq_ref.current == seq:
+                set_header_copied(False)
 
         page = ft.context.page
         if page is not None:
@@ -1073,7 +1186,7 @@ def CodeEditor(
         if card:
             controls = [x for x in (header_control, inner) if x is not None]
             content = ft.Container(
-                content=ft.Column(controls=controls, spacing=_GAP_XS),
+                content=ft.Column(controls=controls, spacing=header_gap),
                 bgcolor=p.bg,
                 border_radius=RADIUS["md"],
                 border=_only_border(
@@ -1082,14 +1195,15 @@ def CodeEditor(
                         for side in ("left", "top", "right", "bottom")
                     }
                 ),
-                padding=ft.Padding.only(top=_GAP_XS),
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                padding=ft.Padding.only(top=header_gap),
                 shadow=shadow,
                 width=width,
             )
         else:
             controls = [x for x in (header_control, inner) if x is not None]
             content = ft.Container(
-                content=ft.Column(controls=controls, spacing=_GAP_XS),
+                content=ft.Column(controls=controls, spacing=header_gap),
                 bgcolor=p.bg,
                 width=width,
             )
@@ -1127,7 +1241,7 @@ def CodeEditor(
     if card:
         controls = [x for x in (header_control, body) if x is not None]
         content = ft.Container(
-            content=ft.Column(controls=controls, spacing=_GAP_XS),
+            content=ft.Column(controls=controls, spacing=header_gap),
             bgcolor=p.bg,
             border_radius=RADIUS["md"],
             border=_only_border(
@@ -1136,7 +1250,8 @@ def CodeEditor(
                     for side in ("left", "top", "right", "bottom")
                 }
             ),
-            padding=ft.Padding.only(top=_GAP_XS),
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            padding=ft.Padding.only(top=header_gap),
             shadow=shadow,
             width=width,
         )
@@ -1144,7 +1259,7 @@ def CodeEditor(
         inner = (
             ft.Column(controls=[body], spacing=0)
             if header_control is None
-            else ft.Column(controls=[header_control, body], spacing=_GAP_XS)
+            else ft.Column(controls=[header_control, body], spacing=header_gap)
         )
         content = ft.Container(content=inner, bgcolor=p.bg, width=width)
 
@@ -1161,6 +1276,7 @@ def Code(
     value: str = "",
     *,
     language: str | CodeLanguage = CodeLanguage.PYTHON,
+    filename: str | None = None,
     height: int | None = None,
     palette: CodePalette | None = None,
     gutter_style: GutterStyle | None = None,
@@ -1170,11 +1286,16 @@ def Code(
     theme: CodeTheme = CodeTheme.LIGHT,
     **kwargs,
 ) -> ft.Control:
-    """只读代码块：语法高亮、行号、横向滚动；可选中复制，不可编辑。"""
+    """只读代码块：语法高亮、行号、横向滚动；可选中复制，不可编辑。
+
+    ``filename`` 非空时自动生成内建顶部行：文件名在左、语言标签随后、复制在右，
+    与 CodeEditor 的顶部行同一套几何。
+    """
     gut = gutter_style or GutterStyle()
     return CodeEditor(
         value,
         language=language,
+        filename=filename,
         palette=palette,
         gutter_style=gut,
         word_wrap=word_wrap,
@@ -1192,6 +1313,7 @@ def Code(
 def Json(
     value: str = "",
     *,
+    filename: str | None = None,
     height: int | None = None,
     palette: CodePalette | None = None,
     gutter_style: GutterStyle | None = None,
@@ -1202,6 +1324,7 @@ def Json(
     return Code(
         value,
         language=CodeLanguage.JSON,
+        filename=filename,
         height=height,
         palette=palette,
         gutter_style=gut,
@@ -1227,6 +1350,8 @@ def CodeView(
     tr = use_t()
     copied, set_copied = ft.use_state(False)
     clipboard_ref = ft.use_ref(None)
+    copy_seq_ref = ft.use_ref(0)
+    success = str(semantic_text("success"))
 
     trailing: list[ft.Control] = [
         ft.Text(
@@ -1243,14 +1368,15 @@ def CodeView(
                 width=26,
                 height=26,
                 border_radius=RADIUS["xs"],
+                bgcolor=ft.Colors.with_opacity(0.12, success) if copied else None,
+                animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
                 alignment=ft.Alignment.CENTER,
                 ink=True,
                 tooltip=tr("ui.code.copied" if copied else "ui.code.copy"),
                 on_click=lambda e: _copy(),
-                content=ft.Icon(
-                    ft.Icons.CHECK if copied else ft.Icons.CONTENT_COPY,
-                    size=14,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
+                content=_copy_icon(
+                    copied,
+                    success if copied else ft.Colors.ON_SURFACE_VARIANT,
                 ),
             )
         )
@@ -1265,9 +1391,14 @@ def CodeView(
         except (ft.FletException, RuntimeError, TimeoutError, OSError) as exc:
             _log.warning("复制代码失败：%s", exc)
             return
+        copy_seq_ref.current += 1
+        seq = copy_seq_ref.current
         set_copied(True)
         if on_copy is not None:
             on_copy()
+        await asyncio.sleep(1.2)
+        if copy_seq_ref.current == seq:
+            set_copied(False)
 
     controls = [x for x in (component,) if x is not None]
     controls.append(
@@ -1308,12 +1439,12 @@ _JSON_TEXT = '{\n  "name": "cs-ui",\n  "version": "1.2",\n  "debug": false\n}'
 
 @ft.component
 def _code_demo() -> ft.Control:
-    return Code(value=_PY, height=120)
+    return Code(value=_PY, filename="offset.py", height=120)
 
 
 @ft.component
 def _json_demo() -> ft.Control:
-    return Json(value=_JSON_TEXT, height=180)
+    return Json(value=_JSON_TEXT, filename="response.json", height=180)
 
 
 @ft.component
@@ -1329,6 +1460,7 @@ def _editor_demo() -> ft.Control:
         key="spec-code-editor",
         header=CodeHeader(
             language="python",
+            filename="offset.py",
             line_count=_PY.count("\n") + 1,
             on_change_language=lambda _key: None,
             on_copy=_noop,
@@ -1351,6 +1483,7 @@ CODE_SPEC = Spec(
         "不依赖 flet-code-editor。"
     ),
     anatomy=[
+        ("文件名", "filename 非空时顶部行显示文件 / 路径，长路径省略并以 tooltip 补全。"),
         ("语言", "language 决定高亮规则；选错只是不着色，不报错。"),
         ("行号槽", "gutter_style.show_line_numbers 控制行号，默认开。"),
         ("配色", "palette 提供语义色，默认走 M3 角色色，明暗自适应。"),
@@ -1366,6 +1499,7 @@ CODE_SPEC = Spec(
     api=[
         Api("value", "str", "''", "源码文本"),
         Api("language", "str | CodeLanguage", "PYTHON", "高亮语言"),
+        Api("filename", "str | None", "None", "文件名 / 路径；非空时画顶部行"),
         Api("height", "int | None", "None", "可视高度；超出滚动"),
         Api("palette", "CodePalette | None", "None", "语义色与结构色"),
         Api("gutter_style", "GutterStyle | None", "None", "行号开关"),
@@ -1397,6 +1531,7 @@ JSON_SPEC = Spec(
     ],
     api=[
         Api("value", "str", "''", "JSON 文本，不是 dict"),
+        Api("filename", "str | None", "None", "文件名 / 路径；非空时画顶部行"),
         Api("height", "int | None", "None", "可视高度"),
         Api("gutter_style", "GutterStyle | None", "None", "默认不显示行号"),
     ],
@@ -1411,10 +1546,10 @@ EDITOR_SPEC = Spec(
         "代码输入不是「多行文本加等宽字体」。CodeEditor 用原生 TextField 提供"
         "光标 / 选区 / IME / 撤销，再叠一层 TextSpan 高亮；字体度量四项同值，"
         "因此编辑时高亮持续可见且折行点与光标逐字对齐。顶部行也是完备控件的一部分："
-        "语言选择、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
+        "文件名、语言、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
     ),
     anatomy=[
-        ("顶部行", "CodeHeader：语言选择 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
+        ("顶部行", "CodeHeader：文件名 / 语言 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
         ("编辑区", "原生多行 TextField；Tab 缩进与 Esc 退出由组件处理。"),
         ("高亮层", "TextSpan 逐行渲染，语义色来自 palette。"),
         ("行号槽", "当前行行号高亮，行号不进外层选区。"),
@@ -1435,6 +1570,7 @@ EDITOR_SPEC = Spec(
         Api(
             "header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"
         ),
+        Api("filename", "str | None", "None", "文件名 / 路径；无 header 时自动生顶部行"),
         Api("word_wrap", "bool", "True", "软换行开关"),
         Api("read_only", "bool", "False", "只读，仍可选中复制"),
         Api("collapsed", "bool", "False", "折叠态：只留头部与宿主给的预览"),

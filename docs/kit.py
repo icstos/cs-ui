@@ -9,15 +9,14 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
 import flet as ft
 
 from docs.blocks import CalloutKind, Demo, Tone
-from ui import accent_text, use_i18n, use_t
-from ui.core.doc import plain_code
+from ui import CODE_PALETTE_DARK, Code, CodeHeader, accent_text, use_i18n, use_t
+from ui.core import fonts
 from ui.core.tokens import RADIUS
 
 # ---------------------------------------------------------------------------
@@ -32,11 +31,6 @@ RAISED: ft.ColorValue = ft.Colors.SURFACE_CONTAINER_LOW
 
 RADIUS_CARD = RADIUS["xl"]
 RADIUS_BLOCK = RADIUS["lg"]
-
-#: 代码面板固定深色（浅色界面里形成"纸与墨"的对比，深色界面里高于背景一档）。
-_CODE_BG = "#0E1117"
-_CODE_HEAD_BG = "#151A22"
-_CODE_BORDER = "#232A35"
 
 
 def tone_color(tone: Tone) -> ft.ColorValue:
@@ -288,9 +282,6 @@ def kbd(text: str) -> ft.Control:
 # 代码
 # ---------------------------------------------------------------------------
 
-#: 语言只用在标题栏文字（``filename or language.upper()``）。纯 Flet 渲染
-#: 不做语法高亮，因此这里不需要语言枚举表。
-
 _CODE_PAD = 10
 _CODE_SIZE = 12.5
 _CODE_SIZE_MIN = 10.4
@@ -299,7 +290,7 @@ _CODE_SIZE_MIN = 10.4
 def _code_size(source: str) -> float:
     """按最长行挑字号：宽格子用大字号，窄格子自动缩，别让代码被右边切掉。
 
-    ``plain_code`` 不折行、只在框内横向滚动，长行多时靠缩小字号买宽度。阈值按
+    代码块不折行、只在框内横向滚动，长行多时靠缩小字号买宽度。阈值按
     "分栏里那半边"（约 520px）与整页正文（约 700px）两种常见宽度取。
     """
     longest = max((len(line) for line in source.splitlines()), default=0)
@@ -315,8 +306,7 @@ def _code_size(source: str) -> float:
 def _fitted_height(source: str, size: float = _CODE_SIZE) -> int:
     """按整行取整，避免最后一行被截成半行。"""
     lines = source.count("\n") + 1
-    line_height = round(size * 1.85)
-    return min(520, lines * line_height + _CODE_PAD)
+    return min(520, lines * round(size * 1.5) + 2 * _CODE_PAD + 2)
 
 
 @ft.component
@@ -328,88 +318,24 @@ def code_block(
     height: int | None = None,
     font_size: float | None = None,
 ) -> ft.Control:
-    """只读代码块：深色面板 + 文件名 + 一键复制。
+    """只读代码块：固定深色 Code + 文件名 + 语言标签 + 一键复制。
 
-    代码面板刻意**不跟随明暗主题**：浅色界面里它是一块"墨"，深色界面里它比
-    背景高一档 —— 两种模式下都能一眼看出"这段是代码，不是正文"。
+    站点与组件页共用同一套 Code 内核（语法高亮、行号、复制反馈），不再维护
+    第二份"深色面板"实现。配色走 :data:`ui.CODE_PALETTE_DARK`：浅色界面里它
+    是一块"墨"，深色界面里比背景高一档 —— 两种模式下都能一眼看出这是代码。
     """
-    tr = use_t()
-    copied, set_copied = ft.use_state(False)
     size = font_size or _code_size(source)
     resolved = height or _fitted_height(source, size)
-
-    async def copy(event: ft.Event[ft.IconButton]) -> None:
-        """复制是客户端动作（action），这里只负责把图标换成对勾再换回来。"""
-        set_copied(True)
-        await asyncio.sleep(1.4)
-        set_copied(False)
-
-    return ft.Container(
-        border_radius=RADIUS_BLOCK,
-        bgcolor=_CODE_BG,
-        border=ft.Border.all(1, _CODE_BORDER),
-        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        content=ft.Column(
-            spacing=0,
-            controls=[
-                ft.Container(
-                    padding=ft.Padding.only(left=14, right=6, top=4, bottom=4),
-                    bgcolor=_CODE_HEAD_BG,
-                    border=ft.Border(bottom=ft.BorderSide(1, _CODE_BORDER)),
-                    content=ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            ft.Row(
-                                spacing=7,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                                controls=[
-                                    ft.Container(
-                                        width=6,
-                                        height=6,
-                                        border_radius=3,
-                                        bgcolor=ft.Colors.with_opacity(
-                                            0.45, ft.Colors.WHITE
-                                        ),
-                                    ),
-                                    ft.Text(
-                                        filename or language.upper(),
-                                        size=11,
-                                        color=ft.Colors.with_opacity(
-                                            0.62, ft.Colors.WHITE
-                                        ),
-                                        weight=ft.FontWeight.W_500,
-                                    ),
-                                ],
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.CHECK_ROUNDED
-                                if copied
-                                else ft.Icons.CONTENT_COPY,
-                                icon_size=14,
-                                icon_color=(
-                                    ft.Colors.GREEN_ACCENT_200
-                                    if copied
-                                    else ft.Colors.with_opacity(0.55, ft.Colors.WHITE)
-                                ),
-                                tooltip=tr("site.copied")
-                                if copied
-                                else tr("site.copy"),
-                                padding=6,
-                                action=ft.CopyToClipboard(source),
-                                on_click=copy,
-                            ),
-                        ],
-                    ),
-                ),
-                plain_code(
-                    source,
-                    size=size,
-                    height=resolved,
-                    padding=ft.Padding.all(_CODE_PAD),
-                ),
-            ],
-        ),
+    return Code(
+        source,
+        language=language,
+        header=CodeHeader(filename=filename, language=language),
+        palette=CODE_PALETTE_DARK,
+        font_family=fonts.monospace_family(),
+        font_size=size,
+        height=resolved,
+        word_wrap=False,
+        padding=ft.Padding.all(_CODE_PAD),
     )
 
 

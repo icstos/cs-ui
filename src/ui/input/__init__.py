@@ -29,6 +29,7 @@ lazy_exports(
         "CodePalette": ".code",
         "CodeTextLayout": ".code",
         "CodeTheme": ".code",
+        "CODE_PALETTE_DARK": ".code",
         "CODE_SYNTAX_DARK": ".code",
         "CODE_SYNTAX_LIGHT": ".code",
         "GutterStyle": ".code",

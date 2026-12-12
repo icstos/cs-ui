@@ -28,6 +28,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "ButtonShape": "ui.core",
     "ButtonSize": "ui.core",
     "ButtonVariant": "ui.core",
+    "CODE_PALETTE_DARK": "ui.input",
     "CODE_SYNTAX_DARK": "ui.input",
     "CODE_SYNTAX_LIGHT": "ui.input",
     "COLUMNS": "ui.core",

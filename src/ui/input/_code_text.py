@@ -138,9 +138,11 @@ class CodeHeader:
     通知谁」；布局、配色、文案与紧凑几何都由 :func:`CodeEditor` 统一负责。
 
     * ``language`` / ``line_count`` 由宿主传入（行数是代码事实，组件不猜）；
+    * ``filename`` 是文件名 / 路径标签，画在语言左侧；为空时该位置不占宽度；
     * 三个 ``on_*`` 是**可选**回调：给了才画对应按钮，没给就不画，避免"看得见
-      点不动"的假按钮。宿主既可用它把事件转发到自己的文档模型，也无需为了
-      "一个能用的代码块"写任何胶水；
+      点不动"的假按钮。语言没有 ``on_change_language`` 时画成静态标签，不再
+      用一个点了没反应的菜单假装可选；宿主既可用它把事件转发到自己的文档
+      模型，也无需为了"一个能用的代码块"写任何胶水；
     * ``langs`` 为 ``None`` 时用 :data:`COMMON_LANGUAGES`；想要菜单里多一项别名
       就传 ``lang_entries(current)``。当前语言不在清单里时会自动追加末项，
       用户不会看到"菜单里没有当前选择"；
@@ -152,6 +154,8 @@ class CodeHeader:
         language: 围栏语言标识，展示名走 :func:`lang_display`；CodeEditor 自身
             ``language`` 为空时，正文高亮也回退到它。
         line_count: 逻辑行数；``0`` 表示不显示行数（如整篇纯文本视口）。
+        filename: 文件名或路径；``None`` / 空串不画，长路径展示时省略中以 tooltip
+            给出全文。
         langs: 语言菜单项 ``(标识, 展示名)``；``None`` 用常用清单。
         on_change_language: 选中菜单项 → 回调新标识；``None`` 则把语言画成静态标签。
         on_copy: 复制按钮点击；``None`` 时组件仍提供内置剪贴板复制。
@@ -165,6 +169,7 @@ class CodeHeader:
 
     language: str = ""
     line_count: int = 0
+    filename: str | None = None
     langs: Sequence[tuple[str, str]] | None = None
     on_change_language: Callable[[str], None] | None = None
     on_copy: Callable[[], None] | None = None
@@ -183,10 +188,17 @@ class CodeHeader:
 
 @dataclass(frozen=True, slots=True)
 class CodePalette:
-    """代码控件配色：语义色 + 结构色。不随 Pygments 走，由主题决定。"""
+    """代码控件配色：语义色 + 结构色。不随 Pygments 走，由主题决定。
+
+    ``header_bg`` 为空时顶部行透明（与正文同底）；固定深色面板场景给它单独一档，
+    才会出现"工具栏 / 代码窗格"的分层。``success`` 是复制成功的对钩色，为空时
+    按当前主题取语义成功色 —— 深色面板必须显式给值，否则浅色主题的成功色压在
+    深底上几乎看不见。
+    """
 
     fg: str = ft.Colors.ON_SURFACE
     bg: str = ft.Colors.SURFACE_CONTAINER_LOW
+    header_bg: str = ""
     gutter_bg: str = ft.Colors.SURFACE_CONTAINER
     border: str = ft.Colors.OUTLINE_VARIANT
     current_line: str = ft.Colors.PRIMARY
@@ -194,6 +206,7 @@ class CodePalette:
     selection: str = ft.Colors.PRIMARY_CONTAINER
     link: str = ft.Colors.PRIMARY
     muted: str = ft.Colors.ON_SURFACE_VARIANT
+    success: str = ""
     syntax: Mapping[str, str] = field(default_factory=dict)
 
     def color(self, kind: str) -> str:

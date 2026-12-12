@@ -7,9 +7,9 @@
 * 文档站（``docs/``）把同一份 :class:`Spec` 渲染进
   ``/components/navigation/pagination``，一个字都不用重写。
 
-所以这个模块只依赖 ``flet`` 本身：代码面板用等宽文本渲染（见
-:func:`plain_code`），不再引入编辑器内核 —— 只用一个 Text 的应用不必为
-展示文档里的示例代码付出几十 MB 的依赖。
+示例源码面板（:func:`code_panel`）委托给 :func:`ui.input.code.Code`，与官网
+同一套高亮、行号与复制反馈；:func:`plain_code` 仍保留为只依赖 ``flet`` 的
+纯文本渲染口，不需要代码组件的场景可以只用它。
 
 写法（放在实现文件末尾，组件代码之后）::
 
@@ -38,7 +38,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import inspect
 import sys
@@ -53,12 +52,8 @@ from ui.core import fonts, typography
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, ICON_SIZE, RADIUS, semantic_text
 from ui.core.typography import RHYTHM
 
-# 代码面板配色：**故意不跟随明暗主题**。浅色界面里它是一块「墨」，深色界面里
-# 比背景高一档；主题变，代码面板底色保持深色。命名成常量，是为了让"刻意"
-# 和"随手写死"可区分。纯 Flet 渲染没有语法高亮色板，前景因此直接给两档灰。
-_CODE_BG = "#0E1117"
-_CODE_BG_BAR = "#151A22"
-_CODE_BORDER = "#232A35"
+# plain_code 的前景两档灰：它是不依赖代码组件的纯文本渲染口，配色与
+# ui.CODE_PALETTE_DARK 同源，视觉上仍是同一块「墨」。
 _CODE_FG = "#C9D1D9"
 _CODE_GUTTER = "#6E7681"
 
@@ -854,69 +849,27 @@ def plain_code(
 # -- 代码面板 ---------------------------------------------------------------
 @ft.component
 def code_panel(source: str, *, filename: str | None = None) -> ft.Control:
-    """只读代码面板：深色底、可复制。刻意不跟随明暗主题（"纸与墨"）。"""
-    copied, set_copied = ft.use_state(False)
+    """只读代码面板：深色 Code + 文件名 + 高亮 + 复制反馈。
+
+    延迟导入 Code 是必须的：``ui.input.code`` 反向依赖本模块的 Spec 类型，
+    顶层导入会成环；渲染期导入时两边都已加载完毕。
+    """
+    from ui.core.fonts import monospace_family
+    from ui.input.code import CODE_PALETTE_DARK, Code, CodeHeader
+
     longest = max((len(line) for line in source.splitlines()), default=0)
     size = 12.5 if longest <= 72 else (11.6 if longest <= 92 else 10.8)
-    height = min(460, (source.count("\n") + 1) * round(size * 1.72) + 14)
-
-    async def copy(_event: ft.Event[ft.IconButton]) -> None:
-        """图标换成对勾再换回来。复制本身是客户端 action，不经过后端。"""
-        set_copied(True)
-        await asyncio.sleep(1.4)
-        set_copied(False)
-
-    return ft.Container(
-        border_radius=RADIUS["lg"],
-        bgcolor=_CODE_BG,
-        border=ft.Border.all(1, _CODE_BORDER),
-        clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        content=ft.Column(
-            spacing=0,
-            controls=[
-                ft.Container(
-                    padding=ft.Padding.only(left=12, right=4, top=4, bottom=4),
-                    bgcolor=_CODE_BG_BAR,
-                    border=ft.Border(bottom=ft.BorderSide(1, _CODE_BORDER)),
-                    content=ft.Row(
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                        controls=[
-                            ft.Text(
-                                filename or "python",
-                                size=FONT_SIZE["caption"],
-                                color=ft.Colors.with_opacity(0.6, ft.Colors.WHITE),
-                                weight=ft.FontWeight.W_500,
-                            ),
-                            ft.IconButton(
-                                icon=ft.Icons.CHECK_ROUNDED
-                                if copied
-                                else ft.Icons.CONTENT_COPY,
-                                icon_size=ICON_SIZE["sm"],
-                                # 代码块是一块**恒为深色**的面板（见 _CODE_BG），
-                                # 所以要取"深色模式下的成功色"，不能取当前模式的：
-                                # 浅色主题下的 #047857 压在这块深底上几乎看不见。
-                                icon_color=(
-                                    semantic_text("success", "dark")
-                                    if copied
-                                    else ft.Colors.with_opacity(0.55, ft.Colors.WHITE)
-                                ),
-                                tooltip="已复制" if copied else "复制",
-                                padding=5,
-                                action=ft.CopyToClipboard(source),
-                                on_click=copy,
-                            ),
-                        ],
-                    ),
-                ),
-                plain_code(
-                    source,
-                    size=size,
-                    height=height,
-                    padding=ft.Padding.all(12),
-                ),
-            ],
-        ),
+    height = min(460, (source.count("\n") + 1) * round(size * 1.5) + 24)
+    return Code(
+        source,
+        language="python",
+        header=CodeHeader(filename=filename, language="python"),
+        palette=CODE_PALETTE_DARK,
+        font_family=monospace_family(),
+        font_size=size,
+        height=height,
+        word_wrap=False,
+        padding=ft.Padding.all(12),
     )
 
 
