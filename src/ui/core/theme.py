@@ -254,7 +254,9 @@ def text_theme(family: str | None | Literal["auto"] = "auto") -> ft.TextTheme:
     同一个原因，**每个槽位也必须带 ``font_family``**：``Theme.font_family`` 只对
     "没有自带样式"的文字生效，而这些槽位本身就是显式样式 —— 不带族名就等于把
     主题里设的字体在 Material 内置控件上又清了一遍（输入框、菜单、表格、对话框
-    全部退回系统字体，只有自研组件是对的那种"半张脸"效果）。
+    全部退回系统字体，只有自研组件是对的那种"半张脸"效果）。族名由
+    :func:`ui.core.typography.text_style` 按字重挑：600/700 的槽位落在随包 Bold
+    字面上，不会因为 Flutter 不合成粗体而"粗得不明显"。
 
     Args:
         family: 字体族名。``"auto"``（默认）取当前生效的字体，见

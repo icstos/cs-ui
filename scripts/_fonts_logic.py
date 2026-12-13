@@ -2,7 +2,7 @@
 
 字体这一层的价值全在"取不到也排得对"，所以这里测的是**链条**而不是文件名：
 
-1. **首选是随包字体** —— 正文 / 等宽的首选族都来自 ``ui/data/fonts``，且文件
+1. **首选是随包字体** —— 正文 / 粗体 / 等宽的首选族都来自 ``ui/data/fonts``，且文件
    真的在盘上（打包漏掉字体是最容易发生在发布环节的事）；
 2. **系统字体退到回退链** —— 各平台原有的系统字体仍在链上（顺序：本平台正文 →
    中文屏显 → 通用族），且通用族恰好是最后一个；
@@ -11,7 +11,9 @@
    路径）都指向真实文件名，Web 相对路径落在 ``fonts/`` 子目录下；
 5. **staging 幂等** —— 复制进临时 assets 目录后文件存在、大小对、重复调用不改内容；
 6. **等宽单字宽** —— JetBrains Mono 是 0.6em，未知字体有默认值，名字空格/连字符
-   不影响查表（0.5em 与 0.6em 的差别就是光标每行偏移 16%）。
+   不影响查表（0.5em 与 0.6em 的差别就是光标每行偏移 16%）；
+7. **粗体是真的另一个字面** —— 字重 ≥600 落到 85 Bold 族，等宽族与应用自选字体
+   不参与，裸写 ``weight=`` 的 ``ft.Text`` 不用额外配族名（这是"不逐处配置"的保证）。
 
 真机上的字形观感交给截图探针，这里只管"链条是否成立"。
 
@@ -74,6 +76,9 @@ check_true(
     "正文字体文件在盘上", fonts.BODY_FONT_FILE.exists(), str(fonts.BODY_FONT_FILE)
 )
 check_true(
+    "粗体字体文件在盘上", fonts.BOLD_FONT_FILE.exists(), str(fonts.BOLD_FONT_FILE)
+)
+check_true(
     "等宽字体文件在盘上", fonts.MONO_FONT_FILE.exists(), str(fonts.MONO_FONT_FILE)
 )
 check(
@@ -82,14 +87,52 @@ check(
     "AlibabaPuHuiTi-3-55-Regular.otf",
 )
 check(
+    "粗体是装的阿里巴巴普惠体",
+    fonts.BOLD_FONT_FILE.name,
+    "AlibabaPuHuiTi-3-85-Bold.otf",
+)
+check(
     "等宽字体是 JetBrains Mono", fonts.MONO_FONT_FILE.name, "JetBrainsMono-Regular.otf"
 )
 check_true("正文 OTF 有实体内容", fonts.BODY_FONT_FILE.stat().st_size > 1_000_000)
+check_true("粗体 OTF 有实体内容", fonts.BOLD_FONT_FILE.stat().st_size > 1_000_000)
 check_true("等宽 TTF 有实体内容", fonts.MONO_FONT_FILE.stat().st_size > 100_000)
 check(
     "族名取自文件内 family name",
     (fonts.BODY_FAMILY, fonts.MONO_FAMILY),
     ("Alibaba PuHuiTi 3.0", "JetBrains Mono"),
+)
+check(
+    "粗体族名不能与正文族同名",
+    fonts.BOLD_FAMILY != fonts.BODY_FAMILY,
+    True,
+)
+
+print()
+print("=== 字重 → 字体族 ===")
+check("None 当 400", fonts.weight_number(None), 400)
+check("normal 当 400", fonts.weight_number("normal"), 400)
+check("bold 当 700", fonts.weight_number("bold"), 700)
+check("w600 当 600", fonts.weight_number("w600"), 600)
+check("枚举也认", fonts.weight_number(__import__("flet").FontWeight.W_700), 700)
+check("认不出的退 400", fonts.weight_number("heavy"), 400)
+check("阈值是 600", fonts.BOLD_WEIGHT_MIN, 600)
+check_true("600 算粗", fonts.is_bold_weight("w600"))
+check_true("700 算粗", fonts.is_bold_weight("w700"))
+check_true("500 不算粗", not fonts.is_bold_weight("w500"))
+check("400 落 Regular", fonts.family_for_weight("w400"), fonts.BODY_FAMILY)
+check("500 落 Regular", fonts.family_for_weight("w500"), fonts.BODY_FAMILY)
+check("600 落 Bold", fonts.family_for_weight("w600"), fonts.BOLD_FAMILY)
+check("700 落 Bold", fonts.family_for_weight("w700"), fonts.BOLD_FAMILY)
+check(
+    "等宽族不参与字重映射",
+    fonts.family_for_weight("w700", base=fonts.MONO_FAMILY),
+    fonts.MONO_FAMILY,
+)
+check(
+    "应用自选字体不参与字重映射",
+    fonts.family_for_weight("w700", base="My Custom Font"),
+    "My Custom Font",
 )
 
 print()
@@ -172,11 +215,18 @@ for platform in PLATFORMS:
 
 print()
 print("=== 字体来源 ===")
+ALL_FAMILIES = sorted([fonts.BODY_FAMILY, fonts.BOLD_FAMILY, fonts.MONO_FAMILY])
 desktop = fonts.font_sources(False)
-check("桌面登记两个族", sorted(desktop), sorted([fonts.BODY_FAMILY, fonts.MONO_FAMILY]))
+check("桌面登记三个族", sorted(desktop), ALL_FAMILIES)
 check_true("桌面用绝对路径", all(Path(src).is_absolute() for src in desktop.values()))
 check_true("桌面路径指向真实文件", all(Path(src).exists() for src in desktop.values()))
+check(
+    "粗体登记的是 Bold 文件",
+    Path(desktop[fonts.BOLD_FAMILY]).name,
+    fonts.BOLD_FONT_FILE.name,
+)
 web = fonts.font_sources(True)
+check("Web 也登记三个族", sorted(web), ALL_FAMILIES)
 check_true(
     "Web 用 assets 相对路径",
     all(src.startswith(f"{fonts.FONT_ASSETS_DIR}/") for src in web.values()),
@@ -187,27 +237,27 @@ check_true(
 check(
     "Web 路径以文件名收尾",
     {Path(src).name for src in web.values()},
-    {fonts.BODY_FONT_FILE.name, fonts.MONO_FONT_FILE.name},
+    {
+        fonts.BODY_FONT_FILE.name,
+        fonts.BOLD_FONT_FILE.name,
+        fonts.MONO_FONT_FILE.name,
+    },
 )
 
 print()
 print("=== staging（幂等） ===")
 with tempfile.TemporaryDirectory() as tmp:
     staged = fonts.stage_fonts(tmp)
-    check(
-        "两个字体都铺进去了",
-        sorted(staged),
-        sorted([fonts.BODY_FAMILY, fonts.MONO_FAMILY]),
-    )
+    check("三个字体都铺进去了", sorted(staged), ALL_FAMILIES)
+    sources = {
+        fonts.BODY_FAMILY: fonts.BODY_FONT_FILE,
+        fonts.BOLD_FAMILY: fonts.BOLD_FONT_FILE,
+        fonts.MONO_FAMILY: fonts.MONO_FONT_FILE,
+    }
     for family, rel in staged.items():
         dest = Path(tmp) / rel
         check_true(f"{family} 落盘", dest.exists(), str(dest))
-        source = (
-            fonts.BODY_FONT_FILE
-            if family == fonts.BODY_FAMILY
-            else fonts.MONO_FONT_FILE
-        )
-        check(f"{family} 大小一致", dest.stat().st_size, source.stat().st_size)
+        check(f"{family} 大小一致", dest.stat().st_size, sources[family].stat().st_size)
     first_mtime = (Path(tmp) / staged[fonts.BODY_FAMILY]).stat().st_mtime_ns
     again = fonts.stage_fonts(tmp)
     check("重复调用返回同一张表", again, staged)
@@ -223,6 +273,54 @@ with tempfile.TemporaryDirectory() as tmp:
     check(
         "大小不符会重新复制", dest.stat().st_size, fonts.BODY_FONT_FILE.stat().st_size
     )
+
+print()
+print("=== 粗体钩子 ===")
+import flet as ft  # noqa: E402
+
+
+def _text_family(text: ft.Text) -> str | None:
+    text._before_update_safe()
+    return text.font_family
+
+
+check("钩子已生效", fonts.install_weight_hook(), True)
+check("重复安装仍然返回 True", fonts.install_weight_hook(), True)
+check("裸写 weight=700 落 Bold", _text_family(ft.Text("x", weight="w700")), fonts.BOLD_FAMILY)
+check("裸写 weight=600 落 Bold", _text_family(ft.Text("x", weight="w600")), fonts.BOLD_FAMILY)
+check("weight=500 不指定族", _text_family(ft.Text("x", weight="w500")), None)
+check("不写字重不指定族", _text_family(ft.Text("x")), None)
+check(
+    "style 里的 700 落 Bold",
+    ft.TextStyle(weight="w700").font_family,
+    fonts.BOLD_FAMILY,
+)
+check("style 里的 500 不指定族", ft.TextStyle(weight="w500").font_family, None)
+check(
+    "等宽族不被改写（TextStyle）",
+    ft.TextStyle(weight="w700", font_family=fonts.MONO_FAMILY).font_family,
+    fonts.MONO_FAMILY,
+)
+check(
+    "等宽族不被改写（Text）",
+    _text_family(ft.Text("x", weight="w700", font_family=fonts.MONO_FAMILY)),
+    fonts.MONO_FAMILY,
+)
+check(
+    "显式 Regular 族 + 700 → Bold",
+    _text_family(ft.Text("x", weight="w700", font_family=fonts.BODY_FAMILY)),
+    fonts.BOLD_FAMILY,
+)
+check(
+    "style 是 Bold 而顶层字重变细 → 拉回 Regular",
+    _text_family(ft.Text("x", style=ft.TextStyle(weight="w700"), weight="w500")),
+    fonts.BODY_FAMILY,
+)
+_span = ft.TextSpan("x", style=ft.TextStyle(weight="w700"))
+_span._before_update_safe()
+check("TextSpan 粗体片段落 Bold", _span.style.font_family, fonts.BOLD_FAMILY)
+_idem = ft.Text("x", weight="w700")
+check("重复 before_update 幂等", _text_family(_idem), _text_family(_idem))
 
 print()
 print("=== 等宽单字宽 ===")

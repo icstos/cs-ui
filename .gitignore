@@ -7,8 +7,6 @@ uv.lock
 # custom path
 output
 
-*.otf
-
 *.pt
 *.log
 *.db

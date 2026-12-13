@@ -36,9 +36,9 @@ em 记，落在 ±0.025em 内（超出这个范围就不是"补偿"而是"另一
 
 **3. 字重按"字号越大越敢用粗"分配。** 11px 的 400 在 100% 缩放下笔画会断，所以
 小字反而要 500；正文 400 最耐读（500 会让整段发灰）；标题 600/700 才撑得起层级。
-CJK 字体常常只有 400/500/700 三档真实字形，600 会在部分字体上被合成 —— 这是
-有意的取舍：层级靠"字号 × 字重"两个维度一起说，单独把字重降到 500 会让 H3 与 H4
-在视觉上分不开。
+随包字体只有两个字面（55 Regular / 85 Bold），600 与 700 都落到 Bold 字面
+（见 :mod:`ui.core.fonts`）—— 层级靠"字号 × 字重"两个维度一起说，单独把字重
+降到 500 会让 H3 与 H4 在视觉上分不开。
 
 与 4px 网格的关系
 -----------------
@@ -280,6 +280,9 @@ def text_style(
     由本函数排的每一处文字都要自己带族名；族名由 :mod:`ui.core.fonts` 统一给出，
     应用换字体只需要改主题状态，不必逐个改样式。
 
+    **粗体用哪个字面也在这里定**：够粗的档位落到随包 Bold 字面
+    （见 :func:`ui.core.fonts.family_for_weight`）。调用方不用管这件事。
+
     Args:
         name: 档位名（见 :data:`ROLES`）。
         color: 文字颜色（角色色，如 ``ft.Colors.ON_SURFACE_VARIANT``）。
@@ -290,23 +293,24 @@ def text_style(
         italic: 斜体。
         family: 字体族名。``"auto"``（默认）取当前生效的字体；给 ``None`` 表示
             **刻意不指定**（等宽 / 代码块这类要由调用方自己给 ``font_family``
-            的地方），给字符串则强制用该族。
+            的地方），给字符串则强制用该族（随包正文族仍会按字重落到 Bold）。
     """
     spec = role(name)
+    resolved_weight = weight if weight is not None else spec.weight
     if family == "auto":
-        resolved_family = fonts.active_family()
+        resolved_family = fonts.family_for_weight(resolved_weight)
         fallback = fonts.body_font_fallback()
     elif family is None:
         resolved_family = None
         fallback = None
     else:
-        resolved_family = family
+        resolved_family = fonts.family_for_weight(resolved_weight, base=family)
         fallback = fonts.body_font_fallback()
 
     return ft.TextStyle(
         size=size if size is not None else spec.size,
         height=leading if leading is not None else spec.leading,
-        weight=weight if weight is not None else spec.weight,
+        weight=resolved_weight,
         letter_spacing=tracking if tracking is not None else spec.tracking,
         color=color,
         italic=italic,

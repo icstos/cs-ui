@@ -338,10 +338,14 @@ check("Web 主题包含 Web 中文回退字体",
       ["system-ui", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "Roboto",
        "Helvetica Neue", "Arial", "Microsoft YaHei", "sans-serif"])
 check("Web 端登记的是 assets 相对路径（浏览器读不到服务端文件）",
-      sorted(fp_web.fonts), sorted([font_mod.BODY_FAMILY, font_mod.MONO_FAMILY]))
+      sorted(fp_web.fonts), sorted([font_mod.BODY_FAMILY, font_mod.BOLD_FAMILY,
+                                    font_mod.MONO_FAMILY]))
 check("Web 端字体来源是 fonts/ 相对路径",
       fp_web.fonts[font_mod.BODY_FAMILY],
       f"fonts/{font_mod.BODY_FONT_FILE.name}")
+check("Web 端粗体登记的是 Bold 文件",
+      fp_web.fonts[font_mod.BOLD_FAMILY],
+      f"fonts/{font_mod.BOLD_FONT_FILE.name}")
 
 
 fp = FakePage(ft.PagePlatform.WINDOWS)
@@ -354,6 +358,14 @@ check("桌面端字体用绝对路径登记（客户端直接读盘）",
 check("主题文字样式包含中文回退字体",
       fp.theme.text_theme.body_medium.font_family_fallback,
       ["Segoe UI", "Microsoft YaHei", "sans-serif"])
+check("正文槽位用 Regular 字面",
+      fp.theme.text_theme.body_medium.font_family, font_mod.BODY_FAMILY)
+check("标题槽位用 Bold 字面（Flutter 不合成粗体）",
+      fp.theme.text_theme.headline_medium.font_family, font_mod.BOLD_FAMILY)
+check("大标题槽位用 Bold 字面",
+      fp.theme.text_theme.display_small.font_family, font_mod.BOLD_FAMILY)
+check("标签槽位（500）仍是 Regular 字面",
+      fp.theme.text_theme.label_small.font_family, font_mod.BODY_FAMILY)
 code_widget = plain_code("print('hello')")
 code_text = code_widget.content.controls[0].controls[-1]
 check("文档代码块使用随包等宽字体",
