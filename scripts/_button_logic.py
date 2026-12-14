@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+from ui.core import fonts
 from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
 from ui.core.tokens import (
     CONTROL_HEIGHT,
@@ -272,6 +273,18 @@ check(
 check("内容始终居中", basic.style.alignment, ft.Alignment.CENTER)
 check("正文使用 body 字号", basic.style.text_style.size, FONT_SIZE["body"])
 check("文字使用 medium 字重", basic.style.text_style.weight, FONT_WEIGHT["medium"])
+# 字体族必须写在样式上：只靠主题的 fontFamily 活不下去，ButtonStyle.text_style
+# 是整体替换 —— 不写就退回平台默认字体（"按钮文字不像正文"的那个坑）。
+check(
+    "文字带随包字体族",
+    basic.style.text_style.font_family,
+    fonts.family_for_weight(FONT_WEIGHT["medium"]),
+)
+check(
+    "文字带回退链",
+    list(basic.style.text_style.font_family_fallback or []),
+    fonts.body_font_fallback(),
+)
 check("图标使用统一 18px 档", basic.style.icon_size, BTN_ICON_SIZE)
 check("BTN_ICON_SIZE 来自令牌", BTN_ICON_SIZE, ICON_SIZE["lg"])
 check("状态过渡 120ms", basic.style.animation_duration, DURATION["fast"])
@@ -292,6 +305,19 @@ check("调用方 padding 不被覆盖", custom.style.padding, ft.Padding.all(5))
 check("调用方 alignment 不被覆盖", custom.style.alignment, ft.Alignment.TOP_LEFT)
 check("调用方可用 0 关闭动效", custom.style.animation_duration, 0)
 check("调用方 text_style 不被覆盖", custom.style.text_style.size, 15)
+check(
+    "调用方只改字号时仍带回字体族",
+    custom.style.text_style.font_family,
+    fonts.family_for_weight(FONT_WEIGHT["bold"]),  # 该样例是 bold：落 Bold 字面
+)
+check(
+    "调用方显式指定的族不被改写",
+    Button(
+        "等宽",
+        style=ft.ButtonStyle(text_style=ft.TextStyle(font_family="JetBrains Mono")),
+    ).style.text_style.font_family,
+    "JetBrains Mono",
+)
 check("调用方 icon_size 不被覆盖", custom.style.icon_size, 20)
 check("调用方 mouse_cursor 不被覆盖", custom.style.mouse_cursor, ft.MouseCursor.HELP)
 

@@ -22,6 +22,7 @@ from dataclasses import field
 
 import flet as ft
 
+from ui.core import fonts
 from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
@@ -155,10 +156,28 @@ class Button(ft.Button):
             self.style.alignment = ft.Alignment.CENTER
         if self.style.animation_duration is None:
             self.style.animation_duration = DURATION["fast"]
+        # 按钮文字的字形：字号 / 字重之外，**字体族必须一起写**。
+        # flet 下发 TextStyle 是整体替换而不是合并 —— 一个只写了 size / weight
+        # 的样式会把主题里的 fontFamily 一起清掉，按钮文字于是静默退回平台
+        # 默认字体（"新建任务"看着就是另一种字）；同一个坑还会清掉 color。
+        # 族名由 :mod:`ui.core.fonts` 统一给出，按字重落到 Regular / Bold 字面。
+        default_text = ft.TextStyle(
+            size=font_size,
+            weight=FONT_WEIGHT["medium"],
+            font_family=fonts.family_for_weight(FONT_WEIGHT["medium"]),
+            font_family_fallback=fonts.body_font_fallback(),
+        )
         if self.style.text_style is None:
-            self.style.text_style = ft.TextStyle(
-                size=font_size, weight=FONT_WEIGHT["medium"]
-            )
+            self.style.text_style = default_text
+        else:
+            # 调用方给了样式：字号字重照旧归它，但**没显式指定字体族时**把族
+            # 补回去 —— 否则"我只想改字号"的调用方也会连带丢掉字体。
+            if getattr(self.style.text_style, "font_family", None) is None:
+                self.style.text_style.font_family = default_text.font_family
+            if not getattr(self.style.text_style, "font_family_fallback", None):
+                self.style.text_style.font_family_fallback = (
+                    default_text.font_family_fallback
+                )
         if self.style.icon_size is None:
             self.style.icon_size = icon_size
         if self.style.mouse_cursor is None:
