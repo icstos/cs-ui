@@ -30,7 +30,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import replace
 
 import flet as ft
@@ -72,6 +72,7 @@ from ._code_text import (
     measure_mono_width,
     span_style,
 )
+from ._json_fold import DisplayRow, FoldNode, fold_index, fold_row_spans, visible_lines
 
 __all__ = [
     "CODE_PALETTE_DARK",
@@ -122,6 +123,8 @@ for _code, _messages in (
             "ui.code.unfold": "展开",
             "ui.code.lines": "{n} 行",
             "ui.code.view_source": "查看代码",
+            "ui.json.keys": "{n} 个键",
+            "ui.json.items": "{n} 项",
         },
     ),
     (
@@ -134,6 +137,8 @@ for _code, _messages in (
             "ui.code.unfold": "展開",
             "ui.code.lines": "{n} 行",
             "ui.code.view_source": "查看程式碼",
+            "ui.json.keys": "{n} 個鍵",
+            "ui.json.items": "{n} 項",
         },
     ),
     (
@@ -146,6 +151,8 @@ for _code, _messages in (
             "ui.code.unfold": "Expand",
             "ui.code.lines": "{n} lines",
             "ui.code.view_source": "View code",
+            "ui.json.keys": "{n} keys",
+            "ui.json.items": "{n} items",
         },
     ),
 ):
@@ -160,6 +167,8 @@ _GAP_MD = 6.0
 _GAP_LG = 8.0
 _EDIT_MIN_WIDTH = 420.0
 _PLAIN_SIMPLE_EDIT_LINES = 80
+# 折叠柄列宽：14px 方向盘 + 两侧各 1px，与正文行盒同高居中。
+_FOLD_W = 16.0
 # 短代码块的最小高度：空内容时不能塌成一条线。
 _MIN_CODE_HEIGHT = 44
 _MIN_EDITOR_HEIGHT = 140
@@ -487,6 +496,9 @@ def CodeEditor(
     padding: ft.PaddingValue | None = None,
     read_only: bool = False,
     gutter_style: GutterStyle | None = None,
+    folds: Mapping[int, FoldNode] | None = None,
+    folded: Collection[int] = (),
+    on_toggle_fold: Callable[[int], None] | None = None,
     collapsed: bool = False,
     collapsed_content: ft.Control | None = None,
     header: CodeHeader | ft.Control | None = None,
@@ -521,8 +533,12 @@ def CodeEditor(
         width / height / min_height: 几何；``height`` 给定时正文在框内滚动。
         padding: 正文内边距；``None`` 表示贴边（编辑器视口场景）。
         read_only: 只读；仍可选中复制，但不进入编辑态。
-        gutter_style: 行号槽；默认显示行号。
-        collapsed / collapsed_content: 折叠态与预览控件。折叠由宿主控制，内核只在
+        gutter_style: 行号槽；默认显示行号，``show_line_numbers=False`` 时整列不画。
+        folds: 可折叠节点（``开启行 → 节点``），由 :mod:`._json_fold` 扫出；
+            只在只读浏览态生效，非空时行首多一列折叠柄。
+        folded: 已收起的开启行集合；不在 ``folds`` 里的键会被自然忽略。
+        on_toggle_fold: 点击折叠柄；收到开启行号。``None`` 时图标只当结构提示、点击无响应。
+        collapsed / collapsed_content: 整块折叠态与预览控件。折叠由宿主控制，内核只在
             状态切换后卸载正文（用 effect，不在渲染期写状态），保证 hook 次序稳定。
         header: 顶部行。传 :class:`CodeHeader` 用内建工具栏（语言 / 行数 /
             复制 / 折叠，缺回调自动省略对应按钮，复制自带剪贴板兜底）；
@@ -610,6 +626,8 @@ def CodeEditor(
     code = code_ref.current
     line_count = max(1, code.count("\n") + 1)
     digits = len(str(line_count))
+    # 分词结果只有一份：顶部行、折叠、正文、行号都指同一批行。
+    lines = segments if segments is not None else highlight_lines(code, lang_key)
 
     def _consume_edit_request() -> None:
         """外部（相邻行方向键）请求进入编辑态；只在序号变化时消费一次。"""
@@ -629,16 +647,26 @@ def CodeEditor(
     text_h = round(font_size * line_height)
     # 行号列宽 = 位数 × 单字宽 + 间距。单字宽跟着字体走（JetBrains Mono 0.6em、
     # Consolas 0.55em）：写死 0.5em 会让四位行号被吃掉一截。
-    gutter_w = gut.width or max(
-        26, round(digits * font_size * mono_advance_em(font_family)) + _GAP_LG
-    )
+    # ``show_line_numbers=False`` 时整列不画（Json 用它换成折叠柄列）：画一列空号槽
+    # 等于白扔 26px 给不存在的信息，而“有行号”本身会被读者当成可引用的坐标。
+    gutter_w = 0.0
+    if gut.show_line_numbers:
+        gutter_w = gut.width or max(
+            26, round(digits * font_size * mono_advance_em(font_family)) + _GAP_LG
+        )
+    # 折叠只在只读浏览态成立：编辑时高亮层必须与文本框逐行对齐，收起行会让二者脱节。
+    # 行数对不上（宿主给的 segments 少几行）时宁可不折，也不能拿错行去配对。
+    fold_nodes = folds or {}
+    show_folds = bool(fold_nodes) and read_only and len(lines) == line_count
+    fold_w = _FOLD_W if show_folds else 0.0
+    lead_w = gutter_w + fold_w + (_GAP_XS if gutter_w and fold_w else 0.0)
     opacity = 0.18 if dark else 0.04
     gutter_bg = p.gutter_bg or ft.Colors.with_opacity(opacity, p.fg)
     border_color = p.border
     # 顶部行有独立底色时贴紧卡片顶边，否则 2px 内边距会露出一条正文底色。
     header_gap = 0 if p.header_bg else _GAP_XS
     text_area_w: float = (
-        max(1.0, float(content_width) - 2 * _GAP_MD - gutter_w)
+        max(1.0, float(content_width) - 2 * _GAP_MD - lead_w)
         if wrap and content_width is not None
         else float("inf")
     )
@@ -687,59 +715,60 @@ def CodeEditor(
             _EDIT_MIN_WIDTH, measure_mono_width(longest, font_size, font_family, layout)
         )
 
+    def _fold_summary(node: FoldNode) -> str:
+        """收起行的摘要：``3 个键`` / ``5 项``。空容器不写“0 个键”，那是噪声。"""
+        if node.count <= 0:
+            return ""
+        return tr("ui.json.keys" if node.is_object else "ui.json.items").format(
+            n=node.count
+        )
+
+    def _fold_cell(node: FoldNode | None, line_idx: int, is_folded: bool) -> ft.Control:
+        """折叠柄：容器的开启行才有图标，其余行留等宽空位保持正文左缘对齐。
+
+        收起时箭头朝右并加深一档：收起行是自己唯一的展开入口，不能和展开行一样淡。
+        点击热区是整格而不是 14px 图标——差几个像素点不中，是树形控件最常见的挫败感。
+        """
+        clickable = node is not None and on_toggle_fold is not None
+        return ft.Container(
+            width=_FOLD_W,
+            height=text_h,
+            alignment=ft.Alignment.CENTER,
+            border_radius=RADIUS["xs"],
+            ink=clickable,
+            tooltip=(
+                (tr("ui.code.unfold") if is_folded else tr("ui.code.fold"))
+                if clickable
+                else None
+            ),
+            on_click=(lambda e, i=line_idx: on_toggle_fold(i)) if clickable else None,
+            content=(
+                ft.Icon(
+                    ft.Icons.CHEVRON_RIGHT if is_folded else ft.Icons.EXPAND_MORE,
+                    size=ICON_SIZE["sm"],
+                    color=ft.Colors.with_opacity(0.92 if is_folded else 0.55, p.muted),
+                )
+                if node is not None
+                else None
+            ),
+        )
+
     def _read_column() -> ft.Control:
-        """高亮正文列：逐逻辑行 TextSpan，折行交给 Flutter。"""
+        """高亮正文列：逐逻辑行 TextSpan，折行交给 Flutter。
+
+        折叠时只渲染可见行。收起行的内容不是重画的：:func:`fold_row_spans` 把开启行
+        前缀、省略号、收尾行后缀（带逗号）拼成一行，缩进与括号都来自原文切片。
+        """
         active_line = caret_line if is_editing else -1
         rows: list[ft.Control] = []
         gap_rows = dec.gap_lines if (dec.gap_lines and not is_editing) else None
         sel_bg = p.selection if (selected and not is_editing) else ""
         base_bg = dec.gap_background
 
-        def _gap_row() -> ft.Control:
-            return ft.Container(
-                content=ft.Row(
-                    controls=[
-                        ft.Container(
-                            width=gutter_w,
-                            height=text_h,
-                            bgcolor=gutter_bg,
-                            border=_only_border(right=ft.BorderSide(1, border_color)),
-                        ),
-                        (
-                            ft.Container(height=text_h, expand=True)
-                            if wrap
-                            else ft.Container(height=text_h, width=_nowrap_fill_width())
-                        ),
-                    ],
-                    spacing=_GAP_MD,
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                ),
-                bgcolor=base_bg,
-                padding=ft.Padding.only(right=_GAP_MD),
-            )
-
-        def _emit_gaps(after_idx: int) -> None:
-            if not gap_rows:
-                return
-            for _ in range(len(gap_rows.get(after_idx) or ())):
-                rows.append(_gap_row())
-
-        _emit_gaps(-1)
-        lines = (
-            segments if segments is not None else highlight_lines(code, lang_key)
-        )
-        for i, spec in enumerate(lines):
-            mark = dec.gutter_marks.get(i)
-            row_bg = dec.backgrounds.get(i, "")
-            ranges = dec.char_ranges.get(i) if mark == "modified" else None
-            emph_bg = ft.Colors.with_opacity(
-                0.30, dec.mark_colors.get(mark or "", p.current_line)
-            )
-            pieces = (
-                emphasize_spec(spec, ranges)
-                if ranges
-                else [(t, k, False) for t, k in spec]
-            )
+        def _spans(
+            pieces: Sequence[tuple[str, str, bool]], emph_bg: str
+        ) -> list[ft.TextSpan]:
+            """语义三元组 → TextSpan；空行给一个空格，行盒高度才不会塌。"""
             spans = [
                 ft.TextSpan(
                     text=txt,
@@ -755,21 +784,104 @@ def CodeEditor(
                 if txt
             ]
             if not spans:
-                spans = [
+                spans.append(
                     ft.TextSpan(
                         text=" ",
                         style=span_style(
                             p.fg, font_size, line_height, font_family=font_family
                         ),
                     )
+                )
+            return spans
+
+        def _lead(row: DisplayRow, mark: str | None) -> ft.Control | None:
+            """行首的行号槽 / 折叠柄；两者都没有时整个控制不生成。"""
+            cells: list[ft.Control] = []
+            if gutter_w:
+                cells.append(
+                    _gutter_cell(
+                        row.line + 1, row.line == active_line, mark, bool(sel_bg)
+                    )
+                )
+            if show_folds:
+                cells.append(_fold_cell(row.node, row.line, row.folded))
+            if not cells:
+                return None
+            if len(cells) == 1:
+                return cells[0]
+            return ft.Row(controls=cells, spacing=_GAP_XS, tight=True)
+
+        def _gap_row() -> ft.Control:
+            lead = ft.Container(
+                width=lead_w,
+                height=text_h,
+                bgcolor=gutter_bg if gutter_w else None,
+                border=(
+                    _only_border(right=ft.BorderSide(1, border_color))
+                    if gutter_w
+                    else None
+                ),
+            )
+            fill = (
+                ft.Container(height=text_h, expand=True)
+                if wrap
+                else ft.Container(height=text_h, width=_nowrap_fill_width())
+            )
+            return ft.Container(
+                content=ft.Row(
+                    controls=[lead, fill],
+                    spacing=_GAP_MD,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                ),
+                bgcolor=base_bg,
+                padding=ft.Padding.only(right=_GAP_MD),
+            )
+
+        def _emit_gaps(after_idx: int) -> None:
+            if not gap_rows:
+                return
+            for _ in range(len(gap_rows.get(after_idx) or ())):
+                rows.append(_gap_row())
+
+        def _pieces(row: DisplayRow, mark: str | None) -> list[tuple[str, str, bool]]:
+            """这一行要画的内容：收起行拼摘要行，其余行走差异强调。"""
+            node = row.node
+            if row.folded and node is not None:
+                return [
+                    (txt, kind, False)
+                    for txt, kind in fold_row_spans(
+                        lines[row.line],
+                        lines[node.close_line],
+                        node,
+                        summary=_fold_summary(node),
+                    )
                 ]
+            ranges = dec.char_ranges.get(row.line) if mark == "modified" else None
+            if ranges:
+                return list(emphasize_spec(lines[row.line], ranges))
+            return [(t, k, False) for t, k in lines[row.line]]
+
+        _emit_gaps(-1)
+        display = (
+            visible_lines(code, fold_nodes, folded)
+            if show_folds
+            else [DisplayRow(i) for i in range(len(lines))]
+        )
+        for row in display:
+            i = row.line
+            mark = dec.gutter_marks.get(i)
+            row_bg = dec.backgrounds.get(i, "")
+            emph_bg = ft.Colors.with_opacity(
+                0.30, dec.mark_colors.get(mark or "", p.current_line)
+            )
+            lead = _lead(row, mark)
             rows.append(
                 ft.Container(
                     content=ft.Row(
                         controls=[
-                            _gutter_cell(i + 1, i == active_line, mark, bool(sel_bg)),
+                            *([] if lead is None else [lead]),
                             ft.Text(
-                                spans=spans,
+                                spans=_spans(_pieces(row, mark), emph_bg),
                                 style=span_style(
                                     p.fg,
                                     font_size,
@@ -1306,16 +1418,45 @@ def Json(
     height: int | None = None,
     palette: CodePalette | None = None,
     gutter_style: GutterStyle | None = None,
+    foldable: bool = True,
+    folded: Collection[int] | None = None,
+    default_folded: Collection[int] = (),
+    on_fold_change: Callable[[frozenset[int]], None] | None = None,
     **kwargs,
 ) -> ft.Control:
-    """JSON 查看器：固定 JSON 高亮，默认不显示行号（配置的行号没有意义）。"""
+    """JSON 查看器：语法高亮 + 逐节点折叠，长响应也能一眼看清结构。
+
+    折叠是「看数据」的基本动作，不是编辑器彩蛋：每个多行容器（对象 / 数组）的开启行
+    有一个折叠柄，收起后那一行显示 ``[ … ] 5 项``，括号、逗号仍是原文那一对。
+
+    受控 / 非受控二选一（与 ``Questionnaire`` 同一套规矩）：传 ``on_fold_change``
+    即受控（``folded`` 由应用持有）；不传则自管状态，``default_folded`` 只给初值。
+    两者都以**开启行号**为键，所以 ``value`` 换代后失效的键自然被丢弃；但行号会把
+    “同一个位置”当成“同一个节点”，内容频繁刷新、行号会漂移的场景请走受控模式。
+    折叠只影响显示：标题栏的复制按钮与拖选拿到的仍是完整原文。
+    """
     gut = gutter_style or GutterStyle(show_line_numbers=False)
+    index = fold_index(value or "") if foldable else {}
+    state, set_state = ft.use_state(frozenset(default_folded))
+    current = frozenset(folded or ()) if on_fold_change is not None else state
+    active = current.intersection(index)
+
+    def _toggle(line: int) -> None:
+        nxt = active ^ {line}
+        if on_fold_change is not None:
+            on_fold_change(nxt)
+        else:
+            set_state(nxt)
+
     return Code(
         value,
         language=CodeLanguage.JSON,
         height=height,
         palette=palette,
         gutter_style=gut,
+        folds=index,
+        folded=active,
+        on_toggle_fold=_toggle,
         **kwargs,
     )
 
@@ -1422,7 +1563,19 @@ def CodeView(
 # ---------------------------------------------------------------------------
 _PY = "def offset(page: int, size: int = 20) -> int:\n    return (page - 1) * size\n"
 _SQL = "SELECT id, name FROM users WHERE tenant_id = 'acme' ORDER BY id;"
-_JSON_TEXT = '{\n  "name": "cs-ui",\n  "version": "1.2",\n  "debug": false\n}'
+# 文档示例的 JSON：一行一个成员，库里那个数组（第 5 行）默认收起。
+_JSON_TEXT = (
+    '{\n  "id": "evt_8f2c01",\n  "type": "order.created",\n  "amount": 1280.5,'
+    '\n  "currency": "CNY",\n  "items": [\n    { "sku": "A-102", "qty": 2 },'
+    '\n    { "sku": "B-311", "qty": 1 },\n    { "sku": "C-077", "qty": 4 }\n  ],'
+    '\n  "paid": true\n}'
+)
+_JSON_NESTED = (
+    '{\n  "env": "production",\n  "region": "cn-east-1",\n  "services": ['
+    '\n    { "name": "gateway", "replicas": 3 },'
+    '\n    { "name": "worker", "replicas": 8 }\n  ],'
+    '\n  "limits": { "cpu": "500m", "memory": "1Gi" }\n}'
+)
 
 
 @ft.component
@@ -1432,7 +1585,26 @@ def _code_demo() -> ft.Control:
 
 @ft.component
 def _json_demo() -> ft.Control:
-    return Json(value=_JSON_TEXT, height=180, header=CodeHeader(language="json"))
+    # 默认收起 items：一眼看得到折叠柄、收起行与计数摘要三件事。
+    return Json(
+        value=_JSON_TEXT,
+        height=240,
+        default_folded=(5,),
+        header=CodeHeader(language="json"),
+    )
+
+
+@ft.component
+def _json_controlled_demo() -> ft.Control:
+    # 受控演示：收起状态由应用持有——点折叠柄只是发出「收起 / 展开」请求，状态在下一帧回来。
+    folded, set_folded = ft.use_state(frozenset({3}))
+    return Json(
+        value=_JSON_NESTED,
+        height=200,
+        folded=folded,
+        on_fold_change=set_folded,
+        header=CodeHeader(language="json"),
+    )
 
 
 @ft.component
@@ -1499,28 +1671,65 @@ CODE_SPEC = Spec(
 
 JSON_SPEC = Spec(
     name="Json",
-    summary="JSON 查看器：固定 JSON 高亮，默认不显示行号。",
+    summary="JSON 查看器：语法高亮 + 逐节点折叠，长响应先看结构再看细节。",
     definition=(
-        "Json 把 Code 的语言固定为 JSON、行号默认关掉。键值、字符串、数字与布尔"
-        "各一色，缩进本身就是结构提示，行号在这里反而抢视线。"
+        "Json 把 Code 的语言固定为 JSON、行号默认关掉，再给每个多行容器一行折叠柄："
+        "对象与数组可以各自收起，收起行显示「[ … ] 5 项」，括号、逗号、缩进都还是"
+        "原文那一对。展开后语法色、拖选与复制与普通代码块一致——折叠只改变你看到的"
+        "行，不改变文档本身。"
     ),
     anatomy=[
-        ("语言", "固定 JSON，不接受切换。"),
-        ("行号", "默认关闭；需要按行报错时传 gutter_style。"),
-        ("只读", "不能改坏原文，仍可选中复制。"),
+        ("折叠柄", "只长在多行容器的开启行；单行容器折不出信息，因此不给柄。"),
+        ("收起行", "前缀 + … + 收尾括号（带逗号）+ 计数摘要，用注释色区别于数据。"),
+        ("高亮", "固定 JSON：键名、字符串、数字、布尔各一色，缩进即结构提示。"),
+        ("只读", "不能改坏原文；拖选与标题栏复制拿到的都是完整 JSON。"),
     ],
-    when=["展示接口响应、配置、事件负载", "需要复制其中一段原文"],
+    when=[
+        "展示接口响应、事件负载、配置快照",
+        "长数组 / 深层对象需要先看结构再看细节",
+        "需要复制其中一段原文",
+    ],
     avoid=["需要编辑用 CodeEditor(language=JSON)", "几个键值对用 Descriptions"],
     examples=[
-        Example("配置", _json_demo, hint="JSON 语义着色，默认无行号。", height=240)
+        Example(
+            "嵌套响应",
+            _json_demo,
+            hint="items 默认收起：点折叠柄展开，摘要写着 3 项。",
+            height=300,
+        ),
+        Example(
+            "受控收起",
+            _json_controlled_demo,
+            hint="folded + on_fold_change：收起状态由应用持有。",
+            height=260,
+        ),
     ],
     api=[
         Api("value", "str", "''", "JSON 文本，不是 dict"),
-        Api("height", "int | None", "None", "可视高度"),
+        Api("height", "int | None", "None", "可视高度；超出滚动"),
+        Api("foldable", "bool", "True", "多行容器是否给折叠柄"),
+        Api("folded", "Collection[int] | None", "None", "受控收起集合（开启行号）"),
+        Api("default_folded", "Collection[int]", "()", "非受控初值"),
+        Api(
+            "on_fold_change",
+            "Callable[[frozenset[int]], None] | None",
+            "None",
+            "收起变化；传了即受控",
+        ),
         Api("gutter_style", "GutterStyle | None", "None", "默认不显示行号"),
+        Api("palette", "CodePalette | None", "None", "语义色与结构色"),
     ],
-    notes=[warn("value 必须是字符串，dict 请先 json.dumps。")],
-    tags=("json", "数据", "配置", "查看器"),
+    notes=[
+        warn("value 必须是字符串，dict 请先 json.dumps。"),
+        info("折叠只影响显示：标题栏复制与拖选拿到的都是完整原文。"),
+        tip(
+            "折叠可复算：ui.input._json_fold.fold_index(value) 给出开启行 → 节点，"
+            "visible_lines(value, index, folded) 就是屏幕上的行。扫描只认括号配对，"
+            "不依赖 json.loads，JSONC / 截断内容也能折。"
+        ),
+        tip("内容频繁刷新、行号会漂移时用受控 folded：由应用决定哪一行收起。"),
+    ],
+    tags=("json", "数据", "配置", "查看器", "折叠"),
 )
 
 EDITOR_SPEC = Spec(

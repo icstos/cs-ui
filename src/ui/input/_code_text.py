@@ -124,10 +124,13 @@ COMMON_LANGUAGES: tuple[tuple[str, str], ...] = (
 
 @dataclass(frozen=True, slots=True)
 class GutterStyle:
-    """行号槽开关。折叠柄是客户端能力，Flet 原生无对应控件，故只保留开关位。"""
+    """行号槽：开关与列宽。
+
+    关掉行号（:class:`~ui.input.code.Json` 的默认）时整列不画，正文直接贴左侧内边距；
+    行号不是信息，是坐标——需要按行报错时才打开。``width`` 只在开行号时生效。
+    """
 
     show_line_numbers: bool = True
-    show_fold_buttons: bool = False
     width: int | None = None
 
 
