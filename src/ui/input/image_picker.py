@@ -19,6 +19,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE
+from ui.input.button import Button
 from ui.input.input import Input
 
 __all__ = ["ImagePicker"]
@@ -168,10 +169,7 @@ def _switch() -> ft.Control:
                 spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button(
-                        content=ft.Text("切换选择前 / 选择后"),
-                        on_click=flip,
-                    ),
+                    Button("切换选择前 / 选择后", plain=True, on_click=flip),
                     _echo(picker),
                 ],
             ),

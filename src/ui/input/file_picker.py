@@ -31,7 +31,8 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import use_t
-from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
+from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE
+from ui.input.button import Button
 
 __all__ = [
     "SPECS",
@@ -47,6 +48,32 @@ __all__ = [
 _log = logging.getLogger(__name__)
 
 _MUTED = ft.Colors.ON_SURFACE_VARIANT
+
+
+def _choose_button(
+    label: str,
+    icon: str,
+    on_click: Callable[[Any], Any] | None,
+) -> Button:
+    """选择类按钮：**唯一**的触发按钮出口（三个选择器共用）。
+
+    款式定为 ``plain=True``（描边·中性），不是随手选的：
+
+    * 本库的按钮语言是 :class:`~ui.input.button.Button` —— 6px 圆角、36 高、
+      token 内边距、语义色，悬停 / 按下都有统一反馈；flet 原生的 ``ft.Button``
+      是 Material 胶囊（全圆角 + 主色淡底 + 40 高），和本库任何一个按钮摆在一起
+      都能看出“不是同一个产品”。所以这里不允许再出现原生按钮。
+    * 描边款是库里“次要动作”的标准写法（AlertDialog 的取消按钮就是
+      ``plain=True``）。表单里「选一个文件 / 文件夹 / 存到哪里」正是次要动作：
+      主操作永远是旁边那个提交按钮，触发按钮不该抢它的视觉重量。
+    * 中性色（``StyleType.DEFAULT``）而不是主色：三个选择器都是通用能力，
+      给它上主色等于在每张表单里多出一个“看起来最重要”的按钮。
+
+    没有提供“按钮款式”参数是故意的：触发按钮长什么样属于**全局一致性**，
+    只能在这里改。真需要另一个重量级（比如空状态里把它当主操作），就在调用点
+    直接写 ``Button(...)``，并把意图留在注释里——而不是给三个选择器各开一个口子。
+    """
+    return Button(label, icon=icon, plain=True, on_click=on_click)
 
 
 def get_size(file_path):
@@ -113,7 +140,9 @@ def _file_rows(picker: FilePicker) -> list[ft.Control]:
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             tooltip=file.path,
             controls=[
-                ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, size=18, color=_MUTED),
+                ft.Icon(
+                    ft.Icons.DESCRIPTION_OUTLINED, size=ICON_SIZE["lg"], color=_MUTED
+                ),
                 ft.Text(
                     file.name,
                     size=FONT_SIZE["body"],
@@ -129,11 +158,11 @@ def _file_rows(picker: FilePicker) -> list[ft.Control]:
                 ),
                 ft.IconButton(
                     icon=ft.Icons.CLOSE,
-                    icon_size=16,
+                    icon_size=ICON_SIZE["md"],
                     icon_color=_MUTED,
                     # 默认 48 的点击区会把一行撑得很空，收到 32 与行高齐平
-                    width=32,
-                    height=32,
+                    width=SPACE["8"],
+                    height=SPACE["8"],
                     on_click=lambda _e, f=file: remove(f),
                 ),
             ],
@@ -216,10 +245,10 @@ class FilePicker:
         return ft.Column(
             spacing=SPACE["2"],
             controls=[
-                ft.Button(
-                    content=ft.Text(tr("ui.file.choose")),
-                    icon=ft.Icons.INSERT_DRIVE_FILE_OUTLINED,
-                    on_click=handle_files_pick,
+                _choose_button(
+                    tr("ui.file.choose"),
+                    ft.Icons.INSERT_DRIVE_FILE_OUTLINED,
+                    handle_files_pick,
                 ),
                 # 没有文件时连框都不出现：空列表配一圈描边只是噪声
                 *(
@@ -278,10 +307,10 @@ class DirPicker:
             spacing=SPACE["2"],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                ft.Button(
-                    content=ft.Text(tr("ui.file.choose_dir")),
-                    icon=ft.Icons.FOLDER_OPEN,
-                    on_click=handle_dir_picker,
+                _choose_button(
+                    tr("ui.file.choose_dir"),
+                    ft.Icons.FOLDER_OPEN,
+                    handle_dir_picker,
                 ),
                 _path_text(self.value),
             ],
@@ -329,10 +358,10 @@ class FileSaver:
             spacing=SPACE["2"],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                ft.Button(
-                    content=ft.Text(tr("ui.file.save")),
-                    icon=ft.Icons.SAVE,
-                    on_click=handle_save_file,
+                _choose_button(
+                    tr("ui.file.save"),
+                    ft.Icons.SAVE_OUTLINED,
+                    handle_save_file,
                 ),
                 _path_text(self.value),
             ],
@@ -687,10 +716,7 @@ def _save_guard() -> ft.Control:
                 spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button(
-                        content=ft.Text("试写一次"),
-                        on_click=try_write,
-                    ),
+                    Button("试写一次", plain=True, on_click=try_write),
                     ft.Text(result, size=FONT_SIZE["small"], color=_MUTED),
                 ],
             ),
@@ -719,11 +745,7 @@ def _dialog_demo() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            ft.Button(
-                content=ft.Text("选择导出目录"),
-                icon=ft.Icons.FOLDER_OPEN,
-                on_click=choose,
-            ),
+            _choose_button("选择导出目录", ft.Icons.FOLDER_OPEN, choose),
             ft.Text(
                 result,
                 size=FONT_SIZE["small"],
@@ -761,11 +783,7 @@ def _dialog_save_demo() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            ft.Button(
-                content=ft.Text("另存为 CSV"),
-                icon=ft.Icons.SAVE_OUTLINED,
-                on_click=save,
-            ),
+            _choose_button("另存为 CSV", ft.Icons.SAVE_OUTLINED, save),
             ft.Text(
                 result,
                 size=FONT_SIZE["small"],
@@ -814,7 +832,10 @@ _FILE_SPEC = Spec(
     anatomy=[
         (
             "选择按钮",
-            "「选择文件」，点开系统对话框；allow_multiple 决定一次能选几个。",
+            (
+                "「选择文件」，描边款的中性按钮（ui.Button plain=True）；"
+                "allow_multiple 决定一次能选几个。"
+            ),
         ),
         (
             "文件行",
@@ -901,6 +922,11 @@ _FILE_SPEC = Spec(
             "组件把空串转成 None，等于沿用系统上次的位置。它们排在 on_change 之后，"
             "按位置写的旧调用不受影响。"
         ),
+        tip(
+            "触发按钮走 ui.Button 的描边款（plain=True）—— 与 AlertDialog 的取消按钮"
+            "同一款式：6 圆角、36 高、token 内边距，和同排输入框等高。款式只由"
+            "_choose_button 一处决定，三个选择器共用，不要在调用点各自定制。"
+        ),
     ],
     tags=("文件", "选择文件", "file", "upload", "附件"),
 )
@@ -914,7 +940,10 @@ _DIR_SPEC = Spec(
         "不替调用方遍历目录 —— 要读哪些文件是业务的事。"
     ),
     anatomy=[
-        ("选择按钮", "「选择文件夹」，打开系统的目录对话框。"),
+        (
+            "选择按钮",
+            "「选择文件夹」，描边款的中性按钮；图标用文件夹而不是箭头，和选文件区分开。",
+        ),
         (
             "路径回显",
             "一行等宽感的文字，显示 str(value)；超出宽度用省略号收尾，悬停可看全路径。",
@@ -987,7 +1016,7 @@ _SAVE_SPEC = Spec(
         "而不必让组件知道数据长什么样。file_name 给一个默认文件名，省掉用户手打的几步。"
     ),
     anatomy=[
-        ("保存按钮", "「保存文件」，打开系统的另存为对话框。"),
+        ("保存按钮", "「保存文件」，描边款的中性按钮；点开系统的另存为对话框。"),
         (
             "路径回显",
             "一行文字显示目标路径；长路径省略，悬停看全。",
