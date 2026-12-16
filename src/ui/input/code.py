@@ -121,6 +121,8 @@ for _code, _messages in (
             "ui.code.select_language": "选择代码语言",
             "ui.code.fold": "折叠",
             "ui.code.unfold": "展开",
+            "ui.code.wrap": "自动折行",
+            "ui.code.nowrap": "取消自动折行",
             "ui.code.lines": "{n} 行",
             "ui.code.view_source": "查看代码",
             "ui.json.keys": "{n} 个键",
@@ -135,6 +137,8 @@ for _code, _messages in (
             "ui.code.select_language": "選擇程式語言",
             "ui.code.fold": "摺疊",
             "ui.code.unfold": "展開",
+            "ui.code.wrap": "自動折行",
+            "ui.code.nowrap": "取消自動折行",
             "ui.code.lines": "{n} 行",
             "ui.code.view_source": "查看程式碼",
             "ui.json.keys": "{n} 個鍵",
@@ -149,6 +153,8 @@ for _code, _messages in (
             "ui.code.select_language": "Select language",
             "ui.code.fold": "Collapse",
             "ui.code.unfold": "Expand",
+            "ui.code.wrap": "Wrap lines",
+            "ui.code.nowrap": "Unwrap lines",
             "ui.code.lines": "{n} lines",
             "ui.code.view_source": "View code",
             "ui.json.keys": "{n} keys",
@@ -275,6 +281,38 @@ def _copy_icon(copied: bool, color: str) -> ft.Control:
     )
 
 
+def _wrap_toggle(
+    wrapped: bool,
+    *,
+    color: str,
+    muted: str,
+    tooltip: str,
+    on_click: Callable[[], None],
+) -> ft.Control:
+    """折行开关：图标不变，状态靠「同色淡底 + 前景色」表达。
+
+    不做一套“不折行”图标是刻意的：Material 只有 ``WRAP_TEXT`` 一支折行图标，硬造
+    一个反向图标会让两个状态看起来像两个功能。铺一层淡底就是开关按下的通用语言，
+    几何与复制按钮完全一致（22 见方、图标 14）。
+    """
+    return ft.Container(
+        width=_HEADER_H,
+        height=_HEADER_H,
+        border_radius=RADIUS["xs"],
+        bgcolor=ft.Colors.with_opacity(0.12, color) if wrapped else None,
+        animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+        alignment=ft.Alignment.CENTER,
+        ink=True,
+        tooltip=tooltip,
+        on_click=lambda e: on_click(),
+        content=ft.Icon(
+            ft.Icons.WRAP_TEXT,
+            size=ICON_SIZE["sm"],
+            color=color if wrapped else muted,
+        ),
+    )
+
+
 def _build_header(
     cfg: CodeHeader,
     palette: CodePalette,
@@ -283,6 +321,8 @@ def _build_header(
     font_family: str | None = None,
     copied: bool = False,
     on_copy=None,
+    wrapped: bool = True,
+    on_toggle_wrap: Callable[[], None] | None = None,
 ) -> ft.Control:
     """把 :class:`CodeHeader` 配置渲染成紧凑工具栏（纯函数，不含状态）。
 
@@ -290,9 +330,11 @@ def _build_header(
     ``RADIUS["xs"]``，图标按钮是固定见方的 ``Container`` 而不是 ``IconButton``
     （后者固有 40px，会把硬锁的行高顶大并静默裁切，真机探针已验证）。
 
-    ``copied`` / ``on_copy`` 由调用方（:func:`CodeEditor`）注入：它把宿主回调与
-    组件内置剪贴板合并成一个可点入口。复制成功后图标缩放出绿色对钩并铺一层同色
-    淡底，1.2 秒后自行退回（定时器在调用方，本函数保持无状态）。
+    ``copied`` / ``on_copy`` / ``wrapped`` / ``on_toggle_wrap`` 由调用方
+    （:func:`CodeEditor`）注入：它把宿主回调与组件内置行为合并成一个可点入口。
+    复制成功后图标缩放出绿色对钩并铺一层同色淡底，1.2 秒后自行退回（定时器在
+    调用方，本函数保持无状态）。“折行”排在同组最右（复制左侧）—— 它只影响
+    排版，不该夹在稿件信息（语言 / 行数）中间。
     没有 ``on_change_language`` 时语言画静态标签：只读代码块的菜单点不动，
     不该长得像能点。折叠只有宿主给了 ``on_toggle_collapse`` 才画，避免假入口。
     文案优先取宿主覆盖值，否则走 i18n——两条路径都不是硬编码中文，切语言即时生效。
@@ -445,6 +487,21 @@ def _build_header(
             )
         )
 
+    if on_toggle_wrap is not None:
+        controls.append(
+            _wrap_toggle(
+                wrapped,
+                color=fg,
+                muted=muted,
+                tooltip=(
+                    (cfg.nowrap_label or tr("ui.code.nowrap"))
+                    if wrapped
+                    else (cfg.wrap_label or tr("ui.code.wrap"))
+                ),
+                on_click=on_toggle_wrap,
+            )
+        )
+
     if on_copy is not None:
         controls.append(
             ft.Container(
@@ -528,7 +585,8 @@ def CodeEditor(
         palette: 语义色与结构色；``None`` 用 M3 角色色。
         shadow: 卡片阴影；``None`` 不画。
         font_family / font_size / line_height: 高亮层与编辑层共用的字体度量。
-        word_wrap: 开则按容器宽度折行，关则整块横向滚动。
+        word_wrap: 是否折行：开则按容器宽度折行，关则整块横向滚动。它既是初值，
+            也是期望值；顶部行的折行开关点过之后以用户选择为准（见 ``CodeHeader``）。
         content_width: 父级可用宽度；用于把点击坐标映射为字符偏移。
         width / height / min_height: 几何；``height`` 给定时正文在框内滚动。
         padding: 正文内边距；``None`` 表示贴边（编辑器视口场景）。
@@ -590,6 +648,12 @@ def CodeEditor(
     header_clipboard_ref = ft.use_ref(None)
     copy_seq_ref = ft.use_ref(0)
 
+    # ---- 折行：视图偏好，不上升为文档状态 ----
+    # 宿主传的 ``word_wrap`` 是**期望值**；用户点过按钮后以用户选择为准（``None`` 表示
+    # 还没点过）。这样既不需要宿主持有一份 state，又不会在父组件无关重渲染时
+    # 把用户刚切好的视图拉回去。
+    wrap_override, set_wrap_override = ft.use_state(None)
+
     # ---- 组件内状态 ----
     # 本地文本缓冲：父组件不一定在每次击键后重渲染（文档是 observable，重渲染
     # 可能滞后一帧），但编辑框必须立刻拿到刚敲入 / Tab 缩进后的文本。
@@ -643,7 +707,8 @@ def CodeEditor(
     ft.use_effect(_consume_edit_request, [edit_request])
 
     # ---- 几何 ----
-    wrap = bool(word_wrap) and content_width != float("inf")
+    wrap = bool(word_wrap) if wrap_override is None else wrap_override
+    wrap = wrap and content_width != float("inf")
     text_h = round(font_size * line_height)
     # 行号列宽 = 位数 × 单字宽 + 间距。单字宽跟着字体走（JetBrains Mono 0.6em、
     # Consolas 0.55em）：写死 0.5em 会让四位行号被吃掉一截。
@@ -1262,6 +1327,18 @@ def CodeEditor(
         if page is not None:
             page.run_task(_do)
 
+    def _toggle_wrap() -> None:
+        """折行开关：本地立即生效，再把新状态报给宿主存偏好。
+
+        不做受控（不接受宿主把状态推回来）是故意的：折行是“这一个视窗怎么看”的
+        偏好，不是文档内容。宿主真要控制，换一份 ``word_wrap`` 就能表达——还没
+        点过按钮时组件会跟随它。
+        """
+        nxt = not wrap
+        set_wrap_override(nxt)
+        if header_cfg is not None and header_cfg.on_wrap_change is not None:
+            header_cfg.on_wrap_change(nxt)
+
     header_control: ft.Control | None
     if header_cfg is not None:
         cfg = (
@@ -1277,6 +1354,8 @@ def CodeEditor(
             font_family=font_family,
             copied=copied,
             on_copy=cfg.on_copy or _builtin_copy,
+            wrapped=wrap,
+            on_toggle_wrap=_toggle_wrap,
         )
     else:
         header_control = header
@@ -1390,9 +1469,10 @@ def Code(
     theme: CodeTheme = CodeTheme.LIGHT,
     **kwargs,
 ) -> ft.Control:
-    """只读代码块：语法高亮、行号、横向滚动；可选中复制，不可编辑。
+    """只读代码块：语法高亮、行号、折行开关；可选中复制，不可编辑。
 
-    顶部行（语言 / 行数 / 复制）按需传入 ``header``；不需要工具栏时不画。
+    顶部行（语言 / 行数 / 折行 / 复制）按需传入 ``header``；不需要工具栏时不画。
+    长行默认折行，用户也可以点顶部行那个折行图标换成横向滚动。
     """
     gut = gutter_style or GutterStyle()
     return CodeEditor(
@@ -1473,13 +1553,16 @@ def CodeView(
     copyable: bool = True,
     on_copy: Callable[[], None] | None = None,
     palette: CodePalette | None = None,
+    word_wrap: bool = True,
     **kwargs,
 ) -> ft.Control:
-    """演示控件 + 可折叠源码：语言标签、复制按钮与高亮代码。"""
+    """演示控件 + 可折叠源码：语言标签、折行开关、复制按钮与高亮代码。"""
     tr = use_t()
     copied, set_copied = ft.use_state(False)
     clipboard_ref = ft.use_ref(None)
     copy_seq_ref = ft.use_ref(0)
+    # 折行状态在本组件：开关画在 Expander 标题栏，源码块在里面，自己拿着最直接。
+    wrapped, set_wrapped = ft.use_state(bool(word_wrap))
     success = str(semantic_text("success"))
 
     trailing: list[ft.Control] = [
@@ -1491,6 +1574,16 @@ def CodeView(
             color=ft.Colors.ON_SURFACE_VARIANT,
         )
     ]
+    if code:
+        trailing.append(
+            _wrap_toggle(
+                wrapped,
+                color=ft.Colors.ON_SURFACE,
+                muted=ft.Colors.ON_SURFACE_VARIANT,
+                tooltip=tr("ui.code.nowrap" if wrapped else "ui.code.wrap"),
+                on_click=lambda: set_wrapped(not wrapped),
+            )
+        )
     if copyable and code:
         trailing.append(
             ft.Container(
@@ -1546,6 +1639,7 @@ def CodeView(
                     language=language,
                     height=height,
                     palette=palette,
+                    word_wrap=wrapped,
                     **kwargs,
                 )
             ],
@@ -1609,8 +1703,8 @@ def _json_controlled_demo() -> ft.Control:
 
 @ft.component
 def _editor_demo() -> ft.Control:
-    # 顶部行演示：语言 / 行数 / 复制 / 折叠四件事一次给齐。回调在此仅为展示
-    # 布局；真实应用里 on_change_language 写回文档、on_copy 接自己的剪贴板服务。
+    # 顶部行演示：语言 / 行数 / 折行 / 复制 / 折叠五件事一次给齐。回调在此仅为
+    # 展示布局；真实应用里 on_change_language 写回文档、on_copy 接自己的剪贴板服务。
     def _noop() -> None:
         return None
 
@@ -1630,12 +1724,22 @@ def _editor_demo() -> ft.Control:
 
 @ft.component
 def _view_demo() -> ft.Control:
-    return CodeView(code=_PY, expanded=True, height=120)
+    # 一行长 URL：顺手展示标题栏里的折行开关（默认折行，点一下换成横向滚动）。
+    return CodeView(
+        code=(
+            "import requests\n\n"
+            'resp = requests.get("https://api.example.com/v2/orders", '
+            'params={"tenant": "acme"}, timeout=30)\n'
+            'print(resp.json()["items"][0]["sku"])\n'
+        ),
+        expanded=True,
+        height=160,
+    )
 
 
 CODE_SPEC = Spec(
     name="Code",
-    summary="只读代码块：语法高亮、行号、横向滚动，按语言着色。",
+    summary="只读代码块：语法高亮、行号、折行开关，按语言着色。",
     definition=(
         "Code 是 CodeEditor 的只读封装：等宽字体、行号、语法高亮三者共用一套度量，"
         "选中复制与滚动行为和编辑器一致，但键盘改不动内容。完全基于 Flet 原生控件，"
@@ -1644,8 +1748,9 @@ CODE_SPEC = Spec(
     anatomy=[
         ("语言", "language 决定高亮规则；选错只是不着色，不报错。"),
         ("行号槽", "gutter_style.show_line_numbers 控制行号，默认开。"),
+        ("折行", "顶部行的折行图标：选中则按容器宽度折行，取消则横向滚动。"),
         ("配色", "palette 提供语义色，默认走 M3 角色色，明暗自适应。"),
-        ("尺寸", "height 给定时正文在框内滚动；长行不折行，横向滚动。"),
+        ("尺寸", "height 给定时正文在框内滚动；折行与否只影响行盒，不改文本。"),
     ],
     when=[
         "展示示例代码、配置片段、命令行",
@@ -1660,11 +1765,12 @@ CODE_SPEC = Spec(
         Api("height", "int | None", "None", "可视高度；超出滚动"),
         Api("palette", "CodePalette | None", "None", "语义色与结构色"),
         Api("gutter_style", "GutterStyle | None", "None", "行号开关"),
-        Api("word_wrap", "bool", "True", "软换行开关"),
+        Api("word_wrap", "bool", "True", "折行初值；顶部行可即时切换"),
     ],
     notes=[
         tip("Code 只读但仍可选中复制；要编辑直接用 CodeEditor。"),
         info("语义色由 palette 决定，切明暗主题不需要重新分词。"),
+        info("折行只是视图：切到横向滚动不会丢掉任何字符，也不影响复制。"),
     ],
     tags=("代码", "代码块", "code", "语法高亮"),
 )
@@ -1716,6 +1822,7 @@ JSON_SPEC = Spec(
             "None",
             "收起变化；传了即受控",
         ),
+        Api("word_wrap", "bool", "True", "折行初值；顶部行可即时切换"),
         Api("gutter_style", "GutterStyle | None", "None", "默认不显示行号"),
         Api("palette", "CodePalette | None", "None", "语义色与结构色"),
     ],
@@ -1739,10 +1846,10 @@ EDITOR_SPEC = Spec(
         "代码输入不是「多行文本加等宽字体」。CodeEditor 用原生 TextField 提供"
         "光标 / 选区 / IME / 撤销，再叠一层 TextSpan 高亮；字体度量四项同值，"
         "因此编辑时高亮持续可见且折行点与光标逐字对齐。顶部行也是完备控件的一部分："
-        "语言、行数、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
+        "语言、行数、折行、复制与折叠由 CodeHeader 一次配置，宿主只决定回调落到哪里。"
     ),
     anatomy=[
-        ("顶部行", "CodeHeader：语言 / 行数 / 复制 / 折叠，行高 22 硬锁。"),
+        ("顶部行", "CodeHeader：语言 / 行数 / 折行 / 复制 / 折叠，行高 22 硬锁。"),
         ("编辑区", "原生多行 TextField；Tab 缩进与 Esc 退出由组件处理。"),
         ("高亮层", "TextSpan 逐行渲染，语义色来自 palette。"),
         ("行号槽", "当前行行号高亮，行号不进外层选区。"),
@@ -1763,7 +1870,7 @@ EDITOR_SPEC = Spec(
         Api(
             "header", "CodeHeader | ft.Control | None", "None", "顶部行配置或自定义控件"
         ),
-        Api("word_wrap", "bool", "True", "软换行开关"),
+        Api("word_wrap", "bool", "True", "折行初值；顶部行可即时切换"),
         Api("read_only", "bool", "False", "只读，仍可选中复制"),
         Api("collapsed", "bool", "False", "折叠态：只留头部与宿主给的预览"),
         Api("collapsed_content", "ft.Control | None", "None", "折叠摘要控件"),
@@ -1786,6 +1893,10 @@ EDITOR_SPEC = Spec(
             "复制服务为准，copied 由宿主受控回显。"
         ),
         tip(
+            "折行开关不用配就能用；想存偏好再接 on_wrap_change——它收到的是切换后的"
+            "新状态，视图已经自己变了。"
+        ),
+        tip(
             "CodeEditor 是无装饰函数：须在 @ft.component 内调用；Code 已替你做好只读封装。"
         ),
         warn("长行不自动折行；放进 Row 时记得给 expand 或固定宽度。"),
@@ -1795,31 +1906,40 @@ EDITOR_SPEC = Spec(
 
 VIEW_SPEC = Spec(
     name="CodeView",
-    summary="演示控件 + 可折叠源码：行号、高亮、语言标签与一键复制。",
+    summary="演示控件 + 可折叠源码：行号、高亮、语言标签、折行与一键复制。",
     definition=(
         "CodeView 把「效果」与「源码」收进同一块：component 置顶展示，下面一条"
-        "折叠标题收住只读代码；标题栏带语言标签与复制按钮，复制失败不会回显假的「已复制」。"
+        "折叠标题收住只读代码；标题栏带语言标签、折行开关与复制按钮，复制失败不会"
+        "回显假的「已复制」，折行也只改这块源码的排版。"
     ),
     anatomy=[
         ("演示区", "component 非空时置顶，原样显示。"),
         ("折叠标题", "整条可点，compact 密度 36 高。"),
+        ("折行开关", "标题栏里、复制左侧：源码块按宽度折行或横向滚动。"),
         ("复制按钮", "点击把源码写进剪贴板，成功后再回显。"),
     ],
     when=["组件文档要同时给效果和源码", "源码默认收起，需要时展开"],
     avoid=["只要代码用 Code", "需要用户修改用 CodeEditor"],
     examples=[
-        Example("基础用法", _view_demo, hint="展开后是只读高亮代码。", height=300)
+        Example(
+            "基础用法",
+            _view_demo,
+            hint="展开后是只读高亮代码；标题栏右侧可切折行。",
+            height=320,
+        )
     ],
     api=[
         Api("code", "str", "''", "源码文本"),
         Api("component", "ft.Control | None", "None", "演示控件"),
         Api("language", "str | CodeLanguage", "PYTHON", "高亮语言与标签"),
         Api("expanded", "bool", "False", "初始是否展开"),
+        Api("word_wrap", "bool", "True", "折行初值；标题栏可即时切换"),
         Api("copyable", "bool", "True", "是否显示复制按钮"),
         Api("on_copy", "Callable[[], None] | None", "None", "复制成功后的回调"),
     ],
     notes=[
         info("剪贴板在点击时才创建，组件在页面外先构造也不会抛异常。"),
+        info("折行状态在本组件：切到横向滚动只看源码块，不影响上面的演示区。"),
     ],
     tags=("代码查看", "源码", "查看代码", "复制代码"),
 )

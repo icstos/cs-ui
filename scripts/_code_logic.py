@@ -1,8 +1,8 @@
 """Code / Json / CodeEditor 纯逻辑单测（不需要窗口）。
 
 覆盖：分词行数与文本还原、未知语言回退纯文本、Tab 缩进的光标换算、
-顶部行的语言 / 复制两件事（无回调时语言是静态标签、复制成功换成绿色
-对钩），以及固定深色色板的关键字段。
+顶部行的语言 / 折行 / 复制三件事（无回调时语言是静态标签、复制成功换成
+绿色对钩、折行按钮在复制左侧且状态可辨），以及固定深色色板的关键字段。
 
 渲染与真实击键交给 smoke_test / 真机探针。
 
@@ -67,7 +67,12 @@ def _walk(control: ft.Control) -> list[ft.Control]:
 
 
 def _header(
-    cfg: CodeHeader, *, copied: bool = False, palette: CodePalette | None = None
+    cfg: CodeHeader,
+    *,
+    copied: bool = False,
+    palette: CodePalette | None = None,
+    wrapped: bool = False,
+    on_toggle_wrap=None,
 ) -> ft.Control:
     return _build_header(
         cfg,
@@ -76,6 +81,8 @@ def _header(
         font_family="Consolas",
         copied=copied,
         on_copy=lambda: None,
+        wrapped=wrapped,
+        on_toggle_wrap=on_toggle_wrap,
     )
 
 
@@ -90,7 +97,9 @@ py = "def f(x):\n    return x + 1\n"
 lines = highlight_lines(py, "python")
 check("Python 行数 = splitlines", len(lines), py.count("\n") + 1)
 check("逐行拼接还原原文", "\n".join("".join(t for t, _ in row) for row in lines), py)
-check("Python 关键字有语义色", any(kind == "kw" for row in lines for _, kind in row), True)
+check(
+    "Python 关键字有语义色", any(kind == "kw" for row in lines for _, kind in row), True
+)
 
 unknown = highlight_lines("a < b", "no-such-lexer")
 check("未知语言回退纯文本", unknown, ((("a < b", ""),),))
@@ -117,7 +126,9 @@ check("固定深色板带深底可见的成功色", CODE_PALETTE_DARK.success, "
 
 # ---------------------------------------------------------------------------
 section("顶部行：语言 / 复制")
-check("CodeHeader 不再持有 filename", "filename" in CodeHeader.__dataclass_fields__, False)
+check(
+    "CodeHeader 不再持有 filename", "filename" in CodeHeader.__dataclass_fields__, False
+)
 
 control = _header(CodeHeader(language="python"))
 texts = [c.value for c in _walk(control) if isinstance(c, ft.Text)]
@@ -161,7 +172,11 @@ check(
 )
 check("菜单轻阴影", menu_btn.elevation, 4)
 check("菜单限高以免撑满窗口", menu_btn.size_constraints.max_height, 340)
-check("菜单宽度收紧", (menu_btn.size_constraints.min_width, menu_btn.size_constraints.max_width), (196, 236))
+check(
+    "菜单宽度收紧",
+    (menu_btn.size_constraints.min_width, menu_btn.size_constraints.max_width),
+    (196, 236),
+)
 check("默认色板菜单交给主题", menu_btn.bgcolor, None)
 
 dark_menu = _menu(
@@ -193,6 +208,69 @@ check("对钩取成功色", icons[0].color if icons else None, semantic_text("su
 idle = _copy_icon(False, "#111111")
 done = _copy_icon(True, "#111111")
 check("复制前后内容 key 不同", idle.content.key != done.content.key, True)
+
+# ---------------------------------------------------------------------------
+section("顶部行：折行开关")
+
+
+def _wrap_btns(control: ft.Control) -> list[ft.Container]:
+    """顶部行里的折行按钮：22 见方、图标是 WRAP_TEXT 的那个 Container。"""
+    return [
+        c
+        for c in _walk(control)
+        if isinstance(c, ft.Container)
+        and c.width == 22
+        and isinstance(c.content, ft.Icon)
+        and c.content.icon == ft.Icons.WRAP_TEXT
+    ]
+
+
+plain = _header(CodeHeader(language="python"))
+check("没接回调就不画折行按钮", len(_wrap_btns(plain)), 0)
+
+
+def _noop() -> None:
+    return None
+
+
+off = _header(CodeHeader(language="python"), on_toggle_wrap=_noop)
+on = _header(CodeHeader(language="python"), wrapped=True, on_toggle_wrap=_noop)
+check("接了回调画一枚折行按钮", len(_wrap_btns(off)), 1)
+check(
+    "折行按钮在复制图标左侧",
+    [c.icon for c in _walk(off) if isinstance(c, ft.Icon)][-2:],
+    [ft.Icons.WRAP_TEXT, ft.Icons.CONTENT_COPY],
+)
+check("未折行时无淡底", _wrap_btns(off)[0].bgcolor, None)
+check(
+    "折行时铺同色淡底",
+    _wrap_btns(on)[0].bgcolor,
+    ft.Colors.with_opacity(0.12, CodePalette().fg),
+)
+check(
+    "两种状态的图标颜色不同",
+    _wrap_btns(off)[0].content.color != _wrap_btns(on)[0].content.color,
+    True,
+)
+check("未折行时的提示是“去折行”", _wrap_btns(off)[0].tooltip, "ui.code.wrap")
+check("折行后的提示是“取消折行”", _wrap_btns(on)[0].tooltip, "ui.code.nowrap")
+
+clicked: list[str] = []
+armed = _header(
+    CodeHeader(language="python", on_wrap_change=lambda v: clicked.append(v)),
+    on_toggle_wrap=lambda: clicked.append("toggle"),
+)
+_wrap_btns(armed)[0].on_click(None)
+check("点折行按钮会通知外部", clicked, ["toggle"])
+check(
+    "纯渲染层没拿到 toggle 就不画（CodeEditor 才负责注入）",
+    len(
+        _wrap_btns(
+            _header(CodeHeader(language="python", on_wrap_change=lambda v: None))
+        )
+    ),
+    0,
+)
 
 # ---------------------------------------------------------------------------
 section("语言清单：未知当前值补到末项")

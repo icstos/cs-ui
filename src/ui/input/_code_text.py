@@ -136,10 +136,10 @@ class GutterStyle:
 
 @dataclass(frozen=True, slots=True)
 class CodeHeader:
-    """CodeEditor 顶部行配置：语言选择 + 行数 + 复制 / 折叠。
+    """CodeEditor 顶部行配置：语言选择 + 行数 + 折行 + 复制 / 折叠。
 
-    顶部行是完备代码控件的**内建能力**——语言标签、行数、复制、折叠四件事都跟
-    代码本体强相关，不该由每个宿主重新画一遍。宿主只需给出「要显示什么、点了
+    顶部行是完备代码控件的**内建能力**——语言标签、行数、折行、复制、折叠五件事
+    都跟代码本体强相关，不该由每个宿主重新画一遍。宿主只需给出「要显示什么、点了
     通知谁」；布局、配色、文案与紧凑几何都由 :func:`CodeEditor` 统一负责。
 
     * ``language`` / ``line_count`` 由宿主传入（行数是代码事实，组件不猜）；
@@ -151,8 +151,11 @@ class CodeHeader:
       就传 ``lang_entries(current)``。当前语言不在清单里时会自动追加末项，
       用户不会看到"菜单里没有当前选择"；
     * ``copied`` 是**受控反馈**：宿主在复制成功后置 True，组件只在那一瞬间把
-      图标切成对钩 / tooltip 切成"已复制"。组件自身不管理定时器，免得与宿主
+      图标切成对钩 / tooltip 切成“已复制”。组件自身不管理定时器，免得与宿主
       的剪贴板服务各持一个状态机。
+    * 折行开关默认就有（视图偏好不该要宿主先写胶水）；``on_wrap_change`` 不是
+      控制权，而是**通知**：组件已经把视图切好了，回调只是告诉你新状态，好让你
+      存进自己的偏好设置。
 
     Attributes:
         language: 围栏语言标识，展示名走 :func:`lang_display`；CodeEditor 自身
@@ -162,7 +165,8 @@ class CodeHeader:
         on_change_language: 选中菜单项 → 回调新标识；``None`` 则把语言画成静态标签。
         on_copy: 复制按钮点击；``None`` 时组件仍提供内置剪贴板复制。
         on_toggle_collapse: 折叠按钮点击；``None`` 则不画折叠按钮。
-        copied: 复制成功后的瞬时反馈（对钩图标 + "已复制" tooltip）。
+        on_wrap_change: 折行开关切换后的新状态；``None`` 也能切，只是不通知。
+        copied: 复制成功后的瞬时反馈（对钩图标 + “已复制” tooltip）。
         collapsed: 当前是否折叠（决定折叠图标朝上/朝下与 tooltip）。
         fg / muted: 顶部行文字 / 次级图标颜色；``None`` 回退到 ``CodePalette``。
         *_label: 文案覆盖；``None`` 走 cs-ui i18n（默认 zh-CN）。宿主若已有自己的
@@ -175,6 +179,7 @@ class CodeHeader:
     on_change_language: Callable[[str], None] | None = None
     on_copy: Callable[[], None] | None = None
     on_toggle_collapse: Callable[[], None] | None = None
+    on_wrap_change: Callable[[bool], None] | None = None
     copied: bool = False
     collapsed: bool = False
     fg: str | None = None
@@ -182,6 +187,8 @@ class CodeHeader:
     select_language_label: str | None = None
     fold_label: str | None = None
     unfold_label: str | None = None
+    wrap_label: str | None = None
+    nowrap_label: str | None = None
     copy_label: str | None = None
     copied_label: str | None = None
     lines_label: str | None = None
