@@ -23,15 +23,13 @@ import flet as ft
 import flet_charts as ftc
 
 from ui.chart._data import (
-    TOOLTIP_BG,
-    TOOLTIP_PAD,
-    TOOLTIP_RADIUS,
     chart_palette,
     DataInput,
     Series,
     parse_data,
     resolve_colors,
     resolve_x_labels,
+    tooltip_style,
     x_axis_label_size,
     x_axis_labels,
     y_axis_label_size,
@@ -265,14 +263,7 @@ class LineChart(ftc.LineChart):
     @staticmethod
     def _build_tooltip(tooltip: bool) -> ftc.LineChartTooltip | None:
         return (
-            ftc.LineChartTooltip(
-                bgcolor=TOOLTIP_BG,
-                border_radius=TOOLTIP_RADIUS,
-                padding=TOOLTIP_PAD,
-                max_width=180,
-            )
-            if tooltip
-            else None
+            ftc.LineChartTooltip(**tooltip_style(), max_width=180) if tooltip else None
         )
 
 

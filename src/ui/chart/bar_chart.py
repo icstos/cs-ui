@@ -24,15 +24,13 @@ import flet as ft
 import flet_charts as ftc
 
 from ui.chart._data import (
-    TOOLTIP_BG,
-    TOOLTIP_PAD,
-    TOOLTIP_RADIUS,
     chart_palette,
     DataInput,
     Series,
     parse_data,
     resolve_colors,
     resolve_x_labels,
+    tooltip_style,
     x_axis_label_size,
     y_axis_label_size,
 )
@@ -184,15 +182,7 @@ class BarChart(ftc.BarChart):
                 if show_grid
                 else None
             ),
-            tooltip=(
-                ftc.BarChartTooltip(
-                    bgcolor=TOOLTIP_BG,
-                    border_radius=TOOLTIP_RADIUS,
-                    padding=TOOLTIP_PAD,
-                )
-                if tooltip
-                else None
-            ),
+            tooltip=ftc.BarChartTooltip(**tooltip_style()) if tooltip else None,
             **kwargs,
         )
 

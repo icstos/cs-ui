@@ -30,14 +30,37 @@ from ui.core.tokens import RADIUS, SPACE
 SERIES_MAX = 8
 
 
-#: 悬停气泡的底色：**固定深色，不跟主题**。
+#: 悬停气泡的底色：**跟随主题的表面色**（亮=纯白 / 暗=近黑）+ 发丝描边。
 #:
-#: 与代码块同理，属于"刻意的主题无关色"：``flet_charts`` 的气泡不给改文字
-#: 颜色（白色写死在库里的），底色一旦跟着深色主题变浅，白字就压在浅底上了。
-#: 四个图表共用的提示框底色。值一样却分散在四处，改一次就会漏三处。
-TOOLTIP_BG = ft.Colors.with_opacity(0.9, ft.Colors.GREY_900)
+#: ``flet_charts`` 的提示文字**没有**可配的颜色口子：它直接用系列色（实测：蓝系列
+#: → ``#2E72DF``、橙系列 → ``#C2410C``）。而系列色是按“压在表面色上要读得清”调的
+#: 中间调，所以气泡也必须落在同类表面上 —— 曾经固定的 ``GREY_900`` 深底，在浅色
+#: 界面里就是“深底压深字”，最小对比只有约 2.4:1（WCAG AA 要 4.5:1）。
+#: 换成 ``surface_container_lowest`` 后，八个系列色在亮/暗下分别回到 4.2–5.0 / 5.5:1。
+TOOLTIP_BG = ft.Colors.SURFACE_CONTAINER_LOWEST
+TOOLTIP_BORDER = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
 TOOLTIP_RADIUS = RADIUS["lg"]
 TOOLTIP_PAD = SPACE["2"] + 2
+
+
+def tooltip_style() -> dict[str, object]:
+    """四个图表共用的气泡外观：底色 / 圆角 / 内边距 / 描边 / 越界收敛。
+
+    返回字典型参数，而不是现成对象：四家 ``*ChartTooltip`` 是四个不相干的类
+    （bar / line / scatter 各一份，area 复用 line 那份），只能各自实例化。这一个
+    入口替掉四处复制 —— 改底色那天不用再数“改了三个还是四个”。
+
+    ``fit_inside_*`` 让气泡贴边时缩回图表内：之前靠近顶边的柱子会把提示顶出视口，
+    只剩半截字。
+    """
+    return {
+        "bgcolor": TOOLTIP_BG,
+        "border_radius": TOOLTIP_RADIUS,
+        "padding": TOOLTIP_PAD,
+        "border_side": TOOLTIP_BORDER,
+        "fit_inside_horizontally": True,
+        "fit_inside_vertically": True,
+    }
 
 
 def chart_palette(count: int = SERIES_MAX, mode: str | None = None) -> list[str]:

@@ -22,14 +22,12 @@ import flet as ft
 import flet_charts as ftc
 
 from ui.chart._data import (
-    TOOLTIP_BG,
-    TOOLTIP_PAD,
-    TOOLTIP_RADIUS,
     chart_palette,
     DataInput,
     parse_data,
     resolve_colors,
     resolve_x_labels,
+    tooltip_style,
     x_axis_label_size,
     x_axis_labels,
     y_axis_label_size,
@@ -160,15 +158,7 @@ class AreaChart(ftc.LineChart):
             ),
             horizontal_grid_lines=self._grid_lines(show_grid),
             vertical_grid_lines=self._grid_lines(show_grid),
-            tooltip=(
-                ftc.LineChartTooltip(
-                    bgcolor=TOOLTIP_BG,
-                    border_radius=TOOLTIP_RADIUS,
-                    padding=TOOLTIP_PAD,
-                )
-                if tooltip
-                else None
-            ),
+            tooltip=ftc.LineChartTooltip(**tooltip_style()) if tooltip else None,
             **kwargs,
         )
 
