@@ -33,6 +33,8 @@ from collections.abc import Callable, Sequence
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.constants import StyleType
+from ui.input.button import Button
 from ui.core.tokens import (
     CONTENT_MAX,
     DURATION,
@@ -288,7 +290,7 @@ def _basic() -> ft.Control:
     draft, set_draft = ft.use_state("")
     token = ft.use_ref(None)
 
-    def _send(_event: ft.Event[ft.Button] | None = None) -> None:
+    def _send(_event: ft.Event[Button] | None = None) -> None:
         text = draft.strip()
         if not text:
             return
@@ -332,8 +334,9 @@ def _basic() -> ft.Control:
                         on_change=_typed,
                         on_submit=_send,
                     ),
-                    ft.Button(
+                    Button(
                         "发送",
+                        style_type=StyleType.PRIMARY,
                         on_click=_send,
                         disabled=not draft.strip(),
                     ),
@@ -355,7 +358,7 @@ def _stream() -> ft.Control:
     token = ft.use_ref(None)
     running = step < len(_STREAM_TEXT)
 
-    def _replay(_event: ft.Event[ft.Button]) -> None:
+    def _replay(_event: ft.Event[Button]) -> None:
         set_step(0)
         current = object()
         token.current = current
@@ -387,7 +390,7 @@ def _stream() -> ft.Control:
                 spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button("重新演示", on_click=_replay),
+                    Button("重新演示", plain=True, on_click=_replay),
                     ft.Text(
                         "逐字增长时视图贴底；上翻会暂停跟随。",
                         size=FONT_SIZE["caption"],

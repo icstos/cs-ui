@@ -31,6 +31,7 @@ from dataclasses import field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.input.button import Button
 from ui.core.i18n import t
 
 __all__ = ["SearchBar"]
@@ -148,7 +149,7 @@ def _clear() -> ft.Control:
         controls=[
             bar,
             _caption(f"当前关键字：{picked or '（空）'}"),
-            ft.Button("清空搜索框", on_click=reset),
+            Button("清空搜索框", plain=True, on_click=reset),
         ],
     )
 

@@ -28,6 +28,7 @@ import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.input.button import Button
 from ui.core.styles import outline_input
 from ui.core.tokens import (
     FONT_SIZE,
@@ -514,7 +515,7 @@ def _validation() -> ft.Control:
             email.ui(),
             staff.ui(),
             ft.Row(
-                controls=[ft.Button(content="重置", on_click=reset)],
+                controls=[Button("重置", plain=True, on_click=reset)],
             ),
             caption("失焦或回车才校验：空值报「请填写邮箱」，缺域名报格式错误。"),
         ],

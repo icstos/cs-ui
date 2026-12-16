@@ -78,6 +78,7 @@ from ui.input.calendar_panel import (
     DayMark,
     _norm_ym,
 )
+from ui.input.button import Button
 from ui.input.input import Label
 from ui.input.panel_field import (
     DISABLED_FG,
@@ -854,11 +855,12 @@ def _basic() -> ft.Control:
             ft.Row(
                 spacing=8,
                 controls=[
-                    ft.Button(
+                    Button(
                         "设为今天",
+                        plain=True,
                         on_click=lambda _: set_value(datetime.date.today()),
                     ),
-                    ft.Button("清空", on_click=lambda _: set_value(None)),
+                    Button("清空", plain=True, on_click=lambda _: set_value(None)),
                 ],
             ),
         ],
@@ -929,7 +931,7 @@ field = DateInput(label="开始日期", value=value, on_change=set_value)
 Column([
     field.ui(),
     ft.Text(f"当前值：{value}"),
-    ft.Button("设为今天", on_click=lambda _: set_value(datetime.date.today())),
+    Button("设为今天", plain=True, on_click=lambda _: set_value(datetime.date.today())),
 ])"""
 
 SPEC = Spec(

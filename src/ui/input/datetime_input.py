@@ -68,6 +68,7 @@ from ui.input.calendar_panel import (
     CalendarPanel,
 )
 from ui.input.date_input import _parse_date
+from ui.input.button import Button
 from ui.input.input import Label
 from ui.input.panel_field import (
     DISABLED_FG,
@@ -813,8 +814,8 @@ def _basic() -> ft.Control:
             ft.Row(
                 spacing=8,
                 controls=[
-                    ft.Button("设为 10:00", on_click=jump_ten),
-                    ft.Button("清空", on_click=lambda _: field.clear()),
+                    Button("设为 10:00", plain=True, on_click=jump_ten),
+                    Button("清空", plain=True, on_click=lambda _: field.clear()),
                 ],
             ),
         ],

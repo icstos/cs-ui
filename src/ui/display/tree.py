@@ -51,6 +51,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.empty import EMPTY_HEIGHT, empty_line
 from ui.core.i18n import t, use_t
+from ui.input.button import Button
 from ui.core.tokens import (
     FONT_SIZE,
     RADIUS,
@@ -1034,8 +1035,12 @@ def _filter() -> ft.Control:
                         dense=True,
                         on_change=find,
                     ),
-                    ft.Button("全部展开", on_click=lambda _e: tree.expand_all()),
-                    ft.Button("全部收起", on_click=lambda _e: tree.collapse_all()),
+                    Button(
+                        "全部展开", plain=True, on_click=lambda _e: tree.expand_all()
+                    ),
+                    Button(
+                        "全部收起", plain=True, on_click=lambda _e: tree.collapse_all()
+                    ),
                 ],
             ),
             tree.ui(),

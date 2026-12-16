@@ -382,8 +382,8 @@ def _with_actions() -> ft.Control:
                     ft.Row(
                         spacing=SPACE["1"],
                         controls=[
-                            ft.TextButton("稍后", on_click=later),
-                            ft.TextButton("查看产物", on_click=done),
+                            Button("稍后", on_click=later),
+                            Button("查看产物", on_click=done),
                         ],
                     ),
                 ],

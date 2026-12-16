@@ -41,6 +41,7 @@ import flet as ft
 
 from ui.core.config import logger
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.input.button import Button
 from ui.core.format import format_number
 
 __all__ = [
@@ -332,7 +333,7 @@ def _basic() -> ft.Control:
                 spacing=10,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button("重播", on_click=lambda _e: anim.play()),
+                    Button("重播", plain=True, on_click=lambda _e: anim.play()),
                     ft.Text(
                         "play() 从 start 重新数一遍", size=11, color=ft.Colors.ON_SURFACE_VARIANT
                     ),
@@ -395,8 +396,8 @@ def _retarget() -> ft.Control:
             ft.Row(
                 spacing=8,
                 controls=[
-                    ft.Button("涨到 ¥1,860", on_click=to(1_860)),
-                    ft.Button("回落到 ¥1,240", on_click=to(1_240)),
+                    Button("涨到 ¥1,860", plain=True, on_click=to(1_860)),
+                    Button("回落到 ¥1,240", plain=True, on_click=to(1_240)),
                 ],
             ),
             ft.Text(

@@ -26,6 +26,7 @@ from ui.core.i18n import t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.styles import INPUT_RADIUS, menu_surface, outline_input
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, SPACE
+from ui.input.button import Button
 from ui.input.input import Label
 from ui.input.panel_field import DISABLED_FG
 
@@ -310,7 +311,7 @@ def _disabled_and_empty() -> ft.Control:
                 width=220,
                 on_change=lambda e: set_project(e.control.value),
             ).ui(),
-            ft.Button(content="清空负责项目", on_click=clear),
+            Button("清空负责项目", plain=True, on_click=clear),
             caption(f"禁用项的值仍可读：{dept.value}；空态：{project or '未选'}"),
         ],
     )

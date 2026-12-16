@@ -15,18 +15,22 @@ import flet as ft
 
 from ui.core import fonts
 from ui.core.config import logger
+from ui.core.constants import StyleType
 from ui.core.i18n import t, use_t
 from ui.core.responsive import apply_responsive
 from ui.core.theme import apply_theme, theme_state
 from ui.core.tokens import FONT_SIZE, RADIUS
+from ui.input.button import Button
 
 
 @ft.component
 def Home():
     return ft.Column(
         controls=[
-            ft.Button(
-                content="About", on_click=lambda _: ft.context.page.navigate("/about")
+            Button(
+                "About",
+                plain=True,
+                on_click=lambda _: ft.context.page.navigate("/about"),
             ),
             ft.Text("Welcome home", size=FONT_SIZE["headline_lg"]),
         ]
@@ -37,7 +41,11 @@ def Home():
 def About():
     return ft.Column(
         controls=[
-            ft.Button(content="home", on_click=lambda _: ft.context.page.navigate("/")),
+            Button(
+                "home",
+                plain=True,
+                on_click=lambda _: ft.context.page.navigate("/"),
+            ),
             ft.Text("About us", size=24),
         ]
     )
@@ -67,14 +75,11 @@ def NotFoundView():
             controls=[
                 ft.Text("404", size=90),
                 ft.Text(t("ui.app.not_found")),
-                ft.Button(
+                Button(
                     t("ui.app.back_home"),
+                    style_type=StyleType.PRIMARY,
                     width=200,
-                    height=40,
                     on_click=lambda _: ft.context.page.navigate("/"),
-                    style=ft.ButtonStyle(
-                        bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY
-                    ),
                 ),
             ],
             alignment=ft.MainAxisAlignment.CENTER,

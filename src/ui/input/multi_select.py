@@ -59,7 +59,7 @@ from ui.core.tokens import (
     state_layer,
 )
 from ui.input.input import Label
-from ui.input.panel_field import DISABLED_FG
+from ui.input.panel_field import DISABLED_FG, link_button
 
 __all__ = ["MultiSelect"]
 
@@ -85,6 +85,9 @@ SELECTED_BG = selected_layer()
 HOVER_BG = state_layer("hover")
 #: 到上限后被锁住的行：文字与图标一起压到禁用档的灰（与整组禁用同一档）
 LOCKED_FG = disabled_layer()
+
+#: 页脚「完成」在悬停表里的键：与选项行的键（选项文本）不会撞名。
+_DONE_KEY = "done"
 
 
 @ft.observable
@@ -698,7 +701,13 @@ class MultiSelect(Label):
         )
 
     def _build_footer(self) -> ft.Control:
-        """页脚：已选计数 + 完成（收起面板）。"""
+        """页脚：已选计数 + 完成（收起面板）。
+
+        「完成」走 :func:`~ui.input.panel_field.link_button`（面板统一动作），
+        而不是 ``ui.Button``：面板挂在 ``page.overlay`` 上，刷新走非冻结的
+        ``page.update()`` + ID 迁移，``Button.style`` 到不了客户端（实测会
+        退化成 Material 胶囊）。详见该函数的说明。
+        """
         return ft.Container(
             height=FOOTER_HEIGHT,
             padding=ft.Padding.only(left=PANEL_PAD + 6, right=PANEL_PAD),
@@ -715,9 +724,13 @@ class MultiSelect(Label):
                         size=CHIP_TEXT_SIZE,
                         color=ft.Colors.ON_SURFACE_VARIANT,
                     ),
-                    ft.TextButton(
-                        content=ft.Text(t("ui.common.done"), size=CHIP_TEXT_SIZE),
-                        on_click=lambda _e: self.close(),
+                    link_button(
+                        t("ui.common.done"),
+                        self.close,
+                        hovered=self._hover == _DONE_KEY,
+                        on_hover=lambda hovering: self._hover_row(
+                            _DONE_KEY, hovering
+                        ),
                     ),
                 ],
             ),

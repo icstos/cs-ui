@@ -44,7 +44,7 @@ from ui.core.tokens import (
     state_layer,
 )
 
-__all__ = ["PanelField", "panel_shell", "place_panel"]
+__all__ = ["PanelField", "link_button", "panel_shell", "place_panel"]
 
 # ---------------------------------------------------------------------------
 # 折叠态输入框
@@ -87,6 +87,40 @@ DISABLED_FG = disabled_layer()  # 禁用字色（M3 禁用档 38%）
 # ---------------------------------------------------------------------------
 # 纯函数工具
 # ---------------------------------------------------------------------------
+def link_button(
+    label: str,
+    on_click: Callable[[], None],
+    *,
+    hovered: bool = False,
+    enabled: bool = True,
+    on_hover: Callable[[bool], None] | None = None,
+) -> ft.Control:
+    """面板页脚的文字动作：小号字 + 主色，悬停铺一层 8% 淡底。
+
+    这是**面板内部**统一的动作款式（DateInput 的「今天 / 清空」、ColorPicker 的
+    「还原 / 清空 / 完成」、MultiSelect 的「完成」都是它）。
+
+    为什么面板里不用 :class:`ui.input.button.Button`（实测结论，别再改回去）：
+    面板长在 ``page.overlay`` 上，刷新走的是非冻结的 ``page.update()`` +
+    ``carry_identities`` 迁移控件 ID 那条路。``Button`` 的 ``style``（圆角 /
+    前景色 / 状态层）在这条路上**到不了客户端** —— Python 侧 ``style.shape``
+    还是 6px 圆角，Flutter 里却渲染成 Material 胶囊（主色字 + 全圆角），
+    同一份面板内容直接内联渲染就是对的。所以面板页脚的动作用这个纯 token
+    搭出来的文字动作，它只依赖 ``bgcolor`` / ``on_click``，不走 ``style``。
+    """
+    if not enabled:
+        return ft.Container(
+            padding=ft.Padding.symmetric(horizontal=6, vertical=4),
+            content=ft.Text(label, size=SMALL_SIZE, color=DISABLED_FG),
+        )
+    return ft.Container(
+        padding=ft.Padding.symmetric(horizontal=6, vertical=4),
+        border_radius=ft.BorderRadius.all(LINK_RADIUS),
+        bgcolor=HOVER_BG if hovered else None,
+        on_click=lambda _e: on_click(),
+        on_hover=(None if on_hover is None else lambda e: on_hover(truthy(e.data))),
+        content=ft.Text(label, size=SMALL_SIZE, color=ft.Colors.PRIMARY),
+    )
 
 
 def place_panel(
@@ -334,19 +368,13 @@ class PanelField:
         on_click: Callable[[], None],
         enabled: bool = True,
     ) -> ft.Control:
-        """页脚的文字按钮。"""
-        if not enabled:
-            return ft.Container(
-                padding=ft.Padding.symmetric(horizontal=6, vertical=4),
-                content=ft.Text(label, size=SMALL_SIZE, color=DISABLED_FG),
-            )
-        return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=6, vertical=4),
-            border_radius=ft.BorderRadius.all(LINK_RADIUS),
-            bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
-            on_click=lambda _e: on_click(),
-            on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
-            content=ft.Text(label, size=SMALL_SIZE, color=ft.Colors.PRIMARY),
+        """页脚的文字按钮（悬停态由宿主的 ``_hover`` 驱动）。"""
+        return link_button(
+            label,
+            on_click,
+            hovered=self._hover == key,  # type: ignore[attr-defined]
+            enabled=enabled,
+            on_hover=lambda hovering, k=key: self._hover_key(k, hovering),
         )
 
     # ------------------------------------------------------------------

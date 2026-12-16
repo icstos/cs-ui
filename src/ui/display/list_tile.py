@@ -25,6 +25,7 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.input.button import Button
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT
 
 __all__ = ["ListTile"]
@@ -157,7 +158,7 @@ def _trailing() -> ft.Control:
                         size=FONT_SIZE["small"],
                         color=MUTED,
                     ),
-                    trailing=ft.TextButton(
+                    trailing=Button(
                         "查看",
                         on_click=lambda _e: set_note("已是最新版本 0.1.1"),
                     ),

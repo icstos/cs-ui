@@ -61,6 +61,7 @@ from ui.core.empty import empty_block
 from ui.core.events import truthy
 from ui.core.i18n import t, use_t
 from ui.core.theme import use_theme
+from ui.input.button import Button
 from ui.core.tokens import (
     DURATION,
     FONT_SIZE,
@@ -727,7 +728,7 @@ def _autoplay() -> ft.Control:
     )
     playing, set_playing = ft.use_state(False)
 
-    def toggle(_event: ft.Event[ft.Button]) -> None:
+    def toggle(_event: ft.Event[Button]) -> None:
         # 赋值即重绘：ui() 里的 use_effect 会按新的 autoplay 重排（或作废）计时
         carousel.autoplay = not carousel.autoplay
         set_playing(carousel.autoplay)
@@ -742,7 +743,11 @@ def _autoplay() -> ft.Control:
                     spacing=SPACE["3"],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        ft.Button("暂停" if playing else "播放", on_click=toggle),
+                        Button(
+                            "暂停" if playing else "播放",
+                            plain=True,
+                            on_click=toggle,
+                        ),
                         _caption("每 2.5 秒翻一张；指针停在上面会暂停计时"),
                     ],
                 ),

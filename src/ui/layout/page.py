@@ -24,6 +24,8 @@ from dataclasses import field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.constants import StyleType
+from ui.input.button import Button
 from ui.core.responsive import size_class, viewport
 from ui.core.tokens import (
     CONTENT_MAX,
@@ -356,8 +358,8 @@ def _basic() -> ft.Control:
             title="用户管理",
             subtitle="管理系统用户、角色与权限",
             actions=[
-                ft.Button("导出"),
-                ft.Button("新建用户", icon=ft.Icons.ADD),
+                Button("导出", plain=True),
+                Button("新建用户", icon=ft.Icons.ADD, style_type=StyleType.PRIMARY),
             ],
             controls=[
                 ft.Row(

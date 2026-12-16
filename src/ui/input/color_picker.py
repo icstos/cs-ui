@@ -65,6 +65,7 @@ from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_OPEN
 from ui.core.styles import outline_input
 from ui.core.tokens import ICON_SIZE, RADIUS
+from ui.input.button import Button
 from ui.input.input import Label
 from ui.input.panel_field import (
     DISABLED_FG,
@@ -1507,10 +1508,12 @@ def _basic() -> ft.Control:
             ft.Row(
                 spacing=8,
                 controls=[
-                    ft.Button(
-                        "换成绿色", on_click=lambda _: field.set_color("#10B981")
+                    Button(
+                        "换成绿色",
+                        plain=True,
+                        on_click=lambda _: field.set_color("#10B981"),
                     ),
-                    ft.Button("清空", on_click=lambda _: field.clear()),
+                    Button("清空", plain=True, on_click=lambda _: field.clear()),
                 ],
             ),
         ],
@@ -1533,8 +1536,9 @@ def _alpha() -> ft.Control:
         controls=[
             field.ui(),
             _echo(field),
-            ft.Button(
+            Button(
                 "降到 40% 不透明",
+                plain=True,
                 on_click=lambda _: field.set_color("#7C3AED66"),
             ),
         ],

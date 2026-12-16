@@ -11,7 +11,7 @@
 （前者是排版错误，后者是图标刻度错误），也分不清 ``bgcolor=Colors.WHITE``
 （深色主题下会瞎）与 ``color=Colors.WHITE``（压在深色实底上，正确）。
 
-九条规则
+十条规则
 --------
 ============  ==========================================================
 裸色值        组件里出现 ``"#RRGGBB"``
@@ -26,6 +26,9 @@
 暗色隐患       ``bgcolor=Colors.WHITE / BLACK / GREY_*``
 静态调色板     ``Colors.GREEN`` / ``RED_500`` / ``LIGHT_BLUE_800`` ——
               Material 的静态色名，不随主色与明暗变化
+原生按钮       ``ft.Button`` / ``ft.TextButton`` / ``ft.FilledButton`` /
+              ``ft.OutlinedButton`` / ``ft.ElevatedButton`` ——
+              对外的按钮一律用 :class:`ui.input.button.Button`
 ============  ==========================================================
 
 「裸色值」与「静态调色板」都留了同一道口子：**写进全大写模块常量就放行**。
@@ -144,6 +147,21 @@ _RULES = (
     "文字色误用",
     "暗色隐患",
     "静态调色板",
+    "原生按钮",
+)
+
+#: 原生按钮类名：对外的按钮只有 :class:`ui.input.button.Button` 一种。
+#:
+#: 这一条拦的不是"flet 的按钮不能用"，而是**两种按钮并排**：原生按钮是
+#: Material 胶囊（全圆角 + 主色淡底 + 40 高），本库按钮是 6 圆角 / 36 高 /
+#: token 内边距 / 语义色。单看都对，并排就看出"不是同一个产品"。
+_NATIVE_BUTTONS = (
+    "Button",
+    "TextButton",
+    "FilledButton",
+    "FilledTonalButton",
+    "OutlinedButton",
+    "ElevatedButton",
 )
 
 
@@ -364,6 +382,23 @@ def _audit_module(path: Path, rel: str, allowed: set[str]) -> list[Violation]:
         # ---- 文字色误用 ------------------------------------------------
         if callee == "Text" and _color_member(_kwarg(node, "color")) == "OUTLINE":
             add("文字色误用", node, "OUTLINE 是边框角色，次要文字应用 ON_SURFACE_VARIANT")
+
+        # ---- 原生按钮 --------------------------------------------------
+        # 只认 ``ft.Button(...)`` 这种「模块属性调用」：裸 ``Button(...)`` 是本库的
+        # 按钮，正是要的写法，不能被误伤。同理 ``ft.ButtonStyle`` 是样式不是控件。
+        func = node.func
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr in _NATIVE_BUTTONS
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "ft"
+        ):
+            add(
+                "原生按钮",
+                node,
+                f"ft.{func.attr} 是 Material 胶囊（全圆角 / 40 高 / 主色淡底），"
+                "请改用 ui.Button（from ui.input.button import Button）",
+            )
 
         # ---- 暗色隐患 --------------------------------------------------
         member = _color_member(_kwarg(node, "bgcolor"))

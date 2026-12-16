@@ -94,6 +94,7 @@ from ui.core.tokens import (
     selected_layer,
     state_layer,
 )
+from ui.input.button import Button
 from ui.input.input import Label
 
 __all__ = [
@@ -878,9 +879,9 @@ def _basic() -> ft.Control:
     actions = ft.Row(
         spacing=6,
         controls=[
-            ft.TextButton("全选左侧", on_click=lambda _e: tr.toggle_all("left", True)),
-            ft.TextButton("清空勾选", on_click=lambda _e: tr.clear_selection()),
-            ft.TextButton(
+            Button("全选左侧", on_click=lambda _e: tr.toggle_all("left", True)),
+            Button("清空勾选", on_click=lambda _e: tr.clear_selection()),
+            Button(
                 "全部移回",
                 on_click=lambda _e: tr.move_keys(list(tr.target_keys), "left"),
             ),

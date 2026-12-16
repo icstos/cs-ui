@@ -90,7 +90,7 @@ def stages() -> list[Stage]:
         ),
         Stage(
             key="audit",
-            title="令牌一致性审计（9 条规则）",
+            title="令牌一致性审计（10 条规则）",
             argv=(sys.executable, str(SCRIPTS / "audit_consistency.py"), "--check"),
             tier="fast",
             timeout=180,

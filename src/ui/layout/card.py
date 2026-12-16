@@ -22,6 +22,8 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.constants import StyleType
+from ui.input.button import Button
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
 
 __all__ = ["Card"]
@@ -147,8 +149,8 @@ def _with_actions() -> ft.Control:
                         spacing=SPACE["2"],
                         alignment=ft.MainAxisAlignment.END,
                         controls=[
-                            ft.TextButton("取消"),
-                            ft.FilledButton("查看差异"),
+                            Button("取消"),
+                            Button("查看差异", style_type=StyleType.PRIMARY),
                         ],
                     ),
                 ],

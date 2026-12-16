@@ -35,6 +35,7 @@ from ui.core import fonts
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_line
 from ui.core.i18n import t, use_t
+from ui.input.button import Button
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, semantic_text
 
 __all__ = ["LogContainer"]
@@ -221,7 +222,7 @@ def _stream() -> ft.Control:
     logs = ft.use_memo(lambda: LogContainer(logs=list(_BOOT), height=180), [])
     cursor, set_cursor = ft.use_state(0)
 
-    async def append(_event: ft.Event[ft.Button]) -> None:
+    async def append(_event: ft.Event[Button]) -> None:
         level, message = _EXTRA[cursor % len(_EXTRA)]
         await logs.add(_line(_stamp(), level, message))
         set_cursor(cursor + 1)
@@ -234,7 +235,7 @@ def _stream() -> ft.Control:
                 spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button("追加一行", on_click=append),
+                    Button("追加一行", plain=True, on_click=append),
                     ft.Text(
                         f"已追加 {cursor} 行 · 视图自动贴底",
                         size=FONT_SIZE["caption"],
@@ -259,7 +260,7 @@ def _empty() -> ft.Control:
     logs = ft.use_memo(lambda: LogContainer(height=150), [])
     started, set_started = ft.use_state(False)
 
-    async def start(_event: ft.Event[ft.Button]) -> None:
+    async def start(_event: ft.Event[Button]) -> None:
         set_started(True)
         await logs.set(list(_BOOT))
 
@@ -271,7 +272,11 @@ def _empty() -> ft.Control:
                 spacing=SPACE["3"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Button("重跑" if started else "开始运行", on_click=start),
+                    Button(
+                        "重跑" if started else "开始运行",
+                        plain=True,
+                        on_click=start,
+                    ),
                     ft.Text(
                         "set() 先清空再写入，clear() 只清空",
                         size=FONT_SIZE["caption"],

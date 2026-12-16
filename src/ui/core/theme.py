@@ -595,6 +595,11 @@ def ThemeSwitcher(*, compact: bool = False) -> ft.Control:
 @ft.component
 def App() -> ft.Control:
     """主题模块运行示例。"""
+    # 局部导入：ui.input.button 反向依赖 core 层，模块级导入会把
+    # core → input → core 的初始化顺序变成循环。
+    from ui.core.constants import ButtonVariant, StyleType
+    from ui.input.button import Button
+
     return ThemeProvider(
         build=lambda: ft.Container(
             expand=True,
@@ -617,8 +622,8 @@ def App() -> ft.Control:
                     ft.Row(
                         spacing=12,
                         controls=[
-                            ft.Button("主要按钮"),
-                            ft.FilledTonalButton("次要按钮"),
+                            Button("主要按钮", style_type=StyleType.PRIMARY),
+                            Button("次要按钮", variant=ButtonVariant.SOFT),
                             ThemeSwitcher(),
                         ],
                     ),
