@@ -7,6 +7,7 @@ import flet as ft
 from docs.blocks import (
     Doc,
     code,
+    custom,
     danger,
     demo,
     h2,
@@ -26,6 +27,8 @@ from docs.content.icon_browser import (
 from docs.content.live import (
     color_role_playground,
     data_palette,
+    flet_palette,
+    flet_roles,
     font_specimen,
     heading_specimen,
     locale_playground,
@@ -341,6 +344,13 @@ COLORS: Doc = (
         data_palette,
     ),
     code(_COLOR_DATA),
+    h2("color.palette.title"),
+    p("color.palette.desc"),
+    custom(flet_palette),
+    p("color.palette.desc2"),
+    h2("color.roles.index.title"),
+    p("color.roles.index.desc"),
+    custom(flet_roles),
     h2("color.contrast.title"),
     p("color.contrast.desc"),
     ul(

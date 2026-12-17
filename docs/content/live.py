@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import dataclass
 
 import flet as ft
 
@@ -45,6 +46,468 @@ from ui.core.theme import use_theme
 from ui.core.tokens import ACCENT_ROLES
 
 _MODES: tuple[str, ...] = ("system", "light", "dark")
+
+
+# ---------------------------------------------------------------------------
+# Flet 命名色板：从 ft.Colors 现取，不手抄
+#
+# 352 个常量名手写进页面是一件必然会过期的事（flet 升级加一族颜色，页面不会
+# 报错，只会安静地少一块）。所以这里只写**阅读顺序**，成员全部从枚举里现取：
+#
+# * :func:`palette_families` 按「族 + 明度档」切开调色板；
+# * :func:`role_groups` 按职责切角色色，剩下的名字归到 ``misc``；
+# * 两层加起来必须等于 ``ft.Colors`` 的全部成员 —— 枚举里出现新名字而没归类的
+#   话，它会出现在「其他」里而不是被静默丢掉，``scripts/_docs_palette_logic.py``
+#   还把「一个不少」断言成了一条测试。
+# ---------------------------------------------------------------------------
+
+#: 调色板族的阅读顺序：暖 → 冷 → 紫 → 棕 → 中性，按色相环走一圈。
+#: 顺序只影响阅读，少写一族会落到「其他」分组里。
+_PALETTE_ORDER: tuple[str, ...] = (
+    "RED",
+    "PINK",
+    "PURPLE",
+    "DEEP_PURPLE",
+    "INDIGO",
+    "BLUE",
+    "LIGHT_BLUE",
+    "CYAN",
+    "TEAL",
+    "GREEN",
+    "LIGHT_GREEN",
+    "LIME",
+    "YELLOW",
+    "AMBER",
+    "ORANGE",
+    "DEEP_ORANGE",
+    "BROWN",
+    "GREY",
+    "BLUE_GREY",
+)
+
+#: 角色色的分组：``(键, 前缀)``，按前缀判定而不是逐名枚举 —— 名字里的
+#: ``_CONTAINER`` / ``_FIXED`` 变体跟着自己那一族走，新增变体不会掉队。
+#: 顺序即页面顺序，也是「先看交互、再看表面」的阅读顺序。
+_ROLE_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "accent",
+        (
+            "PRIMARY",
+            "ON_PRIMARY",
+            "SECONDARY",
+            "ON_SECONDARY",
+            "TERTIARY",
+            "ON_TERTIARY",
+        ),
+    ),
+    ("surface", ("SURFACE", "ON_SURFACE")),
+    ("outline", ("OUTLINE",)),
+    ("overlay", ("SCRIM", "SHADOW")),
+    ("error", ("ERROR", "ON_ERROR")),
+    ("inverse", ("INVERSE", "ON_INVERSE")),
+)
+
+#: 不参与配色计算的极值：纯黑 / 纯白（含透明度档）与全透明。
+_BASIC_PREFIXES: tuple[str, ...] = ("BLACK", "WHITE", "TRANSPARENT")
+
+#: 色块几何：**一处定义，组件与单测共用**。
+#:
+#: 尺寸不是审美偏好，是可辨性下限：每族一行要挤下 15 个档位（10 明度 + 5 Accent），
+#: 卡片宽 380 时每格约 22×34；格高 24 时相邻的``400``/``500``在截图里就糊成一条，
+#: 而屏幕上的颜色本来就是拿来“看出来”的，不是拿来数格数的。
+SWATCH_H = 34
+SWATCH_RADIUS = 4
+#: 族色带的最小卡片宽。低于 380 时 15 格会缩到 15px 以下，宁可减列也不缩格。
+FAMILY_MIN_W = 380
+#: 一族最多占几列：2 列时每格 ≈22px，3 列时会回到 ≈13px（就是这次要修的问题）。
+FAMILY_MAX_COLS = 2
+
+
+@dataclass(frozen=True, slots=True)
+class PaletteFamily:
+    """一族调色板：主色 + 明度档 + Accent 档（后两者都已按明度排好）。"""
+
+    name: str
+    steps: tuple[str, ...]
+    accents: tuple[str, ...]
+
+    @property
+    def all(self) -> tuple[str, ...]:
+        """这一族的全部常量名（含主色本身），按页面上的排列顺序。"""
+        return self.steps + self.accents
+
+    @property
+    def ladder(self) -> tuple[str, ...]:
+        """色带上真正画出来的档位：``50–900`` 与 Accent。
+
+        主色（``RED``）不重复画一格 —— 它已经以「族名前的圆点」出现，而
+        ``RED`` 与 ``RED_500`` 在视觉上几乎同色，并排只会让人以为标错了。
+        """
+        return self.steps[1:]
+
+    @property
+    def label(self) -> str:
+        """展示名：``BLUE_GREY`` → ``Blue Grey``（常量名仍是原文，见 tooltip）。"""
+        return self.name.replace("_", " ").title()
+
+
+@dataclass(frozen=True, slots=True)
+class ColorGroup:
+    """一组角色色（按职责分），``names`` 已排成「基色 → 其 on-* → 变体」。"""
+
+    key: str
+    names: tuple[str, ...]
+
+
+def _shade(name: str, family: str) -> tuple[int, int, str] | None:
+    """把 ``YELLOW_500`` 拆成 ``(档类, 序号, 常量名)``；不属于这一族返回 None。
+
+    档类 0 = 明度档（主色是序号 0），1 = Accent 档。前缀必须带下划线才算同一族
+    —— ``BLUE`` 与 ``BLUE_GREY`` 是两个族，``BLUE_GREY_100`` 剩下那段是
+    ``GREY_100`` 而不是数字，会正确地被拒掉。
+    """
+    if name == family:
+        return (0, 0, name)
+    if not name.startswith(family + "_"):
+        return None
+    body = name[len(family) + 1 :]
+    accent = body.startswith("ACCENT")
+    if accent:
+        body = body[len("ACCENT") :].lstrip("_")
+    if body and not body.isdigit():
+        return None
+    return (1 if accent else 0, int(body) if body else 0, name)
+
+
+def palette_families() -> tuple[PaletteFamily, ...]:
+    """按 :data:`_PALETTE_ORDER` 切出调色板族与各自的明度档。
+
+    纯函数：只读 ``ft.Colors`` 的成员名，不进控件树，也不读主题 —— 因此同一版
+    flet 上任何时候都得到同一份结果，页面与测试可以逐字对照。
+    """
+    names = {member.name for member in ft.Colors}
+    families: list[PaletteFamily] = []
+    for family in _PALETTE_ORDER:
+        steps: list[tuple[int, int, str]] = []
+        accents: list[tuple[int, int, str]] = []
+        for name in names:
+            parsed = _shade(name, family)
+            if parsed is None:
+                continue
+            (accents if parsed[0] else steps).append(parsed)
+        if steps:
+            families.append(
+                PaletteFamily(
+                    name=family,
+                    steps=tuple(name for *_, name in sorted(steps)),
+                    accents=tuple(name for *_, name in sorted(accents)),
+                )
+            )
+    return tuple(families)
+
+
+def _role_key(name: str) -> tuple[str, bool, str]:
+    """角色名的阅读序：去掉 ``ON_`` 再比，并把 ``ON_`` 排在它的基色之后。
+
+    于是 ``PRIMARY → ON_PRIMARY → PRIMARY_CONTAINER → ON_PRIMARY_CONTAINER``
+    这种“底 + 压在上面的字”成对排列，比纯字母序好读。
+    """
+    return (name.removeprefix("ON_"), name.startswith("ON_"), name)
+
+
+def role_groups() -> tuple[ColorGroup, ...]:
+    """角色色按职责分组；``ft.Colors`` 里剩下的名字归到 ``misc``，不丢。
+
+    ``misc`` 在正常情况下是空的（flet 1.2 只有调色板、极值色与角色色三类）；
+    它存在是为了让“flet 新增了一类颜色”表现为页面上多一组，而不是少一块。
+    """
+    taken = {name for family in palette_families() for name in family.all}
+    groups: list[ColorGroup] = []
+    for key, prefixes in _ROLE_GROUPS:
+        picked = sorted(
+            (
+                n
+                for n in ft.Colors.__members__
+                if n not in taken and n.startswith(prefixes)
+            ),
+            key=_role_key,
+        )
+        taken.update(picked)
+        groups.append(ColorGroup(key, tuple(picked)))
+    rest = sorted(
+        (
+            n
+            for n in ft.Colors.__members__
+            if n not in taken and not n.startswith(_BASIC_PREFIXES)
+        ),
+        key=_role_key,
+    )
+    if rest:
+        groups.append(ColorGroup("misc", tuple(rest)))
+    return tuple(groups)
+
+
+def basic_names() -> tuple[str, ...]:
+    """极值色：纯黑 / 纯白（含透明度档）与全透明。
+
+    顺序固定为黑族 → 白族 → 透明；族内按**不透明度递增**排，纯黑 / 纯白（100%）
+    排在最后 —— 和调色板的明度档同理，相邻两格在视觉上就相邻。``TRANSPARENT``
+    没有不透明度可言，固定压尾。
+    """
+
+    def key(name: str) -> tuple[int, int]:
+        for rank, prefix in enumerate(_BASIC_PREFIXES):
+            if name.startswith(prefix):
+                tail = name[len(prefix) :].lstrip("_")
+                # 不带数字的那一格就是 100%（纯黑 / 纯白），排在透明度档**之后**
+                # —— 否则「100 → 12 → 87」会画出一个个 V 形，一眼看不出这是刻度。
+                return (rank, int(tail) if tail.isdigit() else 100)
+        return (len(_BASIC_PREFIXES), 100)
+
+    return tuple(
+        sorted(
+            (n for n in ft.Colors.__members__ if n.startswith(_BASIC_PREFIXES)),
+            key=key,
+        )
+    )
+
+
+def basic_groups() -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """极值色按「需要什么底色才看得见」分三组。
+
+    这不是排版洁癖而是可辨性问题：白族的透明度档压在纯白卡片上就是纯白
+    —— 它们本来就是“压在深色表面上的提亮层”（M3 的 overlay 就是 white 12%）。
+    所以白族要单独给一块固定的深底（见 :func:`flet_palette`），这样
+    ``WHITE_10`` 与 ``WHITE_70`` 才看得出深浅，而 ``WHITE`` 本身仍然是白的。
+
+    黑族不需要特殊处理：深色压浅底天然看得出来。
+    """
+    names = basic_names()
+    return (
+        ("black", tuple(n for n in names if n.startswith("BLACK"))),
+        ("white", tuple(n for n in names if n.startswith("WHITE"))),
+        ("none", tuple(n for n in names if n == "TRANSPARENT")),
+    )
+
+
+def _palette_swatch(name: str, *, stretch: bool = True) -> ft.Container:
+    """一格色块：悬停给出常量名，名字不印在色块上（浅色档上根本印不清）。
+
+    ``stretch`` 让色块等分所在行的宽度（族色带用），``False`` 时给方格
+    （极值色那一行用 —— ``wrap`` 行里放 ``expand`` 会撑成无限宽）。两种形态
+    同高、同圆角，同一行摆在一起不会出现高低错落。
+
+    普通函数而不是 ``@ft.component``：这是 300 个色块，每个都注册一次组件会把
+    页面构建开销翻几倍；无状态的东西就该是普通函数。
+    """
+    return ft.Container(
+        expand=1 if stretch else None,
+        width=None if stretch else SWATCH_H,
+        height=SWATCH_H,
+        border_radius=SWATCH_RADIUS,
+        bgcolor=ft.Colors[name],
+        border=ft.Border.all(1, kit.BORDER),
+        tooltip=name,
+    )
+
+
+def _transparent_swatch() -> ft.Container:
+    """``TRANSPARENT`` 那一格：一个小 ∅。
+
+    它压在什么底色上都等于那个底色，所以不能靠“画颜色”表达 —— 画成带斜杠的空格
+    才是通用的“没有颜色”，也不会与 ``WHITE`` 混淆。尺寸与色块一致，工具提示仍是
+    常量名。
+    """
+    return ft.Container(
+        width=SWATCH_H,
+        height=SWATCH_H,
+        border_radius=SWATCH_RADIUS,
+        border=ft.Border.all(1, kit.BORDER),
+        bgcolor=ft.Colors.TRANSPARENT,
+        alignment=ft.Alignment.CENTER,
+        tooltip="TRANSPARENT",
+        content=ft.Icon(ft.Icons.BLOCK, size=16, color=ft.Colors.GREY_400),
+    )
+
+
+def _family_card(family: PaletteFamily) -> ft.Control:
+    """一族一行：族名（含主色圆点）+ 明度档 +（有 Accent 时）竖线分隔的 Accent 档。"""
+    ladder: list[ft.Control] = [_palette_swatch(name) for name in family.ladder]
+    if family.accents:
+        ladder.append(
+            ft.Container(
+                width=1,
+                height=SWATCH_H - 10,
+                bgcolor=kit.BORDER,
+            )
+        )
+        ladder.extend(_palette_swatch(name) for name in family.accents)
+    return ft.Column(
+        spacing=8,
+        controls=[
+            ft.Row(
+                spacing=6,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Container(
+                        width=12,
+                        height=12,
+                        border_radius=3,
+                        bgcolor=ft.Colors[family.name],
+                        border=ft.Border.all(1, kit.BORDER),
+                        tooltip=family.name,
+                    ),
+                    ft.Text(family.label, size=12.5, weight=ft.FontWeight.W_600),
+                    ft.Text(
+                        str(len(family.ladder) + len(family.accents)),
+                        size=11,
+                        color=kit.MUTED,
+                    ),
+                ],
+            ),
+            ft.Row(spacing=3, controls=ladder),
+        ],
+    )
+
+
+@ft.component
+def flet_palette() -> ft.Control:
+    """Flet 全部命名色：19 族调色板 + 极值色 + 角色色，按相近性排成多列。
+
+    色块用常量名取色（``ft.Colors.YELLOW_500``），所以这里的颜色**不跟主题**
+    —— 这正是「绝对色」的定义；要跟随主题请用角色色（见表尾的索引）。
+    """
+    tr = use_t()
+    families = palette_families()
+    groups = dict(basic_groups())
+    blacks = groups["black"]
+    whites = groups["white"]
+    return kit.surface(
+        padding=18,
+        content=ft.Column(
+            spacing=16,
+            controls=[
+                Grid(
+                    min_col_width=FAMILY_MIN_W,
+                    max_cols=FAMILY_MAX_COLS,
+                    controls=[_family_card(family) for family in families],
+                ),
+                kit.hairline(),
+                ft.Column(
+                    spacing=8,
+                    controls=[
+                        ft.Text(
+                            tr("color.palette.basics"),
+                            size=12,
+                            weight=ft.FontWeight.W_600,
+                        ),
+                        ft.Row(
+                            spacing=14,
+                            wrap=True,
+                            run_spacing=10,
+                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[
+                                # 黑族也要专用底：深色主题下纯黑档压在近黑的卡片上
+                                # 同样分不出来。两块底都是固定绝对色 —— 它们是
+                                # “背景布”，不是主题表面。
+                                ft.Container(
+                                    padding=6,
+                                    border_radius=SWATCH_RADIUS + 2,
+                                    bgcolor=ft.Colors.GREY_100,
+                                    content=ft.Row(
+                                        spacing=6,
+                                        tight=True,
+                                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                        controls=[
+                                            _palette_swatch(name, stretch=False)
+                                            for name in blacks
+                                        ],
+                                    ),
+                                ),
+                                # 白族的透明度档必须压在深底上才看得见（见 basic_groups）；
+                                # 这块深底是**固定**绝对色，不是主题表面 —— 就像拍白底商品
+                                # 要换深色背景布，跟明暗主题无关。
+                                ft.Container(
+                                    padding=6,
+                                    border_radius=SWATCH_RADIUS + 2,
+                                    bgcolor=ft.Colors.GREY_800,
+                                    content=ft.Row(
+                                        spacing=6,
+                                        tight=True,
+                                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                        controls=[
+                                            *(
+                                                _palette_swatch(name, stretch=False)
+                                                for name in whites
+                                            ),
+                                            _transparent_swatch(),
+                                        ],
+                                    ),
+                                ),
+                            ],
+                        ),
+                    ],
+                ),
+            ],
+        ),
+    )
+
+
+@ft.component
+def flet_roles() -> ft.Control:
+    """角色色全表：每格是「色片 + 常量名」，色片随主题走。"""
+    use_theme()
+    tr = use_t()
+    blocks: list[ft.Control] = []
+    for group in role_groups():
+        if not group.names:
+            continue
+        blocks.append(
+            ft.Column(
+                spacing=8,
+                controls=[
+                    ft.Text(
+                        tr(f"color.roles.group.{group.key}"),
+                        size=11.5,
+                        color=kit.MUTED,
+                    ),
+                    ft.Row(
+                        spacing=8,
+                        wrap=True,
+                        run_spacing=8,
+                        controls=[
+                            ft.Container(
+                                padding=ft.Padding.symmetric(horizontal=9, vertical=5),
+                                border_radius=7,
+                                border=ft.Border.all(1, kit.BORDER),
+                                content=ft.Row(
+                                    spacing=8,
+                                    tight=True,
+                                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                    controls=[
+                                        ft.Container(
+                                            width=18,
+                                            height=18,
+                                            border_radius=4,
+                                            bgcolor=ft.Colors[name],
+                                            border=ft.Border.all(1, kit.BORDER),
+                                        ),
+                                        ft.Text(
+                                            name,
+                                            size=11.5,
+                                            color=ft.Colors.ON_SURFACE,
+                                        ),
+                                    ],
+                                ),
+                            )
+                            for name in group.names
+                        ],
+                    ),
+                ],
+            )
+        )
+    return kit.surface(padding=18, content=ft.Column(spacing=14, controls=blocks))
 
 
 def _pill(label: str, *, active: bool, on_click) -> ft.Control:
@@ -327,9 +790,7 @@ def color_role_playground() -> ft.Control:
                 ),
             )
             if on_fill
-            else ft.Text(
-                "Aa", size=20, weight=ft.FontWeight.W_600, color=fg
-            )
+            else ft.Text("Aa", size=20, weight=ft.FontWeight.W_600, color=fg)
         )
         tiles.append(
             ft.Container(
@@ -373,7 +834,7 @@ def color_role_playground() -> ft.Control:
                 ),
                 Grid(min_col_width=116, max_cols=4, controls=tiles),
                 ft.Text(
-                    f"accent_*(\"{selected}\")",
+                    f'accent_*("{selected}")',
                     size=11,
                     color=kit.MUTED,
                     selectable=True,
@@ -700,11 +1161,18 @@ def text_components() -> ft.Control:
 
 __all__ = [
     "accent_playground",
+    "basic_groups",
+    "basic_names",
+    "color_role_playground",
     "data_palette",
+    "flet_palette",
+    "flet_roles",
     "font_specimen",
     "heading_specimen",
     "locale_playground",
+    "palette_families",
     "rhythm_scale",
+    "role_groups",
     "semantic_palette",
     "state_layers",
     "text_components",

@@ -2440,6 +2440,57 @@ M |= {
     "demo.menu.audit": ("审计日志", "稽核日誌", "Audit log"),
 }
 
+# ---------------------------------------------------------------- 命名色板
+M |= {
+    "color.palette.title": ("Flet 命名色板", "Flet 命名色盤", "Flet named palette"),
+    "color.palette.desc": (
+        "ft.Colors 里除了角色色，还有 19 族 Material 调色板：每族一个主色、10 级明度"
+        "（50–900），多数另有 4 个 Accent 档。按族排列而不是按字母排，一眼就能看出这一族"
+        "有没有你要的深浅。",
+        "ft.Colors 裡除了角色色，還有 19 族 Material 調色盤：每族一個主色、10 級明度"
+        "（50–900），多數另有 4 個 Accent 檔。按族排列而不是按字母排，一眼就能看出這一族"
+        "有沒有你要的深淺。",
+        "Beyond the role colors, ft.Colors ships 19 Material palette families: a base plus ten "
+        "lightness steps (50-900) and, for most of them, four accent steps. Grouped by family "
+        "instead of alphabetically, you can see at a glance whether a family has the shade you need.",
+    ),
+    "color.palette.desc2": (
+        "族名前的圆点就是这一族的主色（悬停看常量名）；色带从 50 到 900 由浅到深，"
+        "竖线右侧是 Accent 档。它们是绝对色，切明暗不会变；要跟随主题请用下面的角色色。",
+        "族名前的圓點就是這一族的主色（懸停看常數名）；色帶從 50 到 900 由淺到深，"
+        "豎線右側是 Accent 檔。它們是絕對色，切明暗不會變；要跟隨主題請用下面的角色色。",
+        "The dot before each name is that family's base color (hover for the constant); the band "
+        "runs 50 to 900, light to dark, with the accent steps right of the divider. These are "
+        "absolute colors and do not follow the theme; use the role colors below when they should.",
+    ),
+    "color.roles.group.accent": (
+        "主 · 次 · 第三（含 container 与 fixed）",
+        "主 · 次 · 第三（含 container 與 fixed）",
+        "Primary, secondary, tertiary (containers and fixed)",
+    ),
+    "color.roles.group.surface": ("表面", "表面", "Surfaces"),
+    "color.roles.group.outline": ("边框", "邊框", "Outlines"),
+    "color.roles.group.overlay": ("遮罩与阴影", "遮罩與陰影", "Scrim and shadow"),
+    "color.roles.group.error": ("错误", "錯誤", "Error"),
+    "color.roles.group.inverse": ("反色", "反色", "Inverse"),
+    "color.roles.group.misc": ("其他", "其他", "Other"),
+    "color.roles.index.title": ("角色色全表", "角色色全表", "Every role color"),
+    "color.roles.index.desc": (
+        "角色色只写职责、不写色值：Flutter 按当前主题解析，同一个 PRIMARY 在明暗下是两个色。"
+        "下表按职责归类 ft.Colors 的全部角色，色片随主题实时变化。",
+        "角色色只寫職責、不寫色值：Flutter 依目前主題解析，同一個 PRIMARY 在明暗下是兩個色。"
+        "下表按職責歸類 ft.Colors 的全部角色，色片隨主題即時變化。",
+        "A role color names a duty, not a value: Flutter resolves it against the active theme, so "
+        "one PRIMARY is two different colors in light and dark. The index below groups every role "
+        "in ft.Colors by duty, and the swatches follow the theme live.",
+    ),
+    "color.palette.basics": (
+        "极值色 · 纯黑 / 纯白（含透明度档）/ 全透明",
+        "極值色 · 純黑 / 純白（含透明度檔）/ 全透明",
+        "Extremes · black and white (with opacity steps) and transparent",
+    ),
+}
+
 #: 数组型文案（模板按顺序取 ``key.0`` / ``key.1`` …）
 L: dict[str, tuple[list[str], list[str], list[str]]] = {
     "demo.options": (
