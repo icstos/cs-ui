@@ -36,3 +36,4 @@ wheels/
 # --- END: template .gitignore  ---
 src/ui_mcp/data/api.json
 src/ui_mcp/data/docs.json
+.loomy*

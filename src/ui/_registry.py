@@ -13,6 +13,7 @@ from __future__ import annotations
 #: 名字 → 子模块；``getattr(importlib.import_module(模块), 名字)`` 即为该导出
 COMPONENT_MODULES: dict[str, str] = {
     "ACCENT_ROLES": "ui.core",
+    "AdvancedTabs": "ui.layout",
     "AlertDialog": "ui.feedback",
     "AppBar": "ui.navigation",
     "AreaChart": "ui.chart",
@@ -202,6 +203,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "Tab": "ui.layout",
     "TabBar": "ui.layout",
     "TabBarView": "ui.layout",
+    "TabItem": "ui.layout",
     "Table": "ui.layout",
     "TableState": "ui.layout",
     "Tabs": "ui.layout",

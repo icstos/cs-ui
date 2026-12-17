@@ -127,6 +127,7 @@ GROUPS: Final[tuple[Category, ...]] = (
         ("step", "Step 步骤条", "ui.layout.step"),
         ("table", "Table 表格", "ui.layout.table"),
         ("tabs", "Tabs 标签页", "ui.layout.tabs"),
+        ("advanced_tabs", "AdvancedTabs 高级标签页", "ui.layout.advanced_tabs"),
         ("page_layout", "PageLayout 页面布局", "ui.layout.page"),
     ),
     _make(
