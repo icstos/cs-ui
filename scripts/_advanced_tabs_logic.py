@@ -37,7 +37,15 @@ from ui.layout._tab_logic import (  # noqa: E402
     reposition_for_pin,
     reveal_scroll,
 )
-from ui.layout.advanced_tabs import AdvancedTabs, TabItem  # noqa: E402
+from ui.layout.advanced_tabs import (  # noqa: E402
+    MENU_HEIGHT,
+    MENU_ITEM_HEIGHT,
+    MENU_PAD,
+    MENU_SEP_HEIGHT,
+    AdvancedTabs,
+    TabItem,
+    TabMenuItem,
+)
 
 _fails: list[str] = []
 _passed = 0
@@ -496,6 +504,82 @@ check(
     "set_tabs 整体替换",
     ([i.key for i in tabs.items], tabs.active_key),
     (["x", "y"], "y"),
+)
+
+section("密度与逐项宽度（tab_height / TabItem.width）")
+dense = make_tabs(tab_height=32)
+check("紧凑：栏总高 = 标签高 + 1px 底线", dense._strip_height, 33)
+check("紧凑：箭头 / 新建命中盒跟着收", dense._button_height, 28)
+check("紧凑：关闭盒不超标签高（24 保持）", dense._close_box, 24)
+check("紧凑：分隔线仍居中于 32 高", dense._divider_height, 24)
+regular = make_tabs()
+check("常规：栏总高 45（44 + 1px 底线）", regular._strip_height, 45)
+check(
+    "常规：按钮 / 关闭盒与改前一致",
+    (regular._button_height, regular._close_box),
+    (36, 24),
+)
+wide = make_tabs(
+    tabs=[TabItem("双名", key="d", width=260), TabItem("甲", key="a")], tab_width=180
+)
+check("TabItem.width 覆盖固定宽", wide._width_of(wide.items[0]), 260.0)
+check("未覆盖的标签仍按 tab_width", wide._width_of(wide.items[1]), 180.0)
+check(
+    "布局按各自宽度排（pad 4 + 260 + gap 2）",
+    wide._layout().positions["a"],
+    4.0 + 260 + 2,
+)
+check("总宽含覆盖宽度", wide._layout().total_width, 4 + 260 + 2 + 180 + 4)
+
+section("仅标签栏（content_height=None）")
+strip_only = make_tabs(content_height=None)
+check(
+    "content_height=None 时不构建内容区",
+    strip_only._build_body(lambda k, **kw: k),
+    None,
+)
+with_body = make_tabs(content_height=140)
+check(
+    "有内容区时仍构建面板容器",
+    type(with_body._build_body(lambda k, **kw: k)).__name__,
+    "Container",
+)
+
+section("自定义右键菜单（menu_items）")
+fired: list[str] = []
+custom = make_tabs(
+    tabs=[TabItem("甲", key="a"), TabItem("乙", key="b")],
+    menu_items=lambda item, index: [
+        TabMenuItem("复制路径", on_click=lambda: fired.append(f"copy:{item.key}")),
+        None,
+        TabMenuItem("删除", disabled=True),
+    ],
+)
+custom._open_menu("a", SimpleNamespace(global_position=SimpleNamespace(x=10, y=10)))
+panel, height = custom._build_menu(0, lambda key, **kw: key)
+rows = panel.content.controls
+check("自定义菜单行数（含分隔线）", len(rows), 3)
+check(
+    "自定义菜单高度按行算（上下留白 + 2 行 + 1 分隔）",
+    height,
+    2 * MENU_PAD + 2 * MENU_ITEM_HEIGHT + MENU_SEP_HEIGHT,
+)
+check("可用项挂了点击回调", rows[0].on_click is not None, True)
+check("禁用项没有点击回调", rows[2].on_click is None, True)
+rows[0].on_click(None)
+check("点击后执行条目回调", fired, ["copy:a"])
+check("点击后菜单收起", (custom._menu_open, custom._menu_key), (False, None))
+plain = make_tabs(tabs=[TabItem("甲", key="a"), TabItem("乙", key="b")])
+panel_d, height_d = plain._build_menu(0, lambda key, **kw: key)
+check(
+    "未给 menu_items 仍是内置五项 + 1 分隔",
+    (len(panel_d.content.controls), height_d),
+    (6, MENU_HEIGHT),
+)
+check(
+    "未给 menu_items 时菜单项仍走内置动作（工具条关闭右侧可用）",
+    panel_d.content.controls[2].on_click is not None,
+    True,
 )
 
 # ---------------------------------------------------------------------------

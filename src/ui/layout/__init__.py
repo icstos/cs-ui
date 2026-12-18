@@ -16,6 +16,7 @@ lazy_exports(
         "Expander": ".expander",
         "AdvancedTabs": ".advanced_tabs",
         "TabItem": ".advanced_tabs",
+        "TabMenuItem": ".advanced_tabs",
         "FormRow": ".form_row",
         "GridView": ".grid_view",
         "Grid": ".grid",

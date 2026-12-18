@@ -204,6 +204,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "TabBar": "ui.layout",
     "TabBarView": "ui.layout",
     "TabItem": "ui.layout",
+    "TabMenuItem": "ui.layout",
     "Table": "ui.layout",
     "TableState": "ui.layout",
     "Tabs": "ui.layout",

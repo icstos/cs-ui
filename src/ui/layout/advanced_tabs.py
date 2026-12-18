@@ -95,7 +95,7 @@ __all__ = ["AdvancedTabs", "TabItem"]
 # ---------------------------------------------------------------------------
 # 尺寸（全部走 2px / 4px 步进，改一处即可整体调密度）
 # ---------------------------------------------------------------------------
-TAB_HEIGHT = 44  # 标签栏与单个标签的高度
+TAB_HEIGHT = 44  # 标签本体高度（标签栏总高 = 本值 + 1px 底边线，边线不占标签高度）
 TAB_WIDTH = 180  # 普通标签固定宽度
 PINNED_WIDTH = 40  # 固定标签（仅图标）宽度
 PINNED_CLOSABLE_WIDTH = 64  # 固定标签开启关闭按钮时让出 × 的位置
@@ -183,6 +183,9 @@ class TabItem:
         audible: 是否显示声音图标（表示这个标签正在发声）。点图标可切换静音。
         tooltip: 悬停提示；固定的标签没给时自动取 ``title``。
         data: 业务载荷，组件原样不碰。
+        width: 这个标签的宽度覆盖（``None`` 跟随 ``tab_width`` / 固定区规则）。
+            给个别标题更长的标签加宽用 —— 例如「左 ⟷ 右」双文件名，同一栏里
+            普通标签 180、它 260，拖拽指示线与溢出布局照常按各自宽度算。
     """
 
     title: str
@@ -201,6 +204,27 @@ class TabItem:
     audible: bool = False
     tooltip: str = ""
     data: Any = None
+    width: float | None = None
+
+
+@dataclass
+class TabMenuItem:
+    """自定义右键菜单里的一项（配合 :attr:`AdvancedTabs.menu_items`）。
+
+    Args:
+        label: 菜单文字。
+        on_click: 点击回调（菜单先收起，再执行）。
+        icon: 左侧图标；``None`` 时该项不占图标位（文字左对齐）。
+        disabled: 置灰不可点。
+
+    ``menu_items`` 返回的序列里放 ``None`` 表示一条分隔线；首尾与连续的分隔线
+    按原样保留，由调用方自己整理菜单结构。
+    """
+
+    label: str
+    on_click: Callable[[], None] | None = None
+    icon: ft.IconData | None = None
+    disabled: bool = False
 
 
 def _clamp_index(index: int, count: int) -> int:
@@ -262,7 +286,12 @@ class AdvancedTabs:
         tabs: :class:`TabItem` 列表。组件持有副本；固定项自动排到最左。
         selected_index: 初始选中下标（按最终显示顺序，从 0 数）。
         content_height: 内容区高度，默认 180；卡片里请显式给具体值。
+            **``None`` = 只画标签栏**（不渲染内容区）—— 内容在别处、由调用方
+            按选中项自己排布的场合（如编辑器的标签栏：下方是整片编辑器）。
         tab_width: 普通标签固定宽度，默认 180。
+        tab_height: 标签本体高度，默认 44；标签栏总高 = 本值 + 1px 底边线。
+            紧凑界面（与应用其它顶栏同高）可显式给更小的值，例如 32：箭头 /
+            「+」/ 关闭按钮的命中盒跟着收，图标与字号不变。
         pinned_width: 固定标签（仅图标）宽度，默认 40。
         pinned_closable: 固定标签是否默认显示关闭按钮，默认 False。
         content_padding: 内容区内边距，默认 16。
@@ -273,12 +302,17 @@ class AdvancedTabs:
         on_new_tab: 点击「+」或双击标签栏空白处回调；为 ``None`` 时不画「+」。
         on_pin_change: 固定状态变化回调 ``(item, pinned)``。
         on_mute_change: 静音状态变化回调 ``(item, muted)``。
+        menu_items: 自定义右键菜单：``(item, index) -> [TabMenuItem | None, ...]``
+            （``None`` 项 = 分隔线）。给了就**整份替换**内置五项（关闭当前 /
+            其他 / 右侧 / 左侧 / 固定），由调用方全权决定菜单内容与顺序；为
+            ``None`` 时用内置菜单。菜单在每次打开时现调，产物只用于这一次弹出。
     """
 
     tabs: Sequence[TabItem] = field(default_factory=list)
     selected_index: int = 0
-    content_height: int = DEFAULT_CONTENT_HEIGHT
+    content_height: int | None = DEFAULT_CONTENT_HEIGHT
     tab_width: int = TAB_WIDTH
+    tab_height: int = TAB_HEIGHT
     pinned_width: int = PINNED_WIDTH
     pinned_closable: bool = False
     content_padding: int = SPACE["4"]
@@ -289,6 +323,9 @@ class AdvancedTabs:
     on_new_tab: Callable[[], None] | None = None
     on_pin_change: Callable[[TabItem, bool], None] | None = None
     on_mute_change: Callable[[TabItem, bool], None] | None = None
+    menu_items: (
+        Callable[[TabItem, int], Sequence["TabMenuItem | None"]] | None
+    ) = None
 
     # ---- 运行期状态（下划线字段不会自动 notify，改完统一 notify 一次）------
     _uid: str = field(default_factory=lambda: uuid4().hex, init=False, repr=False)
@@ -529,6 +566,8 @@ class AdvancedTabs:
         return {item.key for item in self._items if item.pinned}
 
     def _width_of(self, item: TabItem) -> float:
+        if item.width is not None:
+            return float(item.width)
         return item_width(
             pinned=item.pinned,
             closable=self._closable(item),
@@ -537,6 +576,26 @@ class AdvancedTabs:
             pinned_closable_width=PINNED_CLOSABLE_WIDTH
             + (self.pinned_width - PINNED_WIDTH),
         )
+
+    @property
+    def _strip_height(self) -> int:
+        """标签栏总高 = 标签本体高 + 1px 底边线（边线外挂，不占标签高度）。"""
+        return self.tab_height + 1
+
+    @property
+    def _button_height(self) -> int:
+        """箭头 / 「+」的命中高度：常规 36；紧凑密度下跟着标签高度收。"""
+        return min(BUTTON_HEIGHT, max(8, self.tab_height - 4))
+
+    @property
+    def _close_box(self) -> int:
+        """关闭 / 静音小按钮的命中盒：常规 24；紧凑密度下跟着标签高度收。"""
+        return min(CLOSE_BUTTON, max(12, self.tab_height - 8))
+
+    @property
+    def _divider_height(self) -> int:
+        """固定区 / 普通区之间分隔线的高度：常规 24；紧凑密度下跟着收。"""
+        return min(DIVIDER_HEIGHT, max(8, self.tab_height - 8))
 
     def _layout(self):
         widths = {item.key: self._width_of(item) for item in self._items}
@@ -760,7 +819,9 @@ class AdvancedTabs:
         if not closed:
             self.notify()
 
-    def _menu_origin(self, page: ft.Page) -> tuple[float, float]:
+    def _menu_origin(
+        self, page: ft.Page, height: float = MENU_HEIGHT
+    ) -> tuple[float, float]:
         page_width = float(getattr(page, "width", 0) or 0)
         page_height = float(getattr(page, "height", 0) or 0)
         return clamp_menu_position(
@@ -769,22 +830,37 @@ class AdvancedTabs:
             page_width,
             page_height,
             MENU_WIDTH,
-            MENU_HEIGHT,
+            height,
             MENU_MARGIN,
         )
 
     # ==================================================================
     # 渲染：外壳 / 标签栏 / 内容
     # ==================================================================
+    @ft.memo
     @ft.component
     def ui(self) -> ft.Control:
-        """构建高级标签页。"""
+        """构建高级标签页。
+
+        ``@ft.memo``：父组件重渲染（与标签无关的 App 状态变化）时 props 仍是
+        同一个 ``self``，跳过整棵标签栏重建；组件状态变化走 observable →
+        ``is_dirty`` → 照常重渲染（memo 只拦「父级重跑」这一条路径）。
+        """
         tr = use_t()
         page = ft.context.page
         menu_show = bool(self._menu_open and self._menu_key is not None)
-        menu_left, menu_top = self._menu_origin(page) if menu_show else (0.0, 0.0)
-        # 菜单只在展开时才构建：右键菜单关闭是常态，收起着不该每帧重造五行菜单。
-        menu_content = self._build_menu(tr) if menu_show else ft.Container()
+        menu_content: ft.Control = ft.Container()
+        menu_height = MENU_HEIGHT
+        if menu_show:
+            menu_index = self._index_of(self._menu_key)
+            if menu_index >= 0:
+                # 菜单只在展开时才构建：右键菜单关闭是常态，收起着不该每帧重造。
+                menu_content, menu_height = self._build_menu(menu_index, tr)
+            else:
+                menu_show = False
+        menu_left, menu_top = (
+            self._menu_origin(page, menu_height) if menu_show else (0.0, 0.0)
+        )
         use_float_layer(
             page=page,
             visible=menu_show,
@@ -793,6 +869,9 @@ class AdvancedTabs:
             content=menu_content,
             on_dismiss=self._close_menu,
         )
+        if self.content_height is None:
+            # 仅标签栏模式：不画内容区，也不套内容卡片的圆角外框 —— 内容归调用方。
+            return self._build_strip(tr, width=self.width)
         return ft.Container(
             width=self.width,
             bgcolor=ft.Colors.SURFACE,
@@ -806,7 +885,7 @@ class AdvancedTabs:
             ),
         )
 
-    def _build_strip(self, tr: Any) -> ft.Control:
+    def _build_strip(self, tr: Any, width: float | None = None) -> ft.Control:
         layout = self._layout()
         overflow = self._viewport_w > 0 and layout.total_width > self._viewport_w + 0.5
         max_scroll = max(0.0, layout.total_width - self._viewport_w)
@@ -821,7 +900,11 @@ class AdvancedTabs:
         if self.on_new_tab is not None:
             controls.append(self._new_button(tr))
         return ft.Container(
-            height=TAB_HEIGHT,
+            width=width,
+            # 栏高 = 标签本体高 + 1px 底边线：Container 的边框会占掉内容盒，
+            # 多加这 1px，行内容才拿得到完整的 tab_height（标签底边与栏底线
+            # 精确对齐、不溢出 1px）。
+            height=self._strip_height,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border=_STRIP_BORDER,
             content=ft.Row(
@@ -853,13 +936,14 @@ class AdvancedTabs:
             )
         children: list[ft.Control] = [blank]
         if layout.divider_x is not None:
-            top = (TAB_HEIGHT - DIVIDER_HEIGHT) // 2
+            divider_h = self._divider_height
+            top = (self.tab_height - divider_h) // 2
             children.append(
                 ft.Container(
                     left=layout.divider_x - self._scroll,
                     top=top,
                     width=1,
-                    height=DIVIDER_HEIGHT,
+                    height=divider_h,
                     bgcolor=ft.Colors.OUTLINE_VARIANT,
                     animate_position=ANIM_POSITION,
                 )
@@ -872,21 +956,21 @@ class AdvancedTabs:
                     left=layout.positions[item.key] - self._scroll,
                     top=0,
                     width=width,
-                    height=TAB_HEIGHT,
+                    height=self.tab_height,
                     animate_position=ANIM_POSITION,
                     content=self._drag_zone(item, width, tr),
                 )
             )
         return ft.Container(
             expand=True,
-            height=TAB_HEIGHT,
+            height=self.tab_height,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
             on_size_change=self._on_viewport_resize,
             size_change_interval=0,
             content=ft.GestureDetector(
                 on_scroll=self._on_wheel,
                 content=ft.Stack(
-                    height=TAB_HEIGHT,
+                    height=self.tab_height,
                     clip_behavior=ft.ClipBehavior.HARD_EDGE,
                     controls=children,
                 ),
@@ -926,7 +1010,7 @@ class AdvancedTabs:
     def _drag_placeholder(self, width: float) -> ft.Control:
         return ft.Container(
             width=width,
-            height=TAB_HEIGHT,
+            height=self.tab_height,
             bgcolor=selected_layer("subtle"),
             border=_PLACEHOLDER_BORDER,
             border_radius=TOP_ROUND,
@@ -935,7 +1019,7 @@ class AdvancedTabs:
     def _drag_feedback(self, item: TabItem, width: float, tr: Any) -> ft.Control:
         return ft.Container(
             width=width,
-            height=TAB_HEIGHT,
+            height=self.tab_height,
             opacity=0.68,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
             border=_FEEDBACK_BORDER,
@@ -1020,7 +1104,7 @@ class AdvancedTabs:
             controls.append(
                 ft.Container(
                     width=3,
-                    height=TAB_HEIGHT,
+                    height=self.tab_height,
                     left=0,
                     top=0,
                     bgcolor=ft.Colors.PRIMARY,
@@ -1031,7 +1115,7 @@ class AdvancedTabs:
             controls.append(
                 ft.Container(
                     width=3,
-                    height=TAB_HEIGHT,
+                    height=self.tab_height,
                     left=width - 3,
                     top=0,
                     bgcolor=ft.Colors.PRIMARY,
@@ -1040,7 +1124,7 @@ class AdvancedTabs:
             )
         return ft.Stack(
             width=width,
-            height=TAB_HEIGHT,
+            height=self.tab_height,
             clip_behavior=ft.ClipBehavior.NONE,
             controls=controls,
         )
@@ -1085,7 +1169,7 @@ class AdvancedTabs:
             padding = _TAB_PADDING
         return ft.Container(
             width=width,
-            height=TAB_HEIGHT,
+            height=self.tab_height,
             bgcolor=bgcolor,
             border=face_border,
             border_radius=TOP_ROUND,
@@ -1213,7 +1297,7 @@ class AdvancedTabs:
             if (hovered or tab_hovered or active)
             else ft.Colors.ON_SURFACE_VARIANT
         )
-        size = CLOSE_BUTTON - 4 if compact else CLOSE_BUTTON
+        size = self._close_box - 4 if compact else self._close_box
         return ft.Container(
             width=size,
             height=size,
@@ -1244,8 +1328,8 @@ class AdvancedTabs:
         icon = ft.Icons.VOLUME_OFF if item.is_muted else ft.Icons.VOLUME_UP
         tip = tr("ui.tabs.unmute") if item.is_muted else tr("ui.tabs.mute")
         return ft.Container(
-            width=CLOSE_BUTTON,
-            height=CLOSE_BUTTON,
+            width=self._close_box,
+            height=self._close_box,
             border_radius=ft.BorderRadius.all(RADIUS["full"]),
             alignment=ft.Alignment.CENTER,
             bgcolor=state_layer("hover") if hovered else None,
@@ -1272,7 +1356,7 @@ class AdvancedTabs:
         )
         return ft.Container(
             width=ARROW_WIDTH,
-            height=BUTTON_HEIGHT,
+            height=self._button_height,
             border_radius=ft.BorderRadius.all(RADIUS["md"]),
             alignment=ft.Alignment.CENTER,
             bgcolor=state_layer("hover") if hovered else None,
@@ -1292,7 +1376,7 @@ class AdvancedTabs:
         hovered = self._hover == token
         return ft.Container(
             width=NEW_BUTTON_WIDTH,
-            height=BUTTON_HEIGHT,
+            height=self._button_height,
             margin=ft.Margin.symmetric(horizontal=4),
             border_radius=ft.BorderRadius.all(RADIUS["md"]),
             alignment=ft.Alignment.CENTER,
@@ -1311,7 +1395,9 @@ class AdvancedTabs:
         )
 
     # ---- 内容区 ---------------------------------------------------------
-    def _build_body(self, tr: Any) -> ft.Control:
+    def _build_body(self, tr: Any) -> ft.Control | None:
+        if self.content_height is None:
+            return None  # 仅标签栏模式：内容区不归本组件管
         if not self._items:
             return ft.Container(
                 height=self.content_height,
@@ -1348,57 +1434,77 @@ class AdvancedTabs:
         )
 
     # ---- 右键菜单 -------------------------------------------------------
-    def _build_menu(self, tr: Any) -> ft.Control:
-        if self._menu_key is None:
-            return ft.Container()
-        index = self._index_of(self._menu_key)
-        if index < 0:
-            return ft.Container()
+    def _build_menu(self, index: int, tr: Any) -> tuple[ft.Control, float]:
+        """右键菜单：返回 ``(浮层内容, 菜单高度)``。高度用来把菜单夹在视口内。
+
+        给了 ``menu_items`` → 整份用调用方给的条目（``None`` = 分隔线）；
+        否则是内置五项（关闭当前 / 其他 / 右侧 / 左侧 / 固定），禁用态自动推导。
+        """
         item = self._items[index]
+        if self.menu_items is not None:
+            rows: list[ft.Control] = []
+            height = 2 * MENU_PAD
+            for entry in self.menu_items(replace(item), index):
+                if entry is None:
+                    rows.append(self._menu_separator())
+                    height += MENU_SEP_HEIGHT
+                    continue
+                rows.append(
+                    self._menu_row(
+                        entry.label,
+                        entry.icon,
+                        entry.disabled,
+                        lambda _e, it=entry: self._menu_item_click(it),
+                    )
+                )
+                height += MENU_ITEM_HEIGHT
+            return self._menu_panel(rows), height
         state = menu_state(self._keys(), index, self._closable_keys())
-        disabled = {
-            "close": state.close,
-            "close_others": state.close_others,
-            "close_right": state.close_right,
-            "close_left": state.close_left,
-            "pin": state.pin,
-        }
-        rows: list[ft.Control] = [
+        rows = [
             self._menu_row(
-                "close", tr("ui.tabs.close"), ft.Icons.CLOSE, disabled["close"]
+                tr("ui.tabs.close"),
+                ft.Icons.CLOSE,
+                state.close,
+                lambda _e: self._menu_action("close"),
             ),
             self._menu_row(
-                "close_others",
                 tr("ui.tabs.close_others"),
                 ft.Icons.DESELECT,
-                disabled["close_others"],
+                state.close_others,
+                lambda _e: self._menu_action("close_others"),
             ),
             self._menu_row(
-                "close_right",
                 tr("ui.tabs.close_right"),
                 ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT,
-                disabled["close_right"],
+                state.close_right,
+                lambda _e: self._menu_action("close_right"),
             ),
             self._menu_row(
-                "close_left",
                 tr("ui.tabs.close_left"),
                 ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT,
-                disabled["close_left"],
+                state.close_left,
+                lambda _e: self._menu_action("close_left"),
             ),
-            ft.Divider(
-                height=MENU_SEP_HEIGHT,
-                thickness=1,
-                color=ft.Colors.OUTLINE_VARIANT,
-                leading_indent=8,
-                trailing_indent=8,
-            ),
+            self._menu_separator(),
             self._menu_row(
-                "pin",
                 tr("ui.tabs.unpin") if item.pinned else tr("ui.tabs.pin"),
                 ft.Icons.PUSH_PIN if item.pinned else ft.Icons.PUSH_PIN_OUTLINED,
-                disabled["pin"],
+                state.pin,
+                lambda _e: self._menu_action("pin"),
             ),
         ]
+        return self._menu_panel(rows), MENU_HEIGHT
+
+    def _menu_item_click(self, entry: TabMenuItem) -> None:
+        """自定义菜单项点击：先收起菜单（一次通知），再执行条目回调。"""
+        self._menu_open = False
+        self._menu_key = None
+        self.notify()
+        if entry.on_click is not None:
+            entry.on_click()
+
+    def _menu_panel(self, rows: list[ft.Control]) -> ft.Control:
+        """菜单外壳：浮在页面上的小卡片（底色 + 发丝边 + 3 档阴影）。"""
         return ft.Container(
             width=MENU_WIDTH,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
@@ -1409,15 +1515,27 @@ class AdvancedTabs:
             content=ft.Column(spacing=0, tight=True, controls=rows),
         )
 
+    def _menu_separator(self) -> ft.Control:
+        return ft.Divider(
+            height=MENU_SEP_HEIGHT,
+            thickness=1,
+            color=ft.Colors.OUTLINE_VARIANT,
+            leading_indent=8,
+            trailing_indent=8,
+        )
+
     def _menu_row(
         self,
-        action: str,
         label: str,
-        icon: ft.IconData,
+        icon: ft.IconData | None,
         disabled: bool,
+        on_click: Callable[[Any], None],
     ) -> ft.Control:
         fg = disabled_layer() if disabled else ft.Colors.ON_SURFACE
         icon_fg = disabled_layer() if disabled else ft.Colors.ON_SURFACE_VARIANT
+        lead: list[ft.Control] = []
+        if icon is not None:
+            lead.append(ft.Icon(icon, size=BUTTON_ICON, color=icon_fg))
         return ft.Container(
             width=MENU_WIDTH - 8,
             height=MENU_ITEM_HEIGHT,
@@ -1425,14 +1543,12 @@ class AdvancedTabs:
             padding=ft.Padding.symmetric(horizontal=8),
             ink=not disabled,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
-            on_click=(
-                None if disabled else (lambda _e, a=action: self._menu_action(a))
-            ),
+            on_click=None if disabled else on_click,
             content=ft.Row(
                 spacing=SPACE["2"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Icon(icon, size=BUTTON_ICON, color=icon_fg),
+                    *lead,
                     ft.Text(
                         label,
                         size=FONT_SIZE["body"],
@@ -1775,6 +1891,68 @@ def _overflow_demo() -> ft.Control:
     )
 
 
+@ft.component
+def _strip_demo() -> ft.Control:
+    """仅标签栏：``content_height=None``，内容区由调用方自己排布。"""
+    message, set_message = ft.use_state(
+        "content_height=None：只有标签栏；宽度按项覆盖；右键菜单由调用方给出。"
+    )
+
+    def build() -> AdvancedTabs:
+        return AdvancedTabs(
+            width=760,
+            tab_height=32,  # 与应用其它顶栏同高
+            content_height=None,  # 只画标签栏：不渲染内容区
+            tabs=[
+                TabItem("说明.md", key="readme"),
+                TabItem(
+                    "旧版 ⟷ 新版.md",
+                    key="diff",
+                    width=260,  # 个别标签加宽
+                    icon=ft.Icons.COMPARE_ARROWS,
+                ),
+            ],
+            selected_index=0,
+            menu_items=lambda item, index: [
+                TabMenuItem(
+                    "复制路径",
+                    icon=ft.Icons.CONTENT_COPY,
+                    on_click=lambda: set_message(f"复制路径：{item.title}"),
+                ),
+                None,  # 分隔线
+                TabMenuItem(
+                    "删除",
+                    icon=ft.Icons.DELETE_OUTLINE,
+                    disabled=item.key == "readme",
+                    on_click=lambda: set_message(f"删除：{item.title}"),
+                ),
+            ],
+            on_change=lambda index: set_message(f"当前选中下标：{index}"),
+            on_new_tab=lambda: set_message("新建标签"),
+        )
+
+    tabs = ft.use_memo(build, [])
+    return ft.Column(
+        spacing=SPACE["2"], tight=True, controls=[tabs.ui(), _status(message)]
+    )
+
+
+_STRIP_CODE = """AdvancedTabs(
+    tab_height=32,             # 标签本体 32px（栏总高 = 32 + 1px 底边线）
+    content_height=None,       # 只画标签栏；内容区由调用方自己排布
+    tabs=[
+        TabItem("说明.md", key="readme"),
+        TabItem("旧版 ⟷ 新版.md", key="diff", width=260, icon=ft.Icons.COMPARE_ARROWS),
+    ],
+    menu_items=lambda item, index: [
+        TabMenuItem("复制路径", icon=ft.Icons.CONTENT_COPY, on_click=lambda: ...),
+        None,                  # 分隔线
+        TabMenuItem("删除", icon=ft.Icons.DELETE_OUTLINE, disabled=item.key == "readme"),
+    ],
+    on_change=lambda index: ...,
+    on_new_tab=lambda: ...,    # 不接就不画「+」
+)"""
+
 _DRAG_CODE = """tabs = AdvancedTabs(
     width=760,
     content_height=140,
@@ -1841,7 +2019,11 @@ SPEC = Spec(
         "其余由组件管理并用回调通知。"
     ),
     anatomy=[
-        ("标签栏", "顶部 44px 横条：固定区在最左，普通区在后，末端常驻「+」。"),
+        (
+            "标签栏",
+            "顶部横条（高 tab_height，默认 44 + 1px 底边线）：固定区在最左，"
+            "普通区在后，末端常驻「+」。",
+        ),
         (
             "标签",
             (
@@ -1855,14 +2037,18 @@ SPEC = Spec(
         ),
         (
             "右键菜单",
-            "页面浮层：关闭当前、关闭其他、关闭右侧、关闭左侧、固定 / 取消固定；"
-            "禁用态按当前下标自动推导。",
+            "页面浮层：默认五项（关闭当前 / 其他 / 右侧 / 左侧 / 固定）；"
+            "禁用态自动推导。给了 menu_items 则整份换成调用方的条目。",
         ),
         (
             "溢出滚动",
             "标签总宽超出视口时两侧出现 28px 箭头；箭头到端点置灰，滚轮横向滚动。",
         ),
-        ("内容区", "全部面板保持挂载，只切换可见性；高度由 content_height 显式给出。"),
+        (
+            "内容区",
+            "全部面板保持挂载，只切换可见性；高度由 content_height 显式给出；"
+            "content_height=None 时不画内容区（仅标签栏）。",
+        ),
     ],
     when=[
         "工作台 / IDE / 浏览器式多文档界面：用户会同时开很多标签并频繁整理",
@@ -1895,6 +2081,15 @@ SPEC = Spec(
             code=_MENU_CODE,
         ),
         Example(
+            "仅标签栏、逐项宽度与自定义菜单",
+            _strip_demo,
+            hint=(
+                "content_height=None → 只画标签栏（内容区归调用方）；tab_height=32 的"
+                "紧凑密度；个别标签用 width 加宽；右键菜单整份由 menu_items 给出。"
+            ),
+            code=_STRIP_CODE,
+        ),
+        Example(
             "溢出滚动与新建",
             _overflow_demo,
             hint="窄容器里 9 个标签：两侧出现滚动箭头，滚轮可横向滚动；双击空白或点 + 新建。",
@@ -1912,11 +2107,17 @@ SPEC = Spec(
         ),
         Api(
             "content_height",
-            "int",
+            "int | None",
             "180",
-            "AdvancedTabs：内容区高度，卡片里请显式给小值",
+            "AdvancedTabs：内容区高度（卡片里请显式给小值）；None = 只画标签栏",
         ),
         Api("tab_width", "int", "180", "AdvancedTabs：普通标签固定宽度"),
+        Api(
+            "tab_height",
+            "int",
+            "44",
+            "AdvancedTabs：标签本体高度（栏总高 = 本值 + 1px 底边线）；紧凑界面给 32",
+        ),
         Api("pinned_width", "int", "40", "AdvancedTabs：固定标签仅图标时的宽度"),
         Api(
             "pinned_closable",
@@ -1964,6 +2165,12 @@ SPEC = Spec(
             "None",
             "AdvancedTabs：点击喇叭切换静音后的回调",
         ),
+        Api(
+            "menu_items",
+            "Callable[[TabItem, int], Sequence[TabMenuItem | None]] | None",
+            "None",
+            "AdvancedTabs：自定义右键菜单（None 项 = 分隔线）；None 用内置五项",
+        ),
         Api("title", "str", "", "TabItem：标签标题（固定态作为 tooltip）"),
         Api("key", "str", '""', "TabItem：稳定标识；留空按位置生成"),
         Api(
@@ -1995,6 +2202,26 @@ SPEC = Spec(
         Api("audible", "bool", "False", "TabItem：是否显示声音图标（可点切换静音）"),
         Api("tooltip", "str", '""', "TabItem：悬停提示；固定标签没给时取 title"),
         Api("data", "Any", "None", "TabItem：业务载荷，组件原样不碰"),
+        Api(
+            "width",
+            "float | None",
+            "None",
+            "TabItem：个别标签的宽度覆盖（None 跟随 tab_width / 固定区规则）",
+        ),
+        Api("TabMenuItem.label", "str", "", "TabMenuItem：菜单文字"),
+        Api(
+            "TabMenuItem.on_click",
+            "Callable[[], None] | None",
+            "None",
+            "TabMenuItem：点击回调（菜单先收起再执行）",
+        ),
+        Api(
+            "TabMenuItem.icon",
+            "ft.IconData | None",
+            "None",
+            "TabMenuItem：左侧图标；None 不占图标位",
+        ),
+        Api("TabMenuItem.disabled", "bool", "False", "TabMenuItem：置灰不可点"),
         Api("add_tab", "method", "", "AdvancedTabs：追加标签并可选选中"),
         Api("update_tab", "method", "", "AdvancedTabs：按 key 修改标签字段"),
         Api("set_tabs", "method", "", "AdvancedTabs：整体替换标签列表"),
@@ -2021,6 +2248,12 @@ SPEC = Spec(
             "右键菜单的禁用态是推导出来的：只有 1 个标签时「关闭其他」置灰、"
             "最后一个标签「关闭右侧」置灰、第一个标签「关闭左侧」置灰、"
             "不可关闭的标签「关闭当前」置灰。自定义逻辑集中在 on_close 一处即可。"
+        ),
+        info(
+            "两处「应用自己接管的入口」：content_height=None 时不画内容区（内容与"
+            "标签的对应关系由调用方管理，编辑器式标签栏就是这样用的）；"
+            "menu_items 给了就整份替换内置右键菜单（文件操作、对比交换等应用级动作"
+            "放这里，菜单的浮层定位 / 收起 / 点击执行仍由组件负责）。"
         ),
         info(
             "组件持有标签顺序、选中、关闭、固定与静音状态；结构变化先改内部列表再回调。"
