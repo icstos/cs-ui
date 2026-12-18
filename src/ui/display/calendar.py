@@ -91,6 +91,22 @@ WEEKDAY_H = 32  # 星期表头高
 TITLE_PAD_H = 8  # 标题左右内边距
 TITLE_PAD_V = 4
 
+# 热路径上反复出现的值对象：42 个日期格 × 每次重绘都新建一份是白花钱，
+# 且全是只读的值（角色色由 Flutter 按当前主题解析），可以安全共享。
+_HOVER_BG = state_layer("hover")
+_TODAY_BORDER = ft.Border.all(1, ft.Colors.PRIMARY)
+_DAY_CELL_PAD = ft.Padding.symmetric(vertical=SPACE["1"], horizontal=2)
+_HEADER_PAD = ft.Padding.only(bottom=SPACE["2"])
+_TITLE_PAD = ft.Padding.symmetric(horizontal=TITLE_PAD_H, vertical=TITLE_PAD_V)
+_SECTION_PAD = ft.Padding.only(top=SPACE["1"])
+_MODE_BG = overlay(0.06)
+_TEXT_BUTTON_PAD = ft.Padding.symmetric(horizontal=SPACE["2"], vertical=SPACE["1"])
+_SEGMENT_PAD = ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["1"])
+_NAV_STYLE = ft.ButtonStyle(
+    color={ft.ControlState.DEFAULT: ft.Colors.ON_SURFACE_VARIANT},
+    overlay_color=_HOVER_BG,
+)
+
 
 # ---------------------------------------------------------------------------
 # 纯函数（单测直接断言这几个）
@@ -357,7 +373,7 @@ class Calendar:
             )
         controls.extend([ft.Container(expand=True), self._mode_switch()])
         return ft.Container(
-            padding=ft.Padding.only(bottom=SPACE["2"]),
+            padding=_HEADER_PAD,
             content=ft.Row(
                 spacing=SPACE["1"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -372,9 +388,9 @@ class Calendar:
         target = "month" if self.mode == "year" else "year"
         hovered = self._hover_key == "title"
         return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=TITLE_PAD_H, vertical=TITLE_PAD_V),
+            padding=_TITLE_PAD,
             border_radius=RADIUS["md"],
-            bgcolor=state_layer("hover") if hovered else None,
+            bgcolor=_HOVER_BG if hovered else None,
             on_click=lambda _e: self.set_mode(target),
             on_hover=lambda e: self._hover_unit("title", e.data),
             content=ft.Row(
@@ -403,7 +419,7 @@ class Calendar:
         return ft.Container(
             padding=2,
             border_radius=RADIUS["full"],
-            bgcolor=overlay(0.06),
+            bgcolor=_MODE_BG,
             content=ft.Row(
                 spacing=0,
                 tight=True,
@@ -462,7 +478,7 @@ class Calendar:
             for row in range(GRID_ROWS)
         ]
         return ft.Container(
-            padding=ft.Padding.only(top=SPACE["1"]),
+            padding=_SECTION_PAD,
             content=ft.Column(spacing=0, tight=True, controls=rows),
         )
 
@@ -496,7 +512,7 @@ class Calendar:
         elif picked:
             bg = ft.Colors.PRIMARY
         elif hovered:
-            bg = state_layer("hover")
+            bg = _HOVER_BG
         else:
             bg = None
 
@@ -506,11 +522,7 @@ class Calendar:
             bgcolor=bg,
             # 「今天」的描边只画在可选的日子上：被 valid_range / disabled_date
             # 排除的今天再描一圈主色，读起来像「可以点」。
-            border=(
-                ft.Border.all(1, ft.Colors.PRIMARY)
-                if today and enabled and not picked
-                else None
-            ),
+            border=(_TODAY_BORDER if today and enabled and not picked else None),
             border_radius=RADIUS["full"],
             alignment=ft.Alignment.CENTER,
             content=ft.Text(
@@ -523,16 +535,30 @@ class Calendar:
             ),
         )
 
+        if self.cell_content is None:
+            # 没有附加内容时不再套一层 Column：容器自身就能把胶囊居中，
+            # 42 个格子每格少一个控件。
+            return ft.Container(
+                expand=True,
+                height=self.cell_height,
+                padding=_DAY_CELL_PAD,
+                alignment=ft.Alignment.CENTER,
+                on_click=None if not enabled else (lambda _e, d=day: self.select(d)),
+                on_hover=(
+                    None if not enabled else (lambda e, d=day: self._hover_cell(d, e))
+                ),
+                content=pill,
+            )
+
         body: list[ft.Control] = [pill]
-        if self.cell_content is not None:
-            extra = self.cell_content(day)
-            if extra is not None:
-                body.append(ft.Container(content=extra, padding=ft.Padding.only(top=2)))
+        extra = self.cell_content(day)
+        if extra is not None:
+            body.append(ft.Container(content=extra, padding=ft.Padding.only(top=2)))
 
         return ft.Container(
             expand=True,
             height=self.cell_height,
-            padding=ft.Padding.symmetric(vertical=SPACE["1"], horizontal=2),
+            padding=_DAY_CELL_PAD,
             on_click=None if not enabled else (lambda _e, d=day: self.select(d)),
             on_hover=None if not enabled else (lambda e, d=day: self._hover_cell(d, e)),
             content=ft.Column(
@@ -578,9 +604,7 @@ class Calendar:
             padding=ft.Padding.symmetric(
                 horizontal=SPACE["4"], vertical=SPACE["1"] - 1
             ),
-            bgcolor=ft.Colors.PRIMARY
-            if picked
-            else (state_layer("hover") if hovered else None),
+            bgcolor=ft.Colors.PRIMARY if picked else (_HOVER_BG if hovered else None),
             border_radius=RADIUS["full"],
             alignment=ft.Alignment.CENTER,
             content=ft.Text(
@@ -648,10 +672,7 @@ def _nav_button(icon: str, tooltip: str, on_click: Any) -> ft.Control:
         height=28,
         padding=0,
         tooltip=tooltip,
-        style=ft.ButtonStyle(
-            color={ft.ControlState.DEFAULT: ft.Colors.ON_SURFACE_VARIANT},
-            overlay_color=state_layer("hover"),
-        ),
+        style=_NAV_STYLE,
         on_click=on_click,
     )
 
@@ -659,7 +680,7 @@ def _nav_button(icon: str, tooltip: str, on_click: Any) -> ft.Control:
 def _text_button(label: str, on_click: Any) -> ft.Control:
     """「今天」这类纯文字按钮：比 ``Button`` 轻，不抢箭头与标题的层级。"""
     return ft.Container(
-        padding=ft.Padding.symmetric(horizontal=SPACE["2"], vertical=SPACE["1"]),
+        padding=_TEXT_BUTTON_PAD,
         border_radius=RADIUS["md"],
         on_click=on_click,
         content=ft.Text(
@@ -674,7 +695,7 @@ def _text_button(label: str, on_click: Any) -> ft.Control:
 def _segment(label: str, *, active: bool, on_click: Any) -> ft.Control:
     """「月 / 年」里的一个分段。"""
     return ft.Container(
-        padding=ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["1"]),
+        padding=_SEGMENT_PAD,
         border_radius=RADIUS["full"],
         bgcolor=ft.Colors.SURFACE if active else None,
         on_click=on_click,

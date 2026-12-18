@@ -1,4 +1,4 @@
-"""七篇指南：架构、颜色、排版、图标、主题、多语言、响应式。"""
+"""八篇指南：架构、颜色、排版、图标、主题、多语言、响应式、性能。"""
 
 from __future__ import annotations
 
@@ -635,4 +635,67 @@ RESPONSIVE: Doc = (
     note("resp.own.note", "resp.own.note_title"),
     h2("resp.boot.title"),
     p("resp.boot.desc"),
+)
+
+# ---------------------------------------------------------------------------
+# 性能
+# ---------------------------------------------------------------------------
+_HOVER_SLOT = """@ft.component
+def tree_row(tree: Tree, row: Row) -> ft.Control:
+    hovered, set_hovered = ft.use_state(False)
+
+    def on_enter(_e):
+        if not hovered:
+            set_hovered(True)
+
+    def on_exit(_e):
+        if hovered:
+            set_hovered(False)
+
+    return tree._row_control(
+        row, hovered=hovered, on_enter=on_enter, on_exit=on_exit
+    )
+# 悬停状态属于行自己：划过一行只重绘那一行"""
+
+_LAZY_PANEL = """show_panel = self.is_open and not self.disabled
+panel = self._build_panel() if show_panel else ft.Container()
+# 42 格月历 / 选项列表不参与收起态的每次重绘"""
+
+_LEAN_ROW = """row = ft.Container(
+    height=32,
+    padding=_row_padding(depth * INDENT),  # 缩进折进内边距，不建占位格
+    content=ft.Row(controls=[...]),       # 叶子行不放 18×18 空占位
+    on_click=on_pick,                     # Container 自带 on_click / on_hover
+    on_hover=on_hover,
+)
+# 只有需要右键回调（GestureDetector 独有）时才外包一层 GestureDetector"""
+
+_PERF_VERIFY = """python scripts/bench.py --baseline scripts/bench_baseline.json   # 冷启动 / 构建 / 热路径
+python scripts/_perf_logic.py                                  # 结构性性能契约
+python scripts/check_all.py --stage fast                       # 静态门禁 + 一致性审计"""
+
+PERFORMANCE: Doc = (
+    p("perf.intro"),
+    h2("perf.cost.title"),
+    p("perf.cost.desc"),
+    ul(
+        "perf.cost.point1",
+        "perf.cost.point2",
+        "perf.cost.point3",
+        "perf.cost.point4",
+        "perf.cost.point5",
+    ),
+    h2("perf.hover.title"),
+    p("perf.hover.desc"),
+    code(_HOVER_SLOT),
+    h2("perf.lazy.title"),
+    p("perf.lazy.desc"),
+    code(_LAZY_PANEL),
+    h2("perf.rows.title"),
+    p("perf.rows.desc"),
+    code(_LEAN_ROW),
+    h2("perf.verify.title"),
+    p("perf.verify.desc"),
+    code(_PERF_VERIFY, language="bash"),
+    tip("perf.verify.tip", "perf.verify.tip_title"),
 )

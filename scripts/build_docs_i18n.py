@@ -2594,6 +2594,130 @@ M |= {
 }
 
 
+# ---------------------------------------------------------------- 性能指南
+M |= {
+    "nav.performance.title": ("性能", "效能", "Performance"),
+    "nav.performance.desc": (
+        "成本模型、重绘边界与可复算基准",
+        "成本模型、重繪邊界與可複算基準",
+        "Cost model, re-render boundaries and reproducible benchmarks",
+    ),
+    "perf.intro": (
+        "cs-ui 的性能优化不靠“感觉更快”，而靠一份可复算的成本模型：每次重绘都在新建"
+        "控件，而每个控件要构造、序列化、过桥、参与 diff。下面五条约定把最贵的部分从"
+        "热路径上拿掉，且不改变外观与默认行为。",
+        "cs-ui 的效能最佳化不靠「感覺更快」，而靠一份可複算的成本模型：每次重繪都在"
+        "新建控制項，而每個控制項要建構、序列化、過橋、參與 diff。下面五條約定把最貴"
+        "的部分從熱路徑上拿掉，且不改變外觀與預設行為。",
+        "Performance in cs-ui is not a feeling — it follows a cost model you can recompute: "
+        "each re-render builds controls, and every control is constructed, serialized, shipped "
+        "and diffed. The five rules below move the expensive parts off the hot path without "
+        "changing looks or defaults.",
+    ),
+    "perf.cost.title": ("成本模型", "成本模型", "Cost model"),
+    "perf.cost.desc": (
+        "本机实测（Python 侧中位数）：Container ≈ 17µs、Text ≈ 14µs、Icon ≈ 11µs、"
+        "GestureDetector ≈ 38µs；Padding ≈ 1.6µs、Border.all ≈ 3µs；一次 outline_input ≈ 18µs。"
+        "贵的是控件个数与逐项新建的值对象，不是算术。",
+        "本機實測（Python 側中位數）：Container ≈ 17µs、Text ≈ 14µs、Icon ≈ 11µs、"
+        "GestureDetector ≈ 38µs；Padding ≈ 1.6µs、Border.all ≈ 3µs；一次 outline_input ≈ 18µs。"
+        "貴的是控制項個數與逐項新建的值物件，不是算術。",
+        "Measured on the Python side (median): Container ≈ 17µs, Text ≈ 14µs, Icon ≈ 11µs, "
+        "GestureDetector ≈ 38µs; Padding ≈ 1.6µs, Border.all ≈ 3µs; one outline_input ≈ 18µs. "
+        "What costs is the number of controls and freshly built value objects — not arithmetic.",
+    ),
+    "perf.cost.point1": (
+        "控件数量是首要成本：能折进内边距或文本的，不建占位控件。",
+        "控制項數量是首要成本：能折進內距或文字的，不建佔位控制項。",
+        "Control count is the first-order cost: fold spacing into padding or text instead of spacer controls.",
+    ),
+    "perf.cost.point2": (
+        "一行一个手势层：Container 自带 on_click / on_hover，只有右键回调才外包 GestureDetector。",
+        "一行一個手勢層：Container 自帶 on_click / on_hover，只有右鍵回呼才外包 GestureDetector。",
+        "One gesture layer per row: Container already has on_click / on_hover; wrap GestureDetector only for secondary-tap callbacks.",
+    ),
+    "perf.cost.point3": (
+        "悬停下沉到行：行用独立组件自管悬停状态，划过只重绘本行（浮层内除外）。",
+        "懸停下沉到列：列用獨立元件自管懸停狀態，劃過只重繪本列（浮層內除外）。",
+        "Push hover down to the row: a row component owns its hover state so crossing it repaints only that row (not inside float panels).",
+    ),
+    "perf.cost.point4": (
+        "闭合不构建：浮层面板与右键菜单只在展开时构建，收起态不执行 _build_panel()。",
+        "閉合不建構：浮層面板與右鍵選單只在展開時建構，收起態不執行 _build_panel()。",
+        "Closed means not built: flyout panels and context menus are built only while open; collapsed state never runs _build_panel().",
+    ),
+    "perf.cost.point5": (
+        "只读值对象共享：Padding / Border / 样式工厂按入参缓存复用，不在逐行里 new。",
+        "唯讀值物件共享：Padding / Border / 樣式工廠依入參快取重用，不在逐列裡 new。",
+        "Share read-only value objects: Padding, Border and style factories are cached by arguments instead of rebuilt per row.",
+    ),
+    "perf.hover.title": ("悬停下沉到行", "懸停下沉到列", "Hover per row"),
+    "perf.hover.desc": (
+        "悬停若记在父组件上，划过一行就会让整棵列表重绘 —— 240 行的 Tree 一次约 40ms。"
+        "把行拆成自己的 @ft.component（悬停用 use_state），状态就属于这一行，划过只重绘"
+        "这一行；Tree 与 Menu 都按这个套路。注意：浮层面板的内容（page.overlay）不由"
+        "组件渲染器展开，里面的子组件不会渲染 —— 面板内仍用宿主状态，不要在那里套组件。",
+        "懸停若記在父元件上，劃過一列就會讓整棵清單重繪 —— 240 列的 Tree 一次約 40ms。"
+        "把列拆成自己的 @ft.component（懸停用 use_state），狀態就屬於這一列，劃過只重繪"
+        "這一列；Tree 與 Menu 都按這個套路。注意：浮層面板的內容（page.overlay）不由"
+        "元件渲染器展開，裡面的子元件不會渲染 —— 面板內仍用宿主狀態，不要在那裡套元件。",
+        "If hover lives on the parent, crossing one row repaints the whole list — about 40ms "
+        "for a 240-row Tree. Make each row its own @ft.component (hover via use_state) so the "
+        "state belongs to that row and only it repaints; Tree and Menu already work this way. "
+        "Caveat: float-layer content in page.overlay is not expanded by the component renderer, "
+        "so child components placed there never render — keep host state inside panels instead.",
+    ),
+    "perf.lazy.title": ("闭合不构建", "閉合不建構", "Closed means not built"),
+    "perf.lazy.desc": (
+        "DateInput / DateTimeInput / Cascader / MultiSelect 的面板只在展开时构建（ColorPicker "
+        "原就是这个口径）。本机实测闭合态构建：MultiSelect 50 选项 3.9ms → 0.43ms，"
+        "DateInput 2.3ms → 0.22ms，DateTimeInput 4.1ms → 0.31ms，Cascader 1.05ms → 0.32ms。",
+        "DateInput / DateTimeInput / Cascader / MultiSelect 的面板只在展開時建構（ColorPicker "
+        "原本就是這個口徑）。本機實測閉合態建構：MultiSelect 50 選項 3.9ms → 0.43ms，"
+        "DateInput 2.3ms → 0.22ms，DateTimeInput 4.1ms → 0.31ms，Cascader 1.05ms → 0.32ms。",
+        "DateInput / DateTimeInput / Cascader / MultiSelect build their panels only while open "
+        "(ColorPicker always worked this way). Measured collapsed-state build: MultiSelect with "
+        "50 options 3.9ms → 0.43ms, DateInput 2.3ms → 0.22ms, DateTimeInput 4.1ms → 0.31ms, "
+        "Cascader 1.05ms → 0.32ms.",
+    ),
+    "perf.rows.title": ("行控件精简", "列控制項精簡", "Lean rows"),
+    "perf.rows.desc": (
+        "Tree 行是列表类组件的样板：缩进折进左内边距、叶子箭头位折进内边距、箭头 / 复选"
+        "框 / 整行直接挂 Container 手势；只有提供 on_node_context 时才外包 GestureDetector。"
+        "240 行全展开 + 勾选框的基准从约 57ms 降到约 31ms。",
+        "Tree 列是清單類元件的樣板：縮排折進左內距、葉子箭頭位折進內距、箭頭 / 勾選框 / "
+        "整列直接掛 Container 手勢；只有提供 on_node_context 時才外包 GestureDetector。"
+        "240 列全展開 + 勾選框的基準從約 57ms 降到約 31ms。",
+        "Tree rows are the template for list-like components: indentation folds into left padding, "
+        "a leaf's arrow slot folds into padding too, and arrow / checkbox / row attach handlers "
+        "directly to Container; GestureDetector is wrapped only when on_node_context is given. "
+        "The 240-row expanded + checkbox benchmark drops from about 57ms to about 31ms.",
+    ),
+    "perf.verify.title": ("怎么复算", "怎麼複算", "Recompute it yourself"),
+    "perf.verify.desc": (
+        "结构性契约由 scripts/_perf_logic.py 断言（不需要窗口）；计时由 scripts/bench.py "
+        "对照 scripts/bench_baseline.json；两者都进了 check_all。",
+        "結構性契約由 scripts/_perf_logic.py 斷言（不需要視窗）；計時由 scripts/bench.py "
+        "對照 scripts/bench_baseline.json；兩者都進了 check_all。",
+        "Structural contracts are asserted by scripts/_perf_logic.py (no window needed); timings "
+        "are compared against scripts/bench_baseline.json by scripts/bench.py. Both run in check_all.",
+    ),
+    "perf.verify.tip_title": (
+        "为什么契约与计时分开",
+        "為什麼契約與計時分開",
+        "Why contracts are separate from timings",
+    ),
+    "perf.verify.tip": (
+        "计时会随机器的负载和 flet 版本上下浮动，所以回归阈值留了 25% 容差；而“闭合不构建”"
+        "“值对象复用”“行不外包手势层”这类结构对错与机器无关，直接断言更可靠。",
+        "計時會隨機器的負載和 flet 版本上下浮動，所以回歸閾值留了 25% 容差；而「閉合不建構」"
+        "「值物件重用」「列不外包手勢層」這類結構對錯與機器無關，直接斷言更可靠。",
+        "Timings drift with machine load and the flet version, hence the 25% regression tolerance. "
+        "Whether a closed panel is built, whether value objects are reused, or whether a row "
+        "wraps an extra gesture layer is machine-independent — assert it directly.",
+    ),
+}
+
 def build() -> dict[str, dict[str, str]]:
     """按语言装配三份扁平表。"""
     locales = ("zh-CN", "zh-TW", "en-US")

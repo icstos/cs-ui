@@ -151,6 +151,35 @@ FG_MUTED = ft.Colors.ON_SURFACE_VARIANT  # 展开箭头 / 分组标题
 #: 行状态的过渡：悬停底色硬切会"啪"地跳一下，120ms 让它是"漫过来"的
 ROW_ANIM = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
 
+# 热路径的值对象（行内边距 / 徽标底 / 分隔线）：同一菜单里几十行共用一份，
+# 不必每行新建一个 Padding / Border / 色串。
+_ROW_PADS: dict[int, ft.Padding] = {}
+
+
+def _row_padding(left: int) -> ft.Padding:
+    """菜单行内边距：左 = 缩进后的起点，右 = ``LEAD``。"""
+    cached = _ROW_PADS.get(left)
+    if cached is None:
+        cached = ft.Padding.only(left=left, right=LEAD)
+        _ROW_PADS[left] = cached
+    return cached
+
+
+_GROUP_PAD = ft.Padding.only(left=LEAD, top=GROUP_TOP, bottom=SPACE["1"], right=LEAD)
+_HEADER_PAD = ft.Padding.only(bottom=SPACE["2"])
+_FOOTER_PAD = ft.Padding.only(top=SPACE["2"])
+_TAB_PAD = ft.Padding.symmetric(horizontal=SPACE["4"])
+_BADGE_PAD = ft.Padding.symmetric(horizontal=SPACE["1"] + 2, vertical=1)
+_BADGE_BG = overlay(0.08)
+_BADGE_BG_LIT = overlay(0.16, role=ft.Colors.PRIMARY)
+_TAB_BORDER_ACTIVE = ft.Border.only(bottom=ft.BorderSide(3, ft.Colors.PRIMARY))
+_TAB_BORDER_IDLE = ft.Border.only(bottom=ft.BorderSide(3, ft.Colors.TRANSPARENT))
+_COLLAPSE_WRAP_MARGIN = ft.Margin.only(top=SPACE["2"])
+_COLLAPSE_WRAP_PAD = ft.Padding.only(top=SPACE["2"])
+_COLLAPSE_WRAP_BORDER = ft.Border.only(top=hairline())
+_COLLAPSE_PAD_OPEN = ft.Padding.symmetric(horizontal=LEAD)
+_COLLAPSE_PAD_CLOSED = ft.Padding.symmetric(horizontal=SPACE["1"])
+
 
 # ---------------------------------------------------------------------------
 # 数据节点
@@ -606,11 +635,7 @@ class Menu:
         body: list[ft.Control] = []
 
         if self.header is not None and not self.collapsed:
-            body.append(
-                ft.Container(
-                    content=self.header, padding=ft.Padding.only(bottom=SPACE["2"])
-                )
-            )
+            body.append(ft.Container(content=self.header, padding=_HEADER_PAD))
 
         for item, depth in rows:
             group = group_starts.get(item.key)
@@ -629,11 +654,7 @@ class Menu:
             )
 
         if self.footer is not None and not self.collapsed:
-            body.append(
-                ft.Container(
-                    content=self.footer, padding=ft.Padding.only(top=SPACE["2"])
-                )
-            )
+            body.append(ft.Container(content=self.footer, padding=_FOOTER_PAD))
         if self.show_collapse_arrow:
             body.append(self._collapse_arrow())
 
@@ -656,9 +677,7 @@ class Menu:
     def _group_title(self, group: MenuGroup) -> ft.Control:
         """分组标题：小一号、更淡，只做视觉切分。"""
         return ft.Container(
-            padding=ft.Padding.only(
-                left=LEAD, top=GROUP_TOP, bottom=SPACE["1"], right=LEAD
-            ),
+            padding=_GROUP_PAD,
             content=ft.Text(
                 group.text,
                 size=FONT_SIZE["small"],
@@ -697,19 +716,16 @@ class Menu:
         )
         return ft.Container(
             height=row_height(size),
-            padding=ft.Padding.symmetric(horizontal=SPACE["4"]),
+            padding=_TAB_PAD,
             alignment=ft.Alignment.CENTER,
             # 选中靠底部 3px 与主色字，不铺底色 —— 顶栏是页面的一部分，
             # 铺一块色会把它切成"卡片里的导航"，反而更碎（Arco 的水平
             # 菜单同理：只有一条 label，没有块）。未选中也留同宽的透明边，
             # 换选中时文字不上下跳。
-            border=ft.Border.only(
-                bottom=ft.BorderSide(
-                    3,
-                    ft.Colors.PRIMARY
-                    if selected and not item.disabled
-                    else ft.Colors.TRANSPARENT,
-                )
+            border=(
+                _TAB_BORDER_ACTIVE
+                if selected and not item.disabled
+                else _TAB_BORDER_IDLE
             ),
             content=ft.Row(
                 spacing=ICON_GAP,
@@ -846,7 +862,7 @@ class Menu:
 
         return ft.Container(
             height=row_height(size),
-            padding=ft.Padding.only(left=pad_left, right=LEAD),
+            padding=_row_padding(pad_left),
             border_radius=RADIUS["lg"],
             bgcolor=BG_SELECTED
             if selected and not item.disabled
@@ -930,11 +946,9 @@ class Menu:
         转成淡主色底，免得压在淡蓝底上糊掉。
         """
         return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=SPACE["1"] + 2, vertical=1),
+            padding=_BADGE_PAD,
             border_radius=RADIUS["full"],
-            bgcolor=overlay(0.08)
-            if item.disabled or not lit
-            else overlay(0.16, role=ft.Colors.PRIMARY),
+            bgcolor=_BADGE_BG if item.disabled or not lit else _BADGE_BG_LIT,
             content=ft.Text(
                 str(item.badge),
                 size=FONT_SIZE["caption"],
@@ -969,11 +983,7 @@ class Menu:
             # 的 ``Align`` 无 widthFactor 时吃满约束）。没有它，这一行会缩成内容的
             # 宽度，左对齐就退化成"整块居中"。
             alignment=ft.Alignment.CENTER if closed else ft.Alignment.CENTER_LEFT,
-            padding=(
-                ft.Padding.symmetric(horizontal=SPACE["1"])
-                if closed
-                else ft.Padding.symmetric(horizontal=LEAD)
-            ),
+            padding=_COLLAPSE_PAD_CLOSED if closed else _COLLAPSE_PAD_OPEN,
             border_radius=RADIUS["lg"],
             ink=True,
             tooltip=t("ui.menu.expand") if closed else t("ui.menu.collapse"),
@@ -1008,9 +1018,9 @@ class Menu:
             ),
         )
         return ft.Container(
-            margin=ft.Margin.only(top=SPACE["2"]),
-            padding=ft.Padding.only(top=SPACE["2"]),
-            border=ft.Border.only(top=hairline()),
+            margin=_COLLAPSE_WRAP_MARGIN,
+            padding=_COLLAPSE_WRAP_PAD,
+            border=_COLLAPSE_WRAP_BORDER,
             content=button,
         )
 

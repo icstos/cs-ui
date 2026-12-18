@@ -392,12 +392,20 @@ selected_day = dt.date(2026, 11, 5)
 calendar = Calendar(
     value=selected_day, disabled_date=lambda day: day == selected_day
 )
-day_cell = calendar._day_cell(selected_day, True).content.controls[0]
+_day = calendar._day_cell(selected_day, True)
+day_cell = (
+    _day.content.controls[0] if hasattr(_day.content, "controls") else _day.content
+)
 check("禁用选中日期填充", day_cell.bgcolor, disabled_bg)
 check("禁用选中日期文字", day_cell.content.color, disabled_fg)
 check("禁用选中日期不加粗", day_cell.content.weight, FONT_WEIGHT["regular"])
 calendar = Calendar(value=selected_day)
-cross_month = calendar._day_cell(dt.date(2026, 10, 31), False).content.controls[0]
+_cross = calendar._day_cell(dt.date(2026, 10, 31), False)
+cross_month = (
+    _cross.content.controls[0]
+    if hasattr(_cross.content, "controls")
+    else _cross.content
+)
 check("跨月日期使用次要前景而非描边色", cross_month.content.color,
       ft.Colors.ON_SURFACE_VARIANT)
 

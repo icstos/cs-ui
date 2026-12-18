@@ -27,6 +27,10 @@
 
 阈值默认 +25%：性能测量在共享 CI 上抖 5~10% 很正常，卡太紧会把噪声变成红灯，
 反而让人习惯性忽略它。
+
+结构性契约（"面板闭合不构建""样式值对象复用""Tree 行不外包手势层"）不由
+计时结论守着，而在 ``scripts/_perf_logic.py`` 里直接断言 —— 计时受机器 / flet
+版本影响，结构对错只看代码本身。
 """
 
 from __future__ import annotations
@@ -304,6 +308,7 @@ def section_render() -> dict[str, float]:
 
 def section_micro() -> dict[str, float]:
     """热路径纯函数 —— 每次重绘都会跑的那些。"""
+    from ui.core import styles
     from ui.navigation.menu import (
         find_path,
         norm_selected,
@@ -320,6 +325,11 @@ def section_micro() -> dict[str, float]:
     out["menu.visible_rows（默认）"] = _median_ms(lambda: visible_rows(items, expanded))
     out["menu.prune_expanded"] = _median_ms(lambda: prune_expanded(items, expanded))
     out["menu.norm_selected"] = _median_ms(lambda: norm_selected(items, "k30-2"))
+    # 样式工厂每次重渲染都会被输入框 / 分页器取用：这条盯缓存有没有被拆掉
+    out["styles.outline_input（缓存命中）"] = _median_ms(
+        lambda: styles.outline_input(6, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY)
+    )
+    out["styles.menu_surface（缓存命中）"] = _median_ms(lambda: styles.menu_surface())
     return out
 
 

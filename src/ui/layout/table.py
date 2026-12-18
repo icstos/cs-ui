@@ -52,6 +52,13 @@ TABLE_BORDER = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
 
 _MUTED = ft.Colors.ON_SURFACE_VARIANT
 
+#: 行状态色（悬停 / 斑马纹）是纯值映射：每一行共用同一份，不必逐行新建 dict。
+_ROW_COLOR: dict[ft.ControlState, ft.ColorValue] = {ft.ControlState.HOVERED: ROW_HOVER}
+_ROW_COLOR_STRIPE: dict[ft.ControlState, ft.ColorValue] = {
+    ft.ControlState.DEFAULT: ROW_STRIPE,
+    ft.ControlState.HOVERED: ROW_HOVER,
+}
+
 
 @ft.observable
 @dataclass
@@ -139,12 +146,13 @@ class TableState:
             cells = list(row.cells)
             if has_number:
                 cells.insert(0, ft.DataCell(ft.Text(str(offset + idx + 1))))
-            color: dict[ft.ControlState, ft.ColorValue] = {
-                ft.ControlState.HOVERED: ROW_HOVER
-            }
-            if self.zebra and (offset + idx) % 2:
-                color[ft.ControlState.DEFAULT] = ROW_STRIPE
-            rows.append(ft.DataRow(cells=cells, color=color))
+            striped = self.zebra and (offset + idx) % 2
+            rows.append(
+                ft.DataRow(
+                    cells=cells,
+                    color=_ROW_COLOR_STRIPE if striped else _ROW_COLOR,
+                )
+            )
         return rows
 
 
@@ -155,10 +163,14 @@ def _default_state(
     with_paged: bool,
     zebra: bool,
 ) -> TableState:
-    # ft.DataTable 的 columns 是必填位置参数，空表也给一列占位
-    empty = ft.DataTable(columns=[ft.DataColumn(ft.Text(t("ui.table.number")))])
+    # ft.DataTable 的 columns 是必填位置参数，空表才需要补一列占位 ——
+    # 有数据源时别再白造一张占位表（每次重绘都会来这一趟）。
+    if data_table is None:
+        data_table = ft.DataTable(
+            columns=[ft.DataColumn(ft.Text(t("ui.table.number")))]
+        )
     return TableState(
-        data_table=data_table if data_table is not None else empty,
+        data_table=data_table,
         rows_per_page=rows_per_page,
         with_number=with_number,
         with_paged=with_paged,

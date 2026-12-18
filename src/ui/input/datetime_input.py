@@ -668,14 +668,16 @@ class DateTimeInput(CalendarPanel, Label):
                 else ft.Colors.ON_SURFACE_VARIANT,
             ),
         )
-        panel = self._build_panel()
+        show_panel = self.is_open and not self.disabled
+        # 面板只在展开时才构建：月历 + 时间轮盘，收起着每帧造一遍纯属浪费。
+        panel = self._build_panel() if show_panel else ft.Container()
         panel_w, panel_h = self._panel_w(), self._panel_h()
         floating = self._should_float(page)
 
         if floating:
             # 面板在浮层里，布局只占折叠态的高度。
             body: ft.Control = field
-        elif self.is_open and not self.disabled:
+        elif show_panel:
             # 降级：面板流内展开，下方内容随之下移。
             body = ft.Column(controls=[field, panel], spacing=PANEL_GAP)
         else:

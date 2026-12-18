@@ -16,6 +16,7 @@ from docs.content.guides import (
     COLORS,
     I18N,
     ICONS,
+    PERFORMANCE,
     RESPONSIVE,
     THEMING,
     TYPOGRAPHY,
@@ -31,6 +32,7 @@ DOCS: dict[str, Doc] = {
     "theming": THEMING,
     "i18n": I18N,
     "responsive": RESPONSIVE,
+    "performance": PERFORMANCE,
     "components": GALLERY,
     "about": ABOUT,
 }

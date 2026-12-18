@@ -68,6 +68,13 @@ NAV_SIZE = 26  # 方形图标按钮
 NAV_RADIUS = 6  # 小按钮圆角
 LINK_RADIUS = 6  # 页脚文字按钮圆角（与月历的 CELL_RADIUS 同值）
 
+# 面板里反复出现的值对象：每个按钮 / 每个色块都新建一份是白花钱。
+_CLEAR_PAD = ft.Padding.all(4)
+_CLEAR_RADIUS = ft.BorderRadius.all(4)
+_NAV_BOX_RADIUS = ft.BorderRadius.all(NAV_RADIUS)
+_LINK_PAD = ft.Padding.symmetric(horizontal=6, vertical=4)
+_LINK_BOX_RADIUS = ft.BorderRadius.all(LINK_RADIUS)
+
 # ---------------------------------------------------------------------------
 # 字号
 # ---------------------------------------------------------------------------
@@ -110,12 +117,12 @@ def link_button(
     """
     if not enabled:
         return ft.Container(
-            padding=ft.Padding.symmetric(horizontal=6, vertical=4),
+            padding=_LINK_PAD,
             content=ft.Text(label, size=SMALL_SIZE, color=DISABLED_FG),
         )
     return ft.Container(
-        padding=ft.Padding.symmetric(horizontal=6, vertical=4),
-        border_radius=ft.BorderRadius.all(LINK_RADIUS),
+        padding=_LINK_PAD,
+        border_radius=_LINK_BOX_RADIUS,
         bgcolor=HOVER_BG if hovered else None,
         on_click=lambda _e: on_click(),
         on_hover=(None if on_hover is None else lambda e: on_hover(truthy(e.data))),
@@ -232,8 +239,8 @@ class PanelField:
         return ft.GestureDetector(
             on_tap=lambda _e: self.clear(),  # type: ignore[attr-defined]
             content=ft.Container(
-                padding=ft.Padding.all(4),
-                border_radius=ft.BorderRadius.all(4),
+                padding=_CLEAR_PAD,
+                border_radius=_CLEAR_RADIUS,
                 bgcolor=HOVER_BG if self._hover == "clear" else None,  # type: ignore[attr-defined]
                 on_hover=lambda e: self._hover_key("clear", truthy(e.data)),
                 tooltip=ft.Tooltip(message=t("ui.common.clear")),
@@ -353,7 +360,7 @@ class PanelField:
             width=NAV_SIZE,
             height=NAV_SIZE,
             alignment=ft.Alignment.CENTER,
-            border_radius=ft.BorderRadius.all(NAV_RADIUS),
+            border_radius=_NAV_BOX_RADIUS,
             bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
             on_click=lambda _e: on_click(),
             on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),

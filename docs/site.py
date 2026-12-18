@@ -127,6 +127,9 @@ _I18N = _PAGE("i18n", "/docs/i18n", "guide", ft.Icons.TRANSLATE)
 _RESPONSIVE = _PAGE(
     "responsive", "/docs/responsive", "guide", ft.Icons.ASPECT_RATIO_OUTLINED
 )
+_PERFORMANCE = _PAGE(
+    "performance", "/docs/performance", "guide", ft.Icons.SPEED_OUTLINED
+)
 _ABOUT = _PAGE("about", "/about", "project", ft.Icons.INFO_OUTLINE)
 
 #: 组件总览（九宫格）
@@ -203,6 +206,7 @@ NAV_GROUPS: Final[tuple[NavGroup, ...]] = (
             _THEMING,
             _I18N,
             _RESPONSIVE,
+            _PERFORMANCE,
         ),
     ),
     NavGroup(

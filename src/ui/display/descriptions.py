@@ -42,6 +42,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any
 
 import flet as ft
@@ -66,6 +67,7 @@ MUTED: ft.ColorValue = ft.Colors.ON_SURFACE_VARIANT
 #: 表格外框圆角：与面板 / 卡片同档
 TABLE_RADIUS = RADIUS["lg"]
 LABEL_W = 92  # 横向模式的标签列宽（固定像素，标签因此跨行对齐）
+_HEADER_PAD = ft.Padding.only(bottom=10)  # 标题行与表格之间
 
 #: 尺寸档位 → (水平内边距, 垂直内边距, 字号)
 SIZES: dict[str, tuple[int, int, float]] = {
@@ -84,6 +86,21 @@ _EDGES: dict[tuple[bool, bool], ft.Border] = {
     (False, True): ft.Border(right=None, bottom=_EDGE_SIDE),
     (False, False): ft.Border(right=None, bottom=None),
 }
+
+#: 外框描边只有一份（每张表一个 Border，不必每格建一次）。
+_TABLE_BORDER = ft.Border.all(LINE_W, LINE)
+
+
+@lru_cache(maxsize=None)
+def _sym_pad(h: int, v: int) -> ft.Padding:
+    """对称内边距（按尺寸缓存：同一张表里的格子共用同一份）。"""
+    return ft.Padding.symmetric(horizontal=h, vertical=v)
+
+
+@lru_cache(maxsize=None)
+def _edge_pad(right: int, top: int, bottom: int) -> ft.Padding:
+    """只有右 / 上 / 下三边的内边距（同上，按尺寸缓存）。"""
+    return ft.Padding.only(right=right, top=top, bottom=bottom)
 
 
 @dataclass
@@ -237,7 +254,7 @@ class Descriptions(ft.Container):
         elif right is None:
             right = ft.Container()
         return ft.Container(
-            padding=ft.Padding.only(bottom=10),
+            padding=_HEADER_PAD,
             content=ft.Row(
                 controls=[left, ft.Container(expand=True), right],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -262,15 +279,13 @@ class Descriptions(ft.Container):
                 t("ui.common.empty"),
                 height=None,
                 size=self._font,
-                padding=ft.Padding.symmetric(
-                    horizontal=self._pad_h, vertical=self._pad_v * 2
-                ),
+                padding=_sym_pad(self._pad_h, self._pad_v * 2),
             )
         if not self.bordered:
             return grid
         return ft.Container(
             bgcolor=SURFACE,
-            border=ft.Border.all(LINE_W, LINE),
+            border=_TABLE_BORDER,
             border_radius=TABLE_RADIUS,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=grid,
@@ -305,9 +320,7 @@ class Descriptions(ft.Container):
             cells = [
                 ft.Container(
                     expand=span,
-                    padding=ft.Padding.only(
-                        right=self._pad_h, top=self._pad_v, bottom=self._pad_v
-                    ),
+                    padding=_edge_pad(self._pad_h, self._pad_v, self._pad_v),
                     content=ft.Column(
                         spacing=4,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -331,9 +344,7 @@ class Descriptions(ft.Container):
             labels.append(
                 ft.Container(
                     expand=span,
-                    padding=ft.Padding.symmetric(
-                        horizontal=self._pad_h, vertical=max(2, self._pad_v - 2)
-                    ),
+                    padding=_sym_pad(self._pad_h, max(2, self._pad_v - 2)),
                     bgcolor=LABEL_BG,
                     alignment=ft.Alignment.CENTER_LEFT,
                     border=self._edge(right=not last_col, bottom=True),
@@ -343,9 +354,7 @@ class Descriptions(ft.Container):
             values.append(
                 ft.Container(
                     expand=span,
-                    padding=ft.Padding.symmetric(
-                        horizontal=self._pad_h, vertical=self._pad_v
-                    ),
+                    padding=_sym_pad(self._pad_h, self._pad_v),
                     alignment=ft.Alignment.CENTER_LEFT,
                     border=self._edge(right=not last_col, bottom=not last_row),
                     content=self._value_content(item),
@@ -386,9 +395,7 @@ class Descriptions(ft.Container):
                 cells.append(
                     ft.Container(
                         width=self.label_width,
-                        padding=ft.Padding.only(
-                            right=8, top=self._pad_v, bottom=self._pad_v
-                        ),
+                        padding=_edge_pad(8, self._pad_v, self._pad_v),
                         alignment=ft.Alignment.TOP_LEFT,
                         content=self._label_content(item),
                     )
@@ -396,9 +403,7 @@ class Descriptions(ft.Container):
             cells.append(
                 ft.Container(
                     expand=True,
-                    padding=ft.Padding.only(
-                        right=self._pad_h, top=self._pad_v, bottom=self._pad_v
-                    ),
+                    padding=_edge_pad(self._pad_h, self._pad_v, self._pad_v),
                     content=self._value_content(item),
                 )
             )
@@ -411,9 +416,7 @@ class Descriptions(ft.Container):
         if not has_label:
             return ft.Container(
                 expand=span,
-                padding=ft.Padding.symmetric(
-                    horizontal=self._pad_h, vertical=self._pad_v
-                ),
+                padding=_sym_pad(self._pad_h, self._pad_v),
                 alignment=ft.Alignment.CENTER_LEFT,
                 border=self._edge(right=not last_col, bottom=not last_row),
                 content=self._value_content(item),
@@ -426,9 +429,7 @@ class Descriptions(ft.Container):
             controls=[
                 ft.Container(
                     width=self.label_width,
-                    padding=ft.Padding.symmetric(
-                        horizontal=self._pad_h, vertical=self._pad_v
-                    ),
+                    padding=_sym_pad(self._pad_h, self._pad_v),
                     bgcolor=LABEL_BG,
                     alignment=ft.Alignment.CENTER_LEFT,
                     border=self._edge(right=True, bottom=not last_row),
@@ -436,9 +437,7 @@ class Descriptions(ft.Container):
                 ),
                 ft.Container(
                     expand=True,
-                    padding=ft.Padding.symmetric(
-                        horizontal=self._pad_h, vertical=self._pad_v
-                    ),
+                    padding=_sym_pad(self._pad_h, self._pad_v),
                     alignment=ft.Alignment.CENTER_LEFT,
                     border=self._edge(right=not last_col, bottom=not last_row),
                     content=self._value_content(item),

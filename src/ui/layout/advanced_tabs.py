@@ -132,6 +132,24 @@ TOP_ROUND = ft.BorderRadius(
     bottom_right=0,
 )
 
+# 热路径上反复出现的值对象（每个标签 / 每次重绘都用同一份）。
+_FACE_BORDER_ACTIVE = ft.Border.only(bottom=ft.BorderSide(2, ft.Colors.PRIMARY))
+_FACE_BORDER_IDLE = ft.Border.only(bottom=ft.BorderSide(2, ft.Colors.TRANSPARENT))
+_MARKER_RADIUS = ft.BorderRadius.all(RADIUS["sm"])
+_TAB_PADDING = ft.Padding.symmetric(horizontal=TAB_PAD_X)
+_PINNED_PADDING = ft.Padding.symmetric(horizontal=8)
+_PINNED_PADDING_NONE = ft.Padding.all(0)
+_PLACEHOLDER_BORDER = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+_FEEDBACK_BORDER = ft.Border.all(1, ft.Colors.PRIMARY)
+_FEEDBACK_RADIUS = ft.BorderRadius.all(RADIUS["lg"])
+_FEEDBACK_PAD = ft.Padding.symmetric(horizontal=TAB_PAD_X)
+_UNREAD_RADIUS = ft.BorderRadius.all(RADIUS["full"])
+_CONTENT_BORDER = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+_CONTENT_RADIUS = ft.BorderRadius.all(RADIUS["lg"])
+_STRIP_BORDER = ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+_ACTIVE_BG = selected_layer("normal")
+_HOVER_BG = state_layer("hover")
+
 #: 内容区默认高度：卡片里请显式给小值（与原生 TabBarView 的约定一致）。
 DEFAULT_CONTENT_HEIGHT = 180
 
@@ -763,20 +781,23 @@ class AdvancedTabs:
         """构建高级标签页。"""
         tr = use_t()
         page = ft.context.page
-        menu_left, menu_top = self._menu_origin(page) if self._menu_open else (0.0, 0.0)
+        menu_show = bool(self._menu_open and self._menu_key is not None)
+        menu_left, menu_top = self._menu_origin(page) if menu_show else (0.0, 0.0)
+        # 菜单只在展开时才构建：右键菜单关闭是常态，收起着不该每帧重造五行菜单。
+        menu_content = self._build_menu(tr) if menu_show else ft.Container()
         use_float_layer(
             page=page,
-            visible=bool(self._menu_open and self._menu_key is not None),
+            visible=menu_show,
             left=menu_left,
             top=menu_top,
-            content=self._build_menu(tr),
+            content=menu_content,
             on_dismiss=self._close_menu,
         )
         return ft.Container(
             width=self.width,
             bgcolor=ft.Colors.SURFACE,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            border_radius=ft.BorderRadius.all(RADIUS["lg"]),
+            border=_CONTENT_BORDER,
+            border_radius=_CONTENT_RADIUS,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
             content=ft.Column(
                 spacing=0,
@@ -802,7 +823,7 @@ class AdvancedTabs:
         return ft.Container(
             height=TAB_HEIGHT,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            border=_STRIP_BORDER,
             content=ft.Row(
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -907,7 +928,7 @@ class AdvancedTabs:
             width=width,
             height=TAB_HEIGHT,
             bgcolor=selected_layer("subtle"),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border=_PLACEHOLDER_BORDER,
             border_radius=TOP_ROUND,
         )
 
@@ -917,9 +938,9 @@ class AdvancedTabs:
             height=TAB_HEIGHT,
             opacity=0.68,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
-            border=ft.Border.all(1, ft.Colors.PRIMARY),
-            border_radius=ft.BorderRadius.all(RADIUS["lg"]),
-            padding=ft.Padding.symmetric(horizontal=TAB_PAD_X),
+            border=_FEEDBACK_BORDER,
+            border_radius=_FEEDBACK_RADIUS,
+            padding=_FEEDBACK_PAD,
             shadow=elevation(3),
             alignment=ft.Alignment.CENTER_LEFT,
             content=self._preview_content(item, tr),
@@ -971,7 +992,7 @@ class AdvancedTabs:
                 ft.Container(
                     width=UNREAD_DOT,
                     height=UNREAD_DOT,
-                    border_radius=ft.BorderRadius.all(RADIUS["full"]),
+                    border_radius=_UNREAD_RADIUS,
                     bgcolor=item.unread_color or ft.Colors.PRIMARY,
                 )
             )
@@ -992,32 +1013,36 @@ class AdvancedTabs:
         )
         before = self._drop_key == key and self._drop_side == "before"
         after = self._drop_key == key and self._drop_side == "after"
-        marker = ft.BorderRadius.all(RADIUS["sm"])
-        return ft.Stack(
-            width=width,
-            height=TAB_HEIGHT,
-            clip_behavior=ft.ClipBehavior.NONE,
-            controls=[
-                face,
+        controls: list[ft.Control] = [face]
+        # 指示线只在拖拽经过这一项时才挂：平时两个 tabs 共 4 个空 Container
+        # 也会被序列化下发，纯属占位浪费。
+        if before:
+            controls.append(
                 ft.Container(
                     width=3,
                     height=TAB_HEIGHT,
                     left=0,
                     top=0,
-                    visible=before,
                     bgcolor=ft.Colors.PRIMARY,
-                    border_radius=marker,
-                ),
+                    border_radius=_MARKER_RADIUS,
+                )
+            )
+        if after:
+            controls.append(
                 ft.Container(
                     width=3,
                     height=TAB_HEIGHT,
                     left=width - 3,
                     top=0,
-                    visible=after,
                     bgcolor=ft.Colors.PRIMARY,
-                    border_radius=marker,
-                ),
-            ],
+                    border_radius=_MARKER_RADIUS,
+                )
+            )
+        return ft.Stack(
+            width=width,
+            height=TAB_HEIGHT,
+            clip_behavior=ft.ClipBehavior.NONE,
+            controls=controls,
         )
 
     def _face(
@@ -1032,9 +1057,9 @@ class AdvancedTabs:
     ) -> ft.Control:
         key = item.key
         if active:
-            bgcolor = selected_layer("normal")
+            bgcolor = _ACTIVE_BG
         elif hovered:
-            bgcolor = state_layer("hover")
+            bgcolor = _HOVER_BG
         else:
             bgcolor = None
         fg = (
@@ -1047,24 +1072,17 @@ class AdvancedTabs:
             if active
             else (ft.Colors.ON_SURFACE if hovered else ft.Colors.ON_SURFACE_VARIANT)
         )
-        face_border = ft.Border(
-            bottom=ft.BorderSide(
-                2,
-                ft.Colors.PRIMARY if active else ft.Colors.TRANSPARENT,
-            )
-        )
+        face_border = _FACE_BORDER_ACTIVE if active else _FACE_BORDER_IDLE
         if item.pinned:
             content = self._pinned_content(
                 item, tr, closable, icon_color, fg, hovered, active
             )
-            padding = (
-                ft.Padding.symmetric(horizontal=8) if closable else ft.Padding.all(0)
-            )
+            padding = _PINNED_PADDING if closable else _PINNED_PADDING_NONE
         else:
             content = self._normal_content(
                 item, tr, closable, fg, icon_color, hovered, active
             )
-            padding = ft.Padding.symmetric(horizontal=TAB_PAD_X)
+            padding = _TAB_PADDING
         return ft.Container(
             width=width,
             height=TAB_HEIGHT,

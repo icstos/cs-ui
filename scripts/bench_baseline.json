@@ -1,29 +1,31 @@
 {
   "import": {
-    "import flet（参照基准）": 87.7,
-    "import ui": 93.4,
-    "import ui.navigation.menu": 190.5,
-    "import ui.layout.table": 185.2,
-    "import ui.input.button": 182.5,
-    "import ui.display.descriptions": 208.1,
-    "from ui.chart import BarChart": 854.0
+    "import flet（参照基准）": 447.6,
+    "import ui": 442.1,
+    "import ui.navigation.menu": 598.9,
+    "import ui.layout.table": 825.2,
+    "import ui.input.button": 608.0,
+    "import ui.display.descriptions": 621.5,
+    "from ui.chart import BarChart": 1368.3
   },
   "render": {
-    "menu 60 顶层 / 240 项 / 10 分组": 5.908,
-    "tree 60 顶层（折叠）": 7.582,
-    "tree 60×4（全展开）": 24.955,
-    "tree 60×4（全展开 + 勾选框）": 35.989,
-    "table 200×6（分页 10 行）": 1.015,
-    "descriptions 24 字段": 1.716,
-    "pagination 1286 项": 0.642,
-    "calendar 月视图": 3.664,
-    "heatmap 365 天": 6.376
+    "menu 60 顶层 / 240 项 / 10 分组": 7.573,
+    "tree 60 顶层（折叠）": 7.422,
+    "tree 60×4（全展开）": 20.338,
+    "tree 60×4（全展开 + 勾选框）": 31.215,
+    "table 200×6（分页 10 行）": 1.445,
+    "descriptions 24 字段": 3.666,
+    "pagination 1286 项": 0.776,
+    "calendar 月视图": 3.828,
+    "heatmap 365 天": 11.186
   },
   "micro": {
-    "menu.find_path（命中叶子）": 0.035,
-    "menu.find_path（未命中）": 0.035,
-    "menu.visible_rows（默认）": 0.011,
-    "menu.prune_expanded": 0.055,
-    "menu.norm_selected": 0.026
+    "menu.find_path（命中叶子）": 0.043,
+    "menu.find_path（未命中）": 0.045,
+    "menu.visible_rows（默认）": 0.027,
+    "menu.prune_expanded": 0.061,
+    "menu.norm_selected": 0.028,
+    "styles.outline_input（缓存命中）": 0.007,
+    "styles.menu_surface（缓存命中）": 0.002
   }
 }

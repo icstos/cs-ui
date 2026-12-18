@@ -81,6 +81,13 @@ from ui.input.panel_field import (
 
 __all__ = ["DEFAULT_PRESETS", "ColorPicker"]
 
+# 预设色块 / 记法按钮反复出现的值对象：它们会随面板一起逐帧重建。
+_PRESET_RADIUS = ft.BorderRadius.all(RADIUS["xs"])
+_PRESET_BORDER = ft.Border.all(1, ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE))
+_PRESET_BORDER_HOT = ft.Border.all(1, ft.Colors.PRIMARY)
+_FMT_RADIUS = ft.BorderRadius.all(RADIUS["sm"])
+_FMT_BORDER = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+
 # ---------------------------------------------------------------------------
 # 面板尺寸
 # ---------------------------------------------------------------------------
@@ -1228,8 +1235,8 @@ class ColorPicker(PanelField, Label):
             width=FMT_W,
             height=ROW_H,
             alignment=ft.Alignment.CENTER,
-            border_radius=ft.BorderRadius.all(RADIUS["sm"]),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=_FMT_RADIUS,
+            border=_FMT_BORDER,
             bgcolor=HOVER_BG if self._hover == "fmt" else None,
             on_click=lambda _e: self._toggle_format(),
             on_hover=lambda e: self._hover_key("fmt", truthy(e.data)),
@@ -1373,13 +1380,8 @@ class ColorPicker(PanelField, Label):
             expand=True,
             height=height,
             bgcolor=native_color(*rgba),
-            border_radius=ft.BorderRadius.all(RADIUS["xs"]),
-            border=ft.Border.all(
-                1,
-                ft.Colors.PRIMARY
-                if hot
-                else ft.Colors.with_opacity(0.12, ft.Colors.ON_SURFACE),
-            ),
+            border_radius=_PRESET_RADIUS,
+            border=_PRESET_BORDER_HOT if hot else _PRESET_BORDER,
             on_click=lambda _e, c=color: self._pick_preset(c),
             on_hover=lambda e, c=color: self._hover_key(f"p{c}", truthy(e.data)),
             tooltip=ft.Tooltip(message=color),

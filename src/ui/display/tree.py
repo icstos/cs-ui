@@ -50,6 +50,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.empty import EMPTY_HEIGHT, empty_line
+from ui.core.events import truthy
 from ui.core.i18n import t, use_t
 from ui.input.button import Button
 from ui.core.tokens import (
@@ -90,6 +91,24 @@ _CHECK_BORDER_OFF = ft.Border.all(1.5, DISABLED_FG)
 _CHECK_RADIUS = ft.BorderRadius.all(3)  # 同上：三种状态共用一个圆角值
 _HALF_BAR_RADIUS = ft.BorderRadius.all(1)  # 半选短横的圆角，同上
 _CHECK_MARGIN = ft.Margin.only(right=2)  # 复选框与标签之间的固定间距
+_ROW_MARGIN = ft.Margin.symmetric(horizontal=4)  # 行与容器左右边缘的留白
+_ROW_RADIUS = ft.BorderRadius.all(RADIUS["md"])  # 行底色圆角，所有行共用
+_ARROW_RADIUS = ft.BorderRadius.all(RADIUS["sm"])  # 箭头命中底的圆角
+_ICON_MARGIN = ft.Margin.only(right=4)  # 节点图标与文字之间
+_TRAILING_PAD = ft.Padding.only(left=8)  # 尾部文本左侧留白
+
+#: 行内边距缓存：无引导线时缩进直接折进左内边距（一种宽度一个 Padding，
+#: 树深度有限，缓存不会膨胀）。
+_ROW_PADDINGS: dict[int, ft.Padding] = {}
+
+
+def _row_padding(left: int) -> ft.Padding:
+    """行内边距：``left`` 是层级缩进，右侧固定 8。"""
+    cached = _ROW_PADDINGS.get(left)
+    if cached is None:
+        cached = ft.Padding.only(left=left, right=8)
+        _ROW_PADDINGS[left] = cached
+    return cached
 
 
 class _Check(enum.Enum):
@@ -614,6 +633,12 @@ class Tree:
 
         ``hovered`` / ``on_enter`` / ``on_exit`` 由 :func:`_tree_row` 提供：悬停状态
         属于**行**，不属于树 —— 放在树上就会"划过一行重画全部"。
+
+        控件开销取"最省"的写法：一行只有一次手势时挂在 ``Container`` 上，不再
+        外包 ``GestureDetector``（实测一个 ``GestureDetector`` ≈ 38µs，是
+        ``Container`` 的两倍多，240 行就是 9ms）。右键回调只有
+        ``GestureDetector`` 有 → 只有需要它时才走外包这条路。没有引导线时，
+        缩进直接折进行容器的左内边距，不再为每一级建一个占位 ``Container``。
         """
         disabled = self.disabled or row.node.disabled
         state = self._states.get(row.key, _Check.UNCHECKED)
@@ -626,10 +651,17 @@ class Tree:
         else:
             bgcolor = None
 
-        controls: list[ft.Control] = [
-            *self._guides(row.depth),
-            self._arrow(row, disabled),
-        ]
+        indent = row.depth * self.indent
+        controls: list[ft.Control] = []
+        if self.show_lines:
+            controls.extend(self._guides(row.depth))
+            indent = 0
+        # 叶子的箭头位只是等宽占位 —— 无引导线时把它折进左内边距，省掉一行
+        # 一个空 Container；有引导线时缩进里要画竖线，不能把占位挪到竖线前。
+        if row.children or self.show_lines:
+            controls.append(self._arrow(row, disabled))
+        else:
+            indent += ARROW_BOX
         if self.show_checkbox:
             controls.append(self._checkbox(row, state, disabled))
         if row.node.icon:
@@ -638,7 +670,7 @@ class Tree:
         if row.node.trailing:
             controls.append(
                 ft.Container(
-                    padding=ft.Padding.only(left=8),
+                    padding=_TRAILING_PAD,
                     content=ft.Text(
                         row.node.trailing,
                         size=TRAILING_SIZE,
@@ -650,34 +682,76 @@ class Tree:
                 )
             )
 
-        body = ft.Container(
+        if disabled:
+            # 禁用行不挂手势：GestureDetector 一个事件都没有时会抛错（真机踩过）
+            return self._row_body(row, controls, indent, bgcolor)
+
+        # 右键回调只有 GestureDetector 支持：需要它时才外包手势层。
+        if self.on_node_context is not None:
+            handlers: dict[str, object] = {
+                "on_tap": partial(self._on_row_tap, row.key),
+                "on_secondary_tap": partial(self._on_row_context, row.key),
+            }
+            if on_enter is not None:
+                handlers["on_enter"] = on_enter
+            if on_exit is not None:
+                handlers["on_exit"] = on_exit
+            return ft.GestureDetector(  # type: ignore[arg-type]
+                content=self._row_body(row, controls, indent, bgcolor), **handlers
+            )
+
+        # 其余情况直接挂在行容器上：on_hover 携带 "true" / "false"。
+        body = self._row_body(
+            row,
+            controls,
+            indent,
+            bgcolor,
+            on_click=partial(self._on_row_tap, row.key),
+            on_hover=(
+                self._hover_bridge(on_enter, on_exit)
+                if on_enter is not None or on_exit is not None
+                else None
+            ),
+        )
+        return body
+
+    @staticmethod
+    def _hover_bridge(
+        on_enter: Callable | None, on_exit: Callable | None
+    ) -> Callable[[ft.ControlEvent], None]:
+        """把 ``Container.on_hover`` 的进 / 出载荷折成 enter / exit 两个回调。"""
+
+        def bridge(e: ft.ControlEvent) -> None:
+            if truthy(e.data):
+                if on_enter is not None:
+                    on_enter(e)
+            elif on_exit is not None:
+                on_exit(e)
+
+        return bridge
+
+    def _row_body(
+        self,
+        row: _Row,
+        controls: list[ft.Control],
+        indent: int,
+        bgcolor: ft.ColorValue | None,
+        **handlers: object,
+    ) -> ft.Container:
+        """行容器本体：高度、内边距、底色与内容行。"""
+        return ft.Container(
             height=self.node_height,
-            margin=ft.Margin.symmetric(horizontal=4),
-            padding=ft.Padding.only(right=8),
-            border_radius=ft.BorderRadius.all(RADIUS["md"]),
+            margin=_ROW_MARGIN,
+            padding=_row_padding(indent),
+            border_radius=_ROW_RADIUS,
             bgcolor=bgcolor,
             content=ft.Row(
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=controls,
             ),
+            **handlers,  # type: ignore[arg-type]
         )
-
-        # 禁用行不挂手势：GestureDetector 一个事件都没有时会抛错（真机踩过）
-        handlers: dict[str, object] = {}
-        if not disabled:
-            handlers["on_tap"] = partial(self._on_row_tap, row.key)
-            if self.on_node_context is not None:
-                handlers["on_secondary_tap"] = partial(self._on_row_context, row.key)
-            # 悬停用 enter / exit：GestureDetector 的 hover 载荷是 None，
-            # 拿不到"进/出"（只有 Container 给 "true"/"false"）。
-            if on_enter is not None:
-                handlers["on_enter"] = on_enter
-            if on_exit is not None:
-                handlers["on_exit"] = on_exit
-        if not handlers:
-            return body
-        return ft.GestureDetector(content=body, **handlers)  # type: ignore[arg-type]
 
     def _guides(self, depth: int) -> list[ft.Control]:
         """层级缩进；``show_lines`` 时每级再画一根 1px 竖线。
@@ -686,20 +760,19 @@ class Tree:
         引导线整棵树会拍平（真机截图里踩过）。竖线放在缩进格的正中，正好对齐
         上一级箭头的中心；高度取整行高，行与行之间自然接成一条连续的线。
         """
+        if not self.show_lines:
+            # 无引导线时不建占位控件：缩进由行容器的左内边距承担。
+            return []
         cells: list[ft.Control] = []
         for _ in range(depth):
-            if self.show_lines:
-                content: ft.Control | None = ft.Container(
-                    width=1, height=self.node_height, bgcolor=GUIDE_COLOR
-                )
-            else:
-                content = None
             cells.append(
                 ft.Container(
                     width=self.indent,
                     height=self.node_height,
                     alignment=ft.Alignment.CENTER,
-                    content=content,
+                    content=ft.Container(
+                        width=1, height=self.node_height, bgcolor=GUIDE_COLOR
+                    ),
                 )
             )
         return cells
@@ -710,11 +783,11 @@ class Tree:
             return ft.Container(width=ARROW_BOX, height=ARROW_BOX)
 
         expanded = row.key in self.expanded
-        icon = ft.Container(
+        return ft.Container(
             width=ARROW_BOX,
             height=ARROW_BOX,
             alignment=ft.Alignment.CENTER,
-            border_radius=ft.BorderRadius.all(RADIUS["sm"]),
+            border_radius=_ARROW_RADIUS,
             content=ft.Icon(
                 ft.Icons.KEYBOARD_ARROW_DOWN
                 if expanded
@@ -722,11 +795,8 @@ class Tree:
                 size=18,
                 color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
             ),
-        )
-        if self.disabled:
-            return icon
-        return ft.GestureDetector(
-            on_tap=partial(self._on_arrow_tap, row.key), content=icon
+            # 树级禁用才摘掉点击：节点禁用仍可展开查看子树（看得到、选不了）。
+            on_click=None if self.disabled else partial(self._on_arrow_tap, row.key),
         )
 
     def _checkbox(self, row: _Row, state: _Check, disabled: bool) -> ft.Control:
@@ -769,24 +839,20 @@ class Tree:
                 border=_CHECK_BORDER_OFF if disabled else _CHECK_BORDER,
             )
 
-        hit = ft.Container(
+        return ft.Container(
             width=CHECK_HIT,
             height=CHECK_HIT,
             margin=_CHECK_MARGIN,
             alignment=ft.Alignment.CENTER,
             content=box,
-        )
-        if disabled:
-            return hit
-        return ft.GestureDetector(
-            on_tap=partial(self._on_check_tap, row.key), content=hit
+            on_click=None if disabled else partial(self._on_check_tap, row.key),
         )
 
     def _icon(self, row: _Row, disabled: bool) -> ft.Control:
         return ft.Container(
             width=18,
             height=18,
-            margin=ft.Margin.only(right=4),
+            margin=_ICON_MARGIN,
             alignment=ft.Alignment.CENTER,
             content=ft.Icon(
                 row.node.icon,

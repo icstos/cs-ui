@@ -29,6 +29,13 @@ Flet 1.0.0 起，输入类控件的 ``border_radius`` / ``border_color`` /
     字典形式下，某个状态若**未显式**给出 ``side``，它会继承 ``DEFAULT`` 条目的
     ``side``。所以只想改常规色、其余交给主题时，不要给 ``DEFAULT`` 传 ``side``，
     即 ``color=None``。
+
+.. note::
+    **结果按入参缓存，调用方按只读值使用。** 输入框、下拉框、分页器每次重渲染
+    都会来取这几份样式；一次 ``outline_input`` 要新建 3~4 个边框对象，实测
+    18µs —— 与新建一个 ``Container`` 同价。样式全是纯值对象，序列化到 Flutter
+    后才解析角色色，所以提前建好共享不会把配色固定在某个主题上。不要修改返回
+    的字典 / 对象（与 ``ui.core.tokens`` 里共享的色串同一约定）。
 """
 
 from __future__ import annotations
@@ -57,14 +64,28 @@ DEFAULT_FOCUSED_COLOR = ft.Colors.PRIMARY
 DEFAULT_ERROR_COLOR = ft.Colors.ERROR
 
 
+#: 菜单表面缓存：``Alignment`` 是可变值对象（不可哈希），所以把坐标拆出来当键。
+_MENU_SURFACE_CACHE: dict[tuple, ft.MenuStyle] = {}
+
+
 def menu_surface(
     *,
     alignment: ft.Alignment | None = None,
     min_width: float = 0,
     elevation: int | float = 3,
 ) -> ft.MenuStyle:
-    """构造近白底、发丝描边与轻阴影的弹出菜单表面。"""
-    return ft.MenuStyle(
+    """构造近白底、发丝描边与轻阴影的弹出菜单表面（按入参缓存）。"""
+    key = (
+        min_width,
+        elevation,
+        None
+        if alignment is None
+        else (getattr(alignment, "x", 0), getattr(alignment, "y", 0)),
+    )
+    cached = _MENU_SURFACE_CACHE.get(key)
+    if cached is not None:
+        return cached
+    surface = ft.MenuStyle(
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
         shadow_color=ft.Colors.SHADOW,
         elevation=elevation,
@@ -74,6 +95,8 @@ def menu_surface(
         min_size=ft.Size(min_width, 0),
         alignment=alignment,
     )
+    _MENU_SURFACE_CACHE[key] = surface
+    return surface
 
 
 def _state_borders(
@@ -115,6 +138,11 @@ def _state_borders(
     return borders
 
 
+#: 输入边框缓存。入参全部是数字 / 颜色串 / 枚举（可哈希），组合数是有限的
+#: 十来种，缓存没有膨胀风险。
+_INPUT_BORDER_CACHE: dict[tuple, dict[ft.ControlState, ft.InputBorder]] = {}
+
+
 def outline_input(
     radius: float = INPUT_RADIUS,
     color: ft.ColorValue | None = None,
@@ -137,7 +165,11 @@ def outline_input(
     Returns:
         ``{ControlState.DEFAULT | FOCUSED | ERROR | DISABLED: OutlineInputBorder}``。
     """
-    return _state_borders(
+    key = (radius, color, focused_color, width, error_color)
+    cached = _INPUT_BORDER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    borders = _state_borders(
         ft.OutlineInputBorder,
         color=color,
         focused_color=focused_color,
@@ -146,6 +178,8 @@ def outline_input(
         focused_width=width,
         shape={"border_radius": ft.BorderRadius.all(radius)},
     )
+    _INPUT_BORDER_CACHE[key] = borders
+    return borders
 
 
 def underline_input(
@@ -158,7 +192,11 @@ def underline_input(
 
     聚焦态下划线加粗到 ``width * 2``，与 Material 规范一致。
     """
-    return _state_borders(
+    key = (color, focused_color, width, error_color)
+    cached = _INPUT_BORDER_CACHE.get(key)
+    if cached is not None:
+        return cached
+    borders = _state_borders(
         ft.UnderlineInputBorder,
         color=color,
         focused_color=focused_color,
@@ -167,3 +205,5 @@ def underline_input(
         focused_width=width * 2,
         shape={},
     )
+    _INPUT_BORDER_CACHE[key] = borders
+    return borders

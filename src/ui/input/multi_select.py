@@ -89,6 +89,11 @@ LOCKED_FG = disabled_layer()
 #: 页脚「完成」在悬停表里的键：与选项行的键（选项文本）不会撞名。
 _DONE_KEY = "done"
 
+# 选项行共用一份几何值对象（几十行逐行新建纯属浪费）。
+_ROW_MARGIN = ft.Margin.symmetric(horizontal=PANEL_PAD)
+_ROW_PAD = ft.Padding.symmetric(horizontal=8)
+_ROW_RADIUS = ft.BorderRadius.all(ROW_RADIUS)
+
 
 @ft.observable
 @dataclass
@@ -272,16 +277,20 @@ class MultiSelect(Label):
         field = self._build_field()
         floating = self._should_float(page)
         left, top, bottom = self._panel_origin(page)
+        show_panel = self.is_open and not self.disabled
+        # 面板只在展开时才构建（与 ColorPicker / DateInput 同一条口径）：
+        # 选项行 + 全选行 + 页脚收起着每帧造一遍纯属浪费。
+        panel = self._build_panel() if show_panel else ft.Container()
 
         # 无条件调用（hook 顺序必须稳定）；visible=False 时浮层自动移除。
         # hole 把输入框从遮罩里挖出来，否则 Chip 的 × 会被遮罩抢走点击。
         use_float_layer(
             page=page,
-            visible=floating and self.is_open and not self.disabled,
+            visible=floating and show_panel,
             left=left,
             top=top,
             bottom=bottom,
-            content=self._build_panel(),
+            content=panel,
             on_dismiss=self.close,
             hole=None
             if self._anchor is None
@@ -291,9 +300,9 @@ class MultiSelect(Label):
         if floating:
             # 面板在浮层里，布局只占折叠态的高度。
             body: ft.Control = field
-        elif self.is_open and not self.disabled:
+        elif show_panel:
             # 降级：面板流内展开，下方内容随之下移。
-            body = ft.Column(controls=[field, self._build_panel()], spacing=PANEL_GAP)
+            body = ft.Column(controls=[field, panel], spacing=PANEL_GAP)
         else:
             body = field
 
@@ -667,9 +676,9 @@ class MultiSelect(Label):
 
         return ft.Container(
             height=ROW_HEIGHT,
-            margin=ft.Margin.symmetric(horizontal=PANEL_PAD),
-            padding=ft.Padding.symmetric(horizontal=8),
-            border_radius=ft.BorderRadius.all(ROW_RADIUS),
+            margin=_ROW_MARGIN,
+            padding=_ROW_PAD,
+            border_radius=_ROW_RADIUS,
             bgcolor=bgcolor,
             on_click=None if blocked else on_click,
             on_hover=None

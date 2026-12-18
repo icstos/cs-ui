@@ -678,12 +678,15 @@ class DateInput(CalendarPanel, Label):
         use_t()  # 订阅语言：占位符、页脚、标题、星期名都要跟着切
         page = ft.context.page
         field = self._build_field(self._text_field(), self._trailing_icon())
-        panel = self._build_panel()
         floating = self._should_float(page)
+        show_panel = self.is_open and not self.disabled
+        # 面板只在展开时才构建：月历是 42 个日期格 + 页头页脚，收起着每帧造一遍
+        # 纯属浪费（与 ColorPicker 同一条口径）。
+        panel = self._build_panel() if show_panel else ft.Container()
 
         if floating:
             body: ft.Control = field  # 面板在浮层里，布局只占折叠态的高度
-        elif self.is_open and not self.disabled:
+        elif show_panel:
             body = ft.Column(controls=[field, panel], spacing=PANEL_GAP)
         else:
             body = field

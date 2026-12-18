@@ -644,12 +644,14 @@ class Cascader(PanelField, Label):
         use_t()
         page = ft.context.page
         field = self._build_field(self._inner_field(), self._trailing_icon())
-        panel = self._build_panel()
         floating = self._should_float(page)
+        show_panel = self.is_open and not self.disabled
+        # 面板只在展开时才构建：多列选项（或过滤命中列表）收起着不该每帧重造。
+        panel = self._build_panel() if show_panel else ft.Container()
 
         if floating:
             body: ft.Control = field
-        elif self.is_open and not self.disabled:
+        elif show_panel:
             body = ft.Column(controls=[field, panel], spacing=PANEL_GAP)
         else:
             body = field

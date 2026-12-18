@@ -80,6 +80,13 @@ FG_MUTED = ft.Colors.ON_SURFACE_VARIANT
 #: 标签类文字（"前往""每页""项"）与总数同色
 LABEL_FG = ft.Colors.ON_SURFACE_VARIANT
 
+#: 页码格的描边只有三种状态 —— 建一次共用（逐格新建 Border ≈ 3µs/个）。
+_BORDER_CURRENT = ft.Border.all(1, CURRENT_BG)
+_BORDER_IDLE = ft.Border.all(1, PAGE_BORDER)
+_BORDER_HOVER = ft.Border.all(1, PAGE_BORDER_HOVER)
+_JUMP_PAD = ft.Padding.symmetric(horizontal=0, vertical=6)
+_SIZE_PAD = ft.Padding.symmetric(horizontal=6, vertical=6)
+
 
 def _page_width(label: str) -> int:
     """页码格子宽度：两位数以内是正方形，三位数起按字数往外让。
@@ -129,9 +136,8 @@ def _page_cell(
         alignment=ft.Alignment.CENTER,
         # bgcolor 留 None 才是透明（写 Colors.TRANSPARENT 会得到一块灰底）
         bgcolor=CURRENT_BG if current else None,
-        border=ft.Border.all(
-            1,
-            CURRENT_BG if current else (PAGE_BORDER_HOVER if lit else PAGE_BORDER),
+        border=(
+            _BORDER_CURRENT if current else (_BORDER_HOVER if lit else _BORDER_IDLE)
         ),
         content=ft.Text(
             str(page),
@@ -292,7 +298,7 @@ def _jumper(state: PaginationState) -> ft.Row:
                 height=BTN,
                 text_size=FONT_SIZE["body"],
                 text_align=ft.TextAlign.CENTER,
-                content_padding=ft.Padding.symmetric(horizontal=0, vertical=6),
+                content_padding=_JUMP_PAD,
                 on_submit=state.handle_goto_page_submit,
                 border=outline_input(
                     BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
@@ -325,7 +331,7 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
                 width=SIZE_W,
                 text_size=FONT_SIZE["body"],
                 dense=True,
-                content_padding=ft.Padding.symmetric(horizontal=6, vertical=6),
+                content_padding=_SIZE_PAD,
                 border=outline_input(
                     BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
                 ),
