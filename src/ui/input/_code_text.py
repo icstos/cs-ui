@@ -26,7 +26,13 @@ from enum import StrEnum
 
 import flet as ft
 
-from ui.core.fonts import mono_advance_em
+from ui.core.fonts import (
+    BODY_FAMILY,
+    BOLD_FAMILY,
+    body_font_fallback,
+    mono_advance_em,
+    monospace_font_fallback,
+)
 
 __all__ = [
     "COMMON_LANGUAGES",
@@ -54,6 +60,7 @@ __all__ = [
     "code_line_h",
     "edit_strut",
     "emphasize_spec",
+    "font_fallback",
     "highlight_lines",
     "hit_test_line_x_raw",
     "lang_display",
@@ -447,6 +454,18 @@ def lang_entries(current: str) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 # 字体度量与命中
 # ---------------------------------------------------------------------------
+def font_fallback(font_family: str | None) -> list[str]:
+    """字体族 → cs-ui 对应回退链（字体配置 = 族名 + 平台回退链）。
+
+    显式写了 ``font_family`` 的控件必须成对带 ``font_family_fallback``，否则
+    中文/符号在等宽族（JetBrains Mono 无 CJK 字形）里会落到 Flutter 默认回退，
+    绕过 cs-ui 的字体配置。正文两族走正文回退链，等宽及自定义族走等宽回退链。
+    """
+    if font_family in (BODY_FAMILY, BOLD_FAMILY):
+        return body_font_fallback()
+    return monospace_font_fallback()
+
+
 def span_style(
     color: str,
     size: float,
@@ -458,6 +477,7 @@ def span_style(
     return ft.TextStyle(
         color=color,
         font_family=font_family,
+        font_family_fallback=font_fallback(font_family) if font_family else None,
         size=size,
         height=height,
         letter_spacing=LETTER_SPACING,

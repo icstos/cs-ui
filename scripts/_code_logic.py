@@ -21,14 +21,23 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft  # noqa: E402
 
+from ui.core.fonts import (  # noqa: E402
+    BODY_FAMILY,
+    BOLD_FAMILY,
+    body_font_fallback,
+    monospace_family,
+    monospace_font_fallback,
+)
 from ui.core.tokens import semantic_text  # noqa: E402
 from ui.input._code_text import (  # noqa: E402
     CodeHeader,
     CodePalette,
     apply_indent,
     clear_highlight_cache,
+    font_fallback,
     highlight_lines,
     lang_entries,
+    span_style,
 )
 from ui.input.code import (  # noqa: E402
     CODE_PALETTE_DARK,
@@ -277,6 +286,25 @@ section("语言清单：未知当前值补到末项")
 entries = lang_entries("brainfuck")
 check("未知语言进入菜单", entries[-1], ("brainfuck", "brainfuck"))
 check("常用清单原样在前", entries[1], ("python", "Python"))
+
+# ---------------------------------------------------------------------------
+section("字体：族名与回退链成对")
+check("正文族走正文回退链", font_fallback(BODY_FAMILY), body_font_fallback())
+check("粗体族走正文回退链", font_fallback(BOLD_FAMILY), body_font_fallback())
+check("等宽族走等宽回退链", font_fallback(monospace_family()), monospace_font_fallback())
+check("未知族默认等宽回退链", font_fallback("Unknown Font"), monospace_font_fallback())
+_code_style = span_style("#111111", 12, font_family=monospace_family())
+check("span_style 成对带回退链", _code_style.font_family_fallback, monospace_font_fallback())
+_header_face = _header(CodeHeader(language="python"))
+_header_texts = [
+    c for c in _walk(_header_face) if isinstance(c, ft.Text) and c.font_family
+]
+check("顶部行文案都成对带回退链", bool(_header_texts), True)
+check(
+    "顶部行文案回退链与族名匹配",
+    all(c.font_family_fallback == font_fallback(c.font_family) for c in _header_texts),
+    True,
+)
 
 # ---------------------------------------------------------------------------
 if _fails:

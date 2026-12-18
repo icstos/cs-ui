@@ -36,7 +36,12 @@ from dataclasses import replace
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.fonts import mono_advance_em, monospace_family
+from ui.core.fonts import (
+    active_family,
+    body_font_fallback,
+    mono_advance_em,
+    monospace_family,
+)
 from ui.core.i18n import register_messages, use_t
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
 from ui.layout.expander import Expander
@@ -66,6 +71,7 @@ from ._code_text import (
     clear_highlight_cache,
     edit_strut,
     emphasize_spec,
+    font_fallback,
     highlight_lines,
     lang_display,
     lang_entries,
@@ -319,6 +325,7 @@ def _build_header(
     tr,
     *,
     font_family: str | None = None,
+    font_family_fallback: list[str] | None = None,
     copied: bool = False,
     on_copy=None,
     wrapped: bool = True,
@@ -338,10 +345,17 @@ def _build_header(
     没有 ``on_change_language`` 时语言画静态标签：只读代码块的菜单点不动，
     不该长得像能点。折叠只有宿主给了 ``on_toggle_collapse`` 才画，避免假入口。
     文案优先取宿主覆盖值，否则走 i18n——两条路径都不是硬编码中文，切语言即时生效。
+    ``font_family`` / ``font_family_fallback`` 是界面文案（语言名 / 行数）的字体配置：
+    调用方传 cs-ui 正文字体族 + 正文回退链（等宽族不含 CJK 字形）；缺回退链时按族名补链。
     """
     fg = cfg.fg or palette.fg
     muted = cfg.muted or palette.muted
     success = palette.success or semantic_text("success")
+    fb = (
+        font_family_fallback
+        if font_family_fallback is not None
+        else (font_fallback(font_family) if font_family else None)
+    )
 
     def _icon_button(
         icon: str,
@@ -378,6 +392,7 @@ def _build_header(
         size=FONT_SIZE["small"],
         color=muted,
         font_family=font_family,
+        font_family_fallback=fb,
         max_lines=1,
         overflow=ft.TextOverflow.ELLIPSIS,
     )
@@ -418,6 +433,7 @@ def _build_header(
                             if selected
                             else ft.FontWeight.W_400,
                             font_family=font_family,
+                            font_family_fallback=fb,
                             max_lines=1,
                             overflow=ft.TextOverflow.ELLIPSIS,
                         ),
@@ -458,6 +474,7 @@ def _build_header(
                             size=FONT_SIZE["small"],
                             color=fg,
                             font_family=font_family,
+                            font_family_fallback=fb,
                             max_lines=1,
                             overflow=ft.TextOverflow.ELLIPSIS,
                         ),
@@ -484,6 +501,7 @@ def _build_header(
                 size=FONT_SIZE["caption"],
                 color=muted,
                 font_family=font_family,
+                font_family_fallback=fb,
             )
         )
 
@@ -585,6 +603,7 @@ def CodeEditor(
         palette: 语义色与结构色；``None`` 用 M3 角色色。
         shadow: 卡片阴影；``None`` 不画。
         font_family / font_size / line_height: 高亮层与编辑层共用的字体度量。
+            回退链按 cs-ui 字体配置自动成对补齐（等宽族不含 CJK 字形，中文走平台回退）。
         word_wrap: 是否折行：开则按容器宽度折行，关则整块横向滚动。它既是初值，
             也是期望值；顶部行的折行开关点过之后以用户选择为准（见 ``CodeHeader``）。
         content_width: 父级可用宽度；用于把点击坐标映射为字符偏移。
@@ -633,6 +652,9 @@ def CodeEditor(
     # 代码控件默认等宽：漏传字体家族时，高亮层与编辑层的度量都按比例字体算，
     # 折行点与光标会随字符累积漂移。
     font_family = font_family or monospace_family()
+    # 族名与回退链成对使用：等宽族 JetBrains Mono 不含 CJK 字形，缺失回退链时
+    # 中文注释会落到 Flutter 默认回退，绕过 cs-ui 的字体配置。
+    fallback = font_fallback(font_family)
 
     # 语言只解析一次：header 与正文谁给了就用谁，避免「顶部写着 Python、
     # 正文却按纯文本渲染」这类两处不同步的高亮缺失。
@@ -737,21 +759,19 @@ def CodeEditor(
     )
 
     # ============================ 浏览态 ============================
-    def _gutter_cell(
-        n: int,
-        active: bool = False,
-        mark: str | None = None,
-        selected_row: bool = False,
-    ) -> ft.Control:
-        """行号单元格：固定列宽、顶右对齐，行号摘出外层 SelectionArea。"""
+    def _gutter_cell(n: int, active: bool = False) -> ft.Control:
+        """行号数字单元格：透明底、固定列宽、顶右对齐，行号摘出外层 SelectionArea。
+
+        底色 / 当前行高亮 / 左右标记与分隔线由 :func:`_gutter_band` 铺满整行高度。
+        """
         num_color = p.current_line if active else ft.Colors.with_opacity(0.55, p.muted)
-        bar = dec.mark_colors.get(mark or "", "") if mark else ""
         return ft.Container(
             content=ft.Text(
                 value=str(n),
                 size=max(9, round(font_size * 0.78)),
                 color=num_color,
                 font_family=font_family,
+                font_family_fallback=fallback,
                 weight=ft.FontWeight.W_500 if active else ft.FontWeight.NORMAL,
                 text_align=ft.TextAlign.RIGHT,
                 height=text_h,
@@ -761,6 +781,26 @@ def CodeEditor(
             ),
             width=gutter_w,
             height=text_h,
+            alignment=ft.Alignment.TOP_RIGHT,
+            padding=ft.Padding.only(top=_GAP_SM, right=_GAP_MD),
+        )
+
+    def _gutter_band(
+        active: bool, mark: str | None, selected_row: bool
+    ) -> ft.Container:
+        """行号槽底板：`top=0 / bottom=0` 随 Stack 上下贴边铺满整行高度。
+
+        不能写死 ``height=text_h``：含中文/emoji 的代码行使用回退字形，行盒更高，
+        底槽会在行尾下方露出缺口；也不能用行 Row 的 ``STRETCH`` —— 外层是自然
+        排版的 Column（高度无上界），STRETCH 会把跨轴约束变成无穷大，Flutter
+        布局产生 NaN。
+        """
+        bar = dec.mark_colors.get(mark or "", "") if mark else ""
+        return ft.Container(
+            left=0,
+            top=0,
+            bottom=0,
+            width=gutter_w,
             bgcolor=(
                 ft.Colors.with_opacity(0.26, p.current_line)
                 if active
@@ -770,8 +810,6 @@ def CodeEditor(
                 right=ft.BorderSide(1, border_color),
                 left=ft.BorderSide(3, bar) if bar else None,
             ),
-            alignment=ft.Alignment.TOP_RIGHT,
-            padding=ft.Padding.only(top=_GAP_SM, right=_GAP_MD),
         )
 
     def _nowrap_fill_width() -> float:
@@ -859,15 +897,11 @@ def CodeEditor(
                 )
             return spans
 
-        def _lead(row: DisplayRow, mark: str | None) -> ft.Control | None:
+        def _lead(row: DisplayRow) -> ft.Control | None:
             """行首的行号槽 / 折叠柄；两者都没有时整个控制不生成。"""
             cells: list[ft.Control] = []
             if gutter_w:
-                cells.append(
-                    _gutter_cell(
-                        row.line + 1, row.line == active_line, mark, bool(sel_bg)
-                    )
-                )
+                cells.append(_gutter_cell(row.line + 1, row.line == active_line))
             if show_folds:
                 cells.append(_fold_cell(row.node, row.line, row.folded))
             if not cells:
@@ -939,33 +973,59 @@ def CodeEditor(
             emph_bg = ft.Colors.with_opacity(
                 0.30, dec.mark_colors.get(mark or "", p.current_line)
             )
-            lead = _lead(row, mark)
-            rows.append(
-                ft.Container(
-                    content=ft.Row(
-                        controls=[
-                            *([] if lead is None else [lead]),
-                            ft.Text(
-                                spans=_spans(_pieces(row, mark), emph_bg),
-                                style=span_style(
-                                    p.fg,
-                                    font_size,
-                                    line_height,
-                                    font_family=font_family,
-                                ),
-                                text_align=ft.TextAlign.LEFT,
-                                expand=wrap,
-                                no_wrap=not wrap,
+            lead = _lead(row)
+            row_bg_color = sel_bg or row_bg or None
+            row_ctl = ft.Container(
+                content=ft.Row(
+                    controls=[
+                        *([] if lead is None else [lead]),
+                        ft.Text(
+                            spans=_spans(_pieces(row, mark), emph_bg),
+                            style=span_style(
+                                p.fg,
+                                font_size,
+                                line_height,
+                                font_family=font_family,
                             ),
-                        ],
-                        spacing=_GAP_MD,
-                        vertical_alignment=ft.CrossAxisAlignment.START,
-                    ),
-                    bgcolor=sel_bg or row_bg or None,
-                    ink=False,
-                    padding=ft.Padding.only(right=_GAP_MD),
-                    on_tap_down=lambda e, i=i: _record_tap(i, e),
-                    on_click=lambda e, i=i: _click_row(i, e),
+                            text_align=ft.TextAlign.LEFT,
+                            expand=wrap,
+                            no_wrap=not wrap,
+                        ),
+                    ],
+                    spacing=_GAP_MD,
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                ),
+                bgcolor=row_bg_color if not gutter_w else None,
+                ink=False,
+                padding=ft.Padding.only(right=_GAP_MD),
+                on_tap_down=lambda e, i=i: _record_tap(i, e),
+                on_click=lambda e, i=i: _click_row(i, e),
+            )
+            if not gutter_w:
+                rows.append(row_ctl)
+                _emit_gaps(i)
+                continue
+            # 行高由 row_ctl 的代码文本决定；行号槽底板在 Stack 里上下贴边，
+            # 自然铺满整行（含中文回退字形更高行盒）。整行底色单独成层，
+            # 让底板的底色 / 分隔线 / 标记条始终可见。
+            layers: list[ft.Control] = []
+            if row_bg_color:
+                layers.append(
+                    ft.Container(
+                        left=0,
+                        top=0,
+                        right=0,
+                        bottom=0,
+                        bgcolor=row_bg_color,
+                    )
+                )
+            layers.append(_gutter_band(row.line == active_line, mark, bool(sel_bg)))
+            layers.append(row_ctl)
+            rows.append(
+                ft.Stack(
+                    alignment=ft.Alignment.TOP_LEFT,
+                    clip_behavior=ft.ClipBehavior.NONE,
+                    controls=layers,
                 )
             )
             _emit_gaps(i)
@@ -1069,6 +1129,7 @@ def CodeEditor(
             text_size=font_size,
             text_style=ft.TextStyle(
                 font_family=font_family,
+                font_family_fallback=fallback,
                 size=font_size,
                 height=line_height,
                 letter_spacing=0.25,
@@ -1351,7 +1412,8 @@ def CodeEditor(
             cfg,
             p,
             tr,
-            font_family=font_family,
+            font_family=active_family(),
+            font_family_fallback=body_font_fallback(),
             copied=copied,
             on_copy=cfg.on_copy or _builtin_copy,
             wrapped=wrap,
