@@ -663,6 +663,23 @@ check(
     drop_events,
     [],
 )
+# 回归：跨实例拖放的空白区 DragTarget 必须留在 Stack 内部（定位容器里），
+# 不能包在 viewport 外层 —— Flet/Flutter 下会让标签栏视口宽度塌成 0，拆分时
+# 两侧标签全部看不见。
+strip = left_tabs._build_strip(lambda k, **kw: k)
+row_controls = strip.content.controls
+viewport = next(
+    c for c in row_controls if getattr(c, "on_size_change", None) is not None
+)
+check("跨实例拖放时视口仍是 Row 直接子项 Container", type(viewport).__name__, "Container")
+stack = viewport.content.content
+blank = stack.controls[0]
+check("空白区定位容器内放了 DragTarget", type(blank.content).__name__, "DragTarget")
+check(
+    "空白区 DragTarget 与标签共用共享拖拽组",
+    blank.content.group,
+    left_tabs._zone_group(False),
+)
 
 # ---------------------------------------------------------------------------
 print()

@@ -1025,8 +1025,35 @@ class AdvancedTabs:
     def _build_viewport(self, layout: Any, tr: Any) -> ft.Control:
         # 空白区的双击新建：没有 on_new_tab 时必须是普通 Container ——
         # Flet 的 GestureDetector 不允许所有事件都为空（会画一条红色错误条）。
-        if self.on_new_tab is not None:
-            blank: ft.Control = ft.GestureDetector(
+        # 注意：跨实例拖放的 DragTarget 只能作为 Stack 子项（带定位字段）内部
+        # 的填充控件 —— 直接把它包在 viewport 外层（expand=True）会让 Flutter
+        # 下标签栏视口宽度塌成 0，整个标签栏的标签全部看不见（拆分模式标签消失）。
+        def _blank_core() -> ft.Control:
+            if self.on_new_tab is not None:
+                return ft.GestureDetector(
+                    expand=True,
+                    on_double_tap=lambda _e: self._fire_new(),
+                    content=ft.Container(expand=True, bgcolor=ft.Colors.TRANSPARENT),
+                )
+            return ft.Container(expand=True, bgcolor=ft.Colors.TRANSPARENT)
+
+        if self.drag_group and self.on_tab_drop is not None:
+            blank: ft.Control = ft.Container(
+                left=0,
+                top=0,
+                right=0,
+                bottom=0,
+                content=ft.DragTarget(
+                    expand=True,
+                    group=self._zone_group(False),
+                    on_move=self._on_blank_move,
+                    on_leave=self._on_blank_leave,
+                    on_accept=self._on_blank_accept,
+                    content=_blank_core(),
+                ),
+            )
+        elif self.on_new_tab is not None:
+            blank = ft.GestureDetector(
                 left=0,
                 top=0,
                 right=0,
@@ -1069,7 +1096,7 @@ class AdvancedTabs:
                     content=self._drag_zone(item, width, tr),
                 )
             )
-        viewport = ft.Container(
+        return ft.Container(
             expand=True,
             height=self.tab_height,
             bgcolor=selected_layer("subtle") if self._drop_blank else None,
@@ -1084,17 +1111,6 @@ class AdvancedTabs:
                     controls=children,
                 ),
             ),
-        )
-        if not self.drag_group or self.on_tab_drop is None:
-            # 未配置跨实例拖放：保持原布局路径（内层 DragTarget 仍负责同栏排序）
-            return viewport
-        return ft.DragTarget(
-            expand=True,
-            group=self._zone_group(False),
-            on_move=self._on_blank_move,
-            on_leave=self._on_blank_leave,
-            on_accept=self._on_blank_accept,
-            content=viewport,
         )
 
     def _zone_group(self, pinned: bool) -> str:
