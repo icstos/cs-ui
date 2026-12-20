@@ -28,7 +28,9 @@
    ``group`` 物理隔开**。跨区拖动连 drop 事件都不会触发，不靠回调里猜；同一
    区域内按「被拖标签中心越过目标中心」决定插到前面还是后面（Flet 的
    DragTarget 事件给的是拖拽反馈左上角的偏移），指示线是一根 3px 主色竖线。
-   拖拽反馈是半透明标签预览，原位置留下淡色占位框。
+   拖拽反馈是半透明标签预览，原位置留下淡色占位框。多个实例传入相同的
+   ``drag_group`` 时共享拖拽组，标签可以拖到另一个实例中（落点回调
+   ``on_tab_drop(key, index)``，空白区 = 末尾）。
 2. **标签宽度固定**（默认 180，固定标签 40；开启固定标签关闭按钮时 64）。
    浏览器标签本来就是定宽 + 省略号，定宽让插入指示线、溢出判断、位置动画和
    纯逻辑单测都成为确定值，不用首帧去量每个标签的固有宽度。标题过长时省略并
@@ -307,6 +309,14 @@ class AdvancedTabs:
             （``None`` 项 = 分隔线）。给了就**整份替换**内置五项（关闭当前 /
             其他 / 右侧 / 左侧 / 固定），由调用方全权决定菜单内容与顺序；为
             ``None`` 时用内置菜单。菜单在每次打开时现调，产物只用于这一次弹出。
+        drag_group: 跨实例共享拖拽组键；``None`` 时各实例独立（不能在实例间
+            拖放）。多个 ``AdvancedTabs`` 传相同值后，标签可拖入另一实例——
+            落在某个标签上按中心对中心决定前后，落在空白区追加到末尾，统一经
+            ``on_tab_drop(key, index)`` 回调通知；同实例内部排序仍走
+            ``on_reorder``。固定区与普通区仍各自隔离，固定标签不能被拖入普通区。
+        on_tab_drop: 外部标签拖入本实例的回调 ``(key, index)``：``key`` 为被拖
+            标签键，``index`` 为本实例显示顺序里的插入位置（0..len）。仅在设置
+            了 ``drag_group`` 时生效；外部标签的移出与落库由调用方完成。
     """
 
     tabs: Sequence[TabItem] = field(default_factory=list)
@@ -320,6 +330,8 @@ class AdvancedTabs:
     width: int | float | None = None
     on_change: Callable[[int], None] | None = None
     on_reorder: Callable[[list[str]], None] | None = None
+    drag_group: str | None = None
+    on_tab_drop: Callable[[str, int], None] | None = None
     on_close: Callable[[TabItem, int], bool | None] | None = None
     on_new_tab: Callable[[], None] | None = None
     on_pin_change: Callable[[TabItem, bool], None] | None = None
@@ -336,6 +348,7 @@ class AdvancedTabs:
     _dragging_key: str | None = field(default=None, init=False, repr=False)
     _drop_key: str | None = field(default=None, init=False, repr=False)
     _drop_side: str | None = field(default=None, init=False, repr=False)
+    _drop_blank: bool = field(default=False, init=False, repr=False)
     _scroll: float = field(default=0.0, init=False, repr=False)
     _viewport_w: float = field(default=0.0, init=False, repr=False)
     _menu_open: bool = field(default=False, init=False, repr=False)
@@ -726,11 +739,32 @@ class AdvancedTabs:
             return False
         return self._items[si].pinned == self._items[ti].pinned
 
+    def _is_external_source(self, source: str | None) -> bool:
+        """是否为可接受的跨实例拖入源（共享 drag_group、不在本实例、有接收回调）。"""
+        return (
+            bool(source)
+            and source != self._dragging_key
+            and bool(self.drag_group)
+            and self.on_tab_drop is not None
+            and self._index_of(source) < 0
+        )
+
     def _set_drop(self, key: str | None, side: str | None) -> None:
         if self._drop_key == key and self._drop_side == side:
             return
         self._drop_key = key
         self._drop_side = side
+        if key is not None and self._drop_blank:
+            self._drop_blank = False
+        self.notify()
+
+    def _set_drop_blank(self, active: bool) -> None:
+        if self._drop_blank == active:
+            return
+        self._drop_blank = active
+        if active and self._drop_key is not None:
+            self._drop_key = None
+            self._drop_side = None
         self.notify()
 
     def _clear_drag_state(self) -> bool:
@@ -738,16 +772,21 @@ class AdvancedTabs:
             self._dragging_key is not None
             or self._drop_key is not None
             or self._drop_side is not None
+            or self._drop_blank
         )
         self._dragging_key = None
         self._drop_key = None
         self._drop_side = None
+        self._drop_blank = False
         return changed
 
     def _on_drag_start(self, key: str, _e: Any) -> None:
         self._dragging_key = key
-        if self._drop_key is not None:
-            self._set_drop(None, None)
+        if self._drop_key is not None or self._drop_blank:
+            self._drop_key = None
+            self._drop_side = None
+            self._drop_blank = False
+            self.notify()
 
     def _on_drag_complete(self, _key: str, _e: Any) -> None:
         if self._clear_drag_state():
@@ -756,14 +795,26 @@ class AdvancedTabs:
     def _drop_side_for(self, key: str, source: str, e: Any) -> str:
         """由 DragTarget 事件推导插入侧：反馈左上角相对目标左上角的偏移。"""
         target_width = self._width_of(self._items[self._index_of(key)])
-        source_width = self._width_of(self._items[self._index_of(source)])
+        source_index = self._index_of(source)
+        source_width = (
+            self._width_of(self._items[source_index])
+            if source_index >= 0
+            else float(self.tab_width)
+        )
         position = getattr(e, "local_position", None)
         offset = float(getattr(position, "x", 0.0) or 0.0)
         return drop_side(offset, target_width, source_width)
 
     def _on_move(self, key: str, e: Any) -> None:
         source = self._source_from_event(e)
-        if not source or source == key or not self._same_zone(source, key):
+        if not source or source == key:
+            self._set_drop(None, None)
+            return
+        if self._index_of(source) >= 0:
+            if not self._same_zone(source, key):
+                self._set_drop(None, None)
+                return
+        elif not self._is_external_source(source):
             self._set_drop(None, None)
             return
         self._set_drop(key, self._drop_side_for(key, source, e))
@@ -774,11 +825,67 @@ class AdvancedTabs:
 
     def _on_accept(self, key: str, e: Any) -> None:
         source = self._source_from_event(e)
-        if not source or source == key or not self._same_zone(source, key):
+        if not source or source == key:
             if self._clear_drag_state():
                 self.notify()
             return
-        self.reorder(source, key, self._drop_side_for(key, source, e))
+        side = self._drop_side_for(key, source, e)
+        if self._index_of(source) >= 0:
+            if not self._same_zone(source, key):
+                if self._clear_drag_state():
+                    self.notify()
+                return
+            self.reorder(source, key, side)
+            return
+        if not self._is_external_source(source):
+            if self._clear_drag_state():
+                self.notify()
+            return
+        index = self._index_of(key) + (1 if side == "after" else 0)
+        self._clear_drag_state()
+        self.notify()
+        cb = self.on_tab_drop
+        if cb is not None:
+            cb(source, index)
+
+    # ---- 跨实例拖放：空白区（可拖入另一实例的标签栏空白处）----
+    def _on_blank_move(self, e: Any) -> None:
+        source = self._source_from_event(e)
+        if not self._is_external_source(source):
+            self._set_drop_blank(False)
+            return
+        self._set_drop_blank(True)
+
+    def _on_blank_leave(self, _e: Any) -> None:
+        self._set_drop_blank(False)
+
+    def _on_blank_accept(self, e: Any) -> None:
+        source = self._source_from_event(e)
+        if not source:
+            if self._clear_drag_state():
+                self.notify()
+            return
+        local_index = self._index_of(source)
+        if local_index >= 0:
+            # 同实例标签拖到空白处：追加到同区末尾（等价于拖到最后一个同类标签之后）
+            source_pinned = self._items[local_index].pinned
+            same_zone = [it for it in self._items if it.pinned == source_pinned]
+            if not same_zone or same_zone[-1].key == source:
+                if self._clear_drag_state():
+                    self.notify()
+                return
+            self.reorder(source, same_zone[-1].key, "after")
+            return
+        if not self._is_external_source(source):
+            if self._clear_drag_state():
+                self.notify()
+            return
+        index = len(self._items)
+        self._clear_drag_state()
+        self.notify()
+        cb = self.on_tab_drop
+        if cb is not None:
+            cb(source, index)
 
     # ==================================================================
     # 内部：右键菜单
@@ -962,9 +1069,10 @@ class AdvancedTabs:
                     content=self._drag_zone(item, width, tr),
                 )
             )
-        return ft.Container(
+        viewport = ft.Container(
             expand=True,
             height=self.tab_height,
+            bgcolor=selected_layer("subtle") if self._drop_blank else None,
             clip_behavior=ft.ClipBehavior.HARD_EDGE,
             on_size_change=self._on_viewport_resize,
             size_change_interval=0,
@@ -977,9 +1085,21 @@ class AdvancedTabs:
                 ),
             ),
         )
+        if not self.drag_group or self.on_tab_drop is None:
+            # 未配置跨实例拖放：保持原布局路径（内层 DragTarget 仍负责同栏排序）
+            return viewport
+        return ft.DragTarget(
+            expand=True,
+            group=self._zone_group(False),
+            on_move=self._on_blank_move,
+            on_leave=self._on_blank_leave,
+            on_accept=self._on_blank_accept,
+            content=viewport,
+        )
 
     def _zone_group(self, pinned: bool) -> str:
-        return f"advanced-tabs-{self._uid}-{'pinned' if pinned else 'normal'}"
+        key = self.drag_group if self.drag_group else self._uid
+        return f"advanced-tabs-{key}-{'pinned' if pinned else 'normal'}"
 
     def _drag_zone(self, item: TabItem, width: float, tr: Any) -> ft.Control:
         group = self._zone_group(item.pinned)
@@ -2034,7 +2154,8 @@ SPEC = Spec(
         ),
         (
             "拖拽",
-            "原生 Draggable + DragTarget：拖动时半透明预览、目标边缘 3px 插入指示线。",
+            "原生 Draggable + DragTarget：半透明预览 + 3px 插入指示线；"
+            "共享 drag_group 的多个实例之间可互相拖入（on_tab_drop 回调）。",
         ),
         (
             "右键菜单",
@@ -2141,6 +2262,18 @@ SPEC = Spec(
             "Callable[[list[str]], None] | None",
             "None",
             "AdvancedTabs：拖拽排序后回调，入参新键顺序（固定区在前）",
+        ),
+        Api(
+            "drag_group",
+            "str | None",
+            "None",
+            "AdvancedTabs：跨实例共享拖拽组键；相同值的多个实例可互相拖入标签",
+        ),
+        Api(
+            "on_tab_drop",
+            "Callable[[str, int], None] | None",
+            "None",
+            "AdvancedTabs：外部标签拖入本实例回调（key, 插入下标）；空白区 = 末尾",
         ),
         Api(
             "on_close",

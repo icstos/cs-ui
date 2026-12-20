@@ -582,6 +582,88 @@ check(
     True,
 )
 
+section("跨实例拖放（共享 drag_group）")
+drop_events: list[tuple[str, int]] = []
+left_tabs = make_tabs(
+    tabs=[TabItem("甲", key="a"), TabItem("乙", key="b")],
+    drag_group="split",
+    on_tab_drop=lambda key, index: drop_events.append((key, index)),
+)
+right_tabs = make_tabs(
+    tabs=[TabItem("丙", key="c"), TabItem("丁", key="d")],
+    drag_group="split",
+    on_tab_drop=lambda key, index: drop_events.append((key, index)),
+)
+check(
+    "共享 drag_group 的两个实例使用同一拖拽组",
+    left_tabs._zone_group(False),
+    right_tabs._zone_group(False),
+)
+check(
+    "固定区与普通区仍隔离",
+    left_tabs._zone_group(True) == left_tabs._zone_group(False),
+    False,
+)
+isolated_a = make_tabs(tabs=[TabItem("甲", key="a")])
+isolated_b = make_tabs(tabs=[TabItem("乙", key="b")])
+check(
+    "未设置 drag_group 的实例各自独立",
+    isolated_a._zone_group(False) == isolated_b._zone_group(False),
+    False,
+)
+
+
+def drop_ev(key: str, x: float) -> SimpleNamespace:
+    return SimpleNamespace(
+        src=SimpleNamespace(data=key),
+        local_position=SimpleNamespace(x=x),
+    )
+
+
+events.clear()
+drop_events.clear()
+right_tabs._on_move("d", drop_ev("a", -100))
+check("外部标签悬停目标左侧 → 前插指示", (right_tabs._drop_key, right_tabs._drop_side), ("d", "before"))
+right_tabs._on_accept("d", drop_ev("a", -100))
+check("外部标签落在目标前 → 回调插入下标", drop_events, [("a", 1)])
+check(
+    "拖放后清空拖拽态",
+    (right_tabs._drop_key, right_tabs._drop_side, right_tabs._drop_blank),
+    (None, None, False),
+)
+drop_events.clear()
+right_tabs._on_accept("d", drop_ev("b", 100))
+check("外部标签落在目标后 → 回调插入下标", drop_events, [("b", 2)])
+drop_events.clear()
+right_tabs._on_blank_accept(SimpleNamespace(src=SimpleNamespace(data="a")))
+check("外部标签落在空白区 → 回调末尾下标", drop_events, [("a", 2)])
+right_tabs._on_blank_move(SimpleNamespace(src=SimpleNamespace(data="a")))
+check("外部标签悬停空白区 → 空白高亮态", right_tabs._drop_blank, True)
+right_tabs._on_blank_move(SimpleNamespace(src=SimpleNamespace(data="d")))
+check("本实例标签悬停空白区不进入外部高亮", right_tabs._drop_blank, False)
+
+drop_events.clear()
+local_only = make_tabs(
+    tabs=[TabItem("甲", key="a"), TabItem("乙", key="b")],
+    on_tab_drop=lambda key, index: drop_events.append((key, index)),
+)
+local_only._on_accept("b", drop_ev("x", -10))
+check("未设置 drag_group 时忽略其他实例的标签", drop_events, [])
+check(
+    "未设置 drag_group 时也不显示外部空白高亮",
+    (local_only._on_blank_move(SimpleNamespace(src=SimpleNamespace(data="x"))), local_only._drop_blank)[-1],
+    False,
+)
+events.clear()
+local_reorder = make_tabs(tabs=[TabItem("甲", key="a"), TabItem("乙", key="b"), TabItem("丙", key="c")])
+local_reorder._on_blank_accept(SimpleNamespace(src=SimpleNamespace(data="a")))
+check("同栏标签落到空白区 → 追加到末尾", ("reorder", ["b", "c", "a"]) in events, True)
+check(
+    "同栏拖拽仍走 on_reorder 不触发 on_tab_drop",
+    drop_events,
+    [],
+)
+
 # ---------------------------------------------------------------------------
 print()
 if _fails:
