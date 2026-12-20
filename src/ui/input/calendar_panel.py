@@ -389,10 +389,16 @@ class CalendarPanel(PanelField):
         )
 
     def _cal_panel(self) -> ft.Control:
-        """面板主体：单列原样返回，双列并排（中间留 :data:`UNIT_GAP`）。"""
+        """面板主体：单列原样返回，双列并排；窄屏（compact）改为上下堆叠。
+
+        两列并排宽 506px，窄窗口里无论怎么左右收拢都会顶出屏幕；上下堆叠后
+        面板宽 256px，选跨月区间仍然一眼能同时看到前后两个月。
+        """
         cols = [self._cal_column(i) for i in range(self._cal_view_count())]
         if len(cols) == 1:
             return cols[0]
+        if getattr(self, "_compact", False):
+            return ft.Column(spacing=UNIT_GAP, controls=cols)
         return ft.Row(
             spacing=UNIT_GAP,
             vertical_alignment=ft.CrossAxisAlignment.START,

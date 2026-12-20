@@ -24,6 +24,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.styles import INPUT_RADIUS, menu_surface, outline_input
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, SPACE
 from ui.input.button import Button
@@ -165,7 +166,6 @@ class SelectBox(Label):
         return ft.Stack(
             width=None if fill else self.width,
             height=INPUT_HEIGHT,
-            expand=fill,
             controls=[
                 dropdown,
                 # 透明转发必须包在**定位子项**这一层：箭头自己套一层 Container
@@ -200,28 +200,39 @@ class SelectBox(Label):
                 self.on_change(e)
             self.notify()  # type: ignore[attr-defined]
 
-        # ``width=None`` 时吃掉剩余宽度：Row 的 mainAxisSize 默认 max，
-        # 由 expand 的子项拿走标签之外的全部空间。
-        fill = self.width is None
+        # compact 档自动纵排并铺满；``width=None`` 在宽屏下也是铺满剩余宽度。
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
         v_ui = self._field(fill=fill, on_select=_on_select)
+        label = self.label_control(vertical=vertical)
 
-        if self.v_label is None:
-            return v_ui
-        if self.is_vertical:
+        if label is None:
+            return ft.Row(controls=[ft.Container(expand=True, content=v_ui)]) if fill else v_ui
+        if vertical:
             return ft.Column(
-                controls=[self.v_label, v_ui],
+                controls=[label, v_ui],
                 spacing=SPACE["1"],
-                horizontal_alignment=ft.CrossAxisAlignment.START,
+                horizontal_alignment=(
+                    ft.CrossAxisAlignment.STRETCH
+                    if fill
+                    else ft.CrossAxisAlignment.START
+                ),
             )
         # 横排：标签在左、框在右，和 Input / FormRow 同一套排版。
         # 不用 Dropdown 自带的浮动 label —— 那个标签会浮到边框上，
         # 和旁边同样"左标签"的输入框排在一起，一个浮一个不浮，像两种控件。
+        if fill:
+            return ft.Row(
+                controls=[label, ft.Container(expand=True, content=v_ui)],
+                spacing=SPACING,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
         return ft.Row(
-            controls=[self.v_label, v_ui],
+            controls=[label, v_ui],
             spacing=SPACING,
             # 框要和标签中线对齐，否则标签浮在框顶
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            width=None if fill else self.label_width + SPACING + self.width,
+            width=self.label_width + SPACING + (self.width or 0),
         )
 
 
@@ -408,7 +419,7 @@ SPEC = Spec(
             "width",
             "int | None",
             "240",
-            "框与弹层宽度；None 表示吃掉剩余宽度（放进 FormRow 时用）",
+            "框与弹层宽度；None 吃掉剩余宽度，compact 档自动纵排并铺满",
         ),
         Api("dense", "bool", "True", "紧凑排布，避免一行表单被撑高"),
         Api("filled", "bool", "False", "是否铺底色；默认描边 + 透明底"),

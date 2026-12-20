@@ -296,7 +296,7 @@ def AutoComplete(
         clearable: 非空时是否给清空按钮。
         max_suggestions: 本地最多下发几条候选，默认 8。
         min_chars: 至少输入几个字才筛；默认 1（flet 原生空输入本就不出候选）。
-        width / disabled: 宽度与禁用态。
+        width / disabled: 最大宽度与禁用态（窄容器里自动收窄，不溢出）。
         suggestions_max_height: 候选浮层最大高度；``None`` 走五行令牌高度。
         palette: 七色配色；``None`` 走 M3 角色色。
     """
@@ -467,8 +467,9 @@ def AutoComplete(
     return ft.Column(
         controls=controls,
         spacing=SPACE["1"],
-        width=width,
-        horizontal_alignment=ft.CrossAxisAlignment.START,
+        width=None,
+        max_width=width,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
 
 

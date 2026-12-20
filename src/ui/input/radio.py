@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.responsive import use_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer, selected_layer
 from ui.input.input import Label
@@ -203,15 +204,17 @@ class Radio(Label):
             disabled=self.disabled,
         )
 
-        if self.v_label is not None:
-            if self.is_vertical:
+        stacked = self.is_vertical or use_compact()
+        label = self.label_control(vertical=stacked)
+        if label is not None:
+            if stacked:
                 return ft.Column(
-                    controls=[self.v_label, v_ui],
+                    controls=[label, v_ui],
                     spacing=SPACE["1"],
                     horizontal_alignment=ft.CrossAxisAlignment.START,
                 )
             return ft.Row(
-                controls=[self.v_label, v_ui],
+                controls=[label, v_ui],
                 spacing=SPACE["2"],
                 # 一组有好几行，标签与第一行对齐而不是垂直居中
                 vertical_alignment=ft.CrossAxisAlignment.START,

@@ -27,6 +27,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
+from ui.core.responsive import use_compact
 from ui.core.styles import menu_surface, outline_input
 from ui.core.tokens import (
     FONT_SIZE,
@@ -413,8 +414,9 @@ def get_center_pages(current_page: int, sum_page_nums: int) -> list:
 
 @ft.component
 def Pagination(state: PaginationState):
-    """分页器：总数 + 页码 + 跳页 + 每页条数。"""
+    """分页器：总数 + 页码 + 跳页 + 每页条数；compact 档折成两行。"""
     use_t()
+    compact = use_compact()
     #: 当前悬停的控件键（"" / "p3" / "prev" …）。用 state 而不是直接改控件 ——
     #: component 渲染出的控件是冻结的，见 :func:`_hover_handler`。
     hovered, set_hovered = ft.use_state("")
@@ -434,22 +436,48 @@ def Pagination(state: PaginationState):
         overflow=ft.TextOverflow.ELLIPSIS,
     )
 
-    controls: list[ft.Control] = [total]
-    if total_pages:
-        controls.append(
-            _pager(
-                state,
-                total_pages,
-                current,
-                hovered,
-                lambda k: _hover_handler(k, set_hovered),
-            )
+    pager = (
+        _pager(
+            state,
+            total_pages,
+            current,
+            hovered,
+            lambda k: _hover_handler(k, set_hovered),
         )
-        controls.append(_jumper(state))
-    controls.append(_size_picker(state, unit))
+        if total_pages
+        else None
+    )
+    jumper = _jumper(state) if total_pages else None
+    size_picker = _size_picker(state, unit)
 
-    # 单行、不换行：``wrap`` 会让 expand 撑满整行，把右侧控件全挤到下一行去。
+    if compact:
+        # 窄屏：总数与每页条数一行，页码与跳页一行 —— 一行硬塞四组在 360 里
+        # 必然溢出；拆成两行后页码条仍有整行宽度，不够时自己横向滚动。
+        rows: list[ft.Control] = [
+            ft.Row(
+                spacing=GROUP_GAP,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[total, ft.Container(expand=True), size_picker],
+            )
+        ]
+        if pager is not None and jumper is not None:
+            rows.append(
+                ft.Row(
+                    spacing=GROUP_GAP,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[pager, jumper],
+                )
+            )
+        return ft.Column(spacing=SPACE["2"], tight=True, controls=rows)
+
+    # 宽屏单行、不换行：``wrap`` 会让 expand 撑满整行，把右侧控件全挤到下一行去。
     # 窄容器靠 ``total`` 的柔性收缩兜底（它带 ELLIPSIS，能被压到很小）。
+    controls: list[ft.Control] = [total]
+    if pager is not None:
+        controls.append(pager)
+    if jumper is not None:
+        controls.append(jumper)
+    controls.append(size_picker)
     return ft.Row(
         spacing=GROUP_GAP,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -616,6 +644,10 @@ SPEC = Spec(
         info(
             "总页数为 0 时整排翻页控件不出现，只留「共 0 项」与每页条数 —— 对着"
             "「共 0 项」摆一排禁用按钮，只是噪声。"
+        ),
+        info(
+            "compact 档（窄窗口）自动折成两行：第一行总数 + 每页条数，第二行页码 + 跳页；"
+            "宽屏仍是原来的单行布局，调用方不需要分支。"
         ),
         warn(
             "每页条数的候选里必须包含当前值，否则 Flutter 侧匹配不到 value，下拉框会"

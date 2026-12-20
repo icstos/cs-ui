@@ -79,7 +79,8 @@ def _basic() -> ft.Control:
         (sub.split(" · ")[0] for key, _, _, sub in _TICKETS if key == picked), ""
     )
     return ft.Container(
-        width=560,
+        max_width=560,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=0,
             controls=[
@@ -124,7 +125,8 @@ def _trailing() -> ft.Control:
         set_note("构建通知：" + ("已开启" if event.control.value else "已关闭"))
 
     return ft.Container(
-        width=560,
+        max_width=560,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=0,
             controls=[
@@ -197,7 +199,8 @@ _LONG = (
 def _two_lines() -> ft.Control:
     """副标题两行：宽 420px，第二行末尾收省略号，行高由 is_three_line 撑开。"""
     return ft.Container(
-        width=420,
+        max_width=420,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=0,
             controls=[

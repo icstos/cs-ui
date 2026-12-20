@@ -82,7 +82,7 @@ def _padding() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            ft.Row(spacing=SPACE["4"], controls=boxes),
+            ft.Row(spacing=SPACE["4"], run_spacing=SPACE["4"], wrap=True, controls=boxes),
             caption(
                 "外框尺寸不变，内边距越大可用面积越小。8 用于紧凑的行内块，"
                 "16 是面板默认，24 只给需要「喘气」的独立区块。"
@@ -139,7 +139,7 @@ def _surface() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            ft.Row(spacing=SPACE["3"], controls=tiles),
+            ft.Row(spacing=SPACE["3"], run_spacing=SPACE["3"], wrap=True, controls=tiles),
             caption(
                 "底色用角色色（SURFACE_CONTAINER_* / PRIMARY_CONTAINER），不要写十六进制 —— "
                 "同一个值在深色主题下会失去对比。"
@@ -169,13 +169,16 @@ def _aligned() -> ft.Control:
         controls=[
             ft.Row(
                 spacing=SPACE["4"],
+                run_spacing=SPACE["4"],
+                wrap=True,
                 controls=[
                     box(ft.Alignment.CENTER, "alignment = CENTER"),
                     box(ft.Alignment.TOP_LEFT, "alignment = TOP_LEFT"),
                 ],
             ),
             Container(
-                width=340,
+                max_width=340,
+                alignment=ft.Alignment.TOP_LEFT,
                 padding=SPACE["4"],
                 bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border=ft.Border.all(1, _LINE),

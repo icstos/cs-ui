@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import flet as ft
 
@@ -581,6 +581,14 @@ def page_header(
     """
     tr = use_t()
     page = ft.context.page
+    responsive = use_responsive()
+    # 窄屏把 32 的标题收到 26：32px 在 360 宽的窗口里一行只放得下五六个字，
+    # 标题会折成两三行、把正文挤到首屏之外。
+    title_size = (
+        32
+        if responsive.is_expanded
+        else (30 if responsive.size_class == "medium" else 26)
+    )
     crumb_key, crumb_route = _CRUMB[meta.group]
     title = meta.title(tr)
     subtitle = desc if desc is not None else meta.desc(tr)
@@ -618,15 +626,18 @@ def page_header(
             ),
             ft.Text(
                 title,
-                size=32,
+                size=title_size,
                 weight=ft.FontWeight.W_800,
-                style=ft.TextStyle(letter_spacing=-0.6, height=1.2),
+                style=ft.TextStyle(
+                    letter_spacing=-0.6 if title_size >= 30 else -0.3,
+                    height=1.2,
+                ),
             ),
             ft.Container(
-                padding=ft.Padding.only(right=24),
+                padding=ft.Padding.only(right=0 if responsive.is_compact else 24),
                 content=ft.Text(
                     subtitle,
-                    size=15,
+                    size=14 if responsive.is_compact else 15,
                     color=_MUTED,
                     style=ft.TextStyle(height=1.75),
                 ),
@@ -752,21 +763,44 @@ def site_footer() -> ft.Control:
 # ---------------------------------------------------------------------------
 
 
-def _open_nav_drawer() -> None:
-    """窄屏：把同一份侧边栏塞进抽屉。菜单只有一处定义，不维护第二份。"""
-    page = ft.context.page
-    page.drawer = ft.NavigationDrawer(
-        width=SIDEBAR_WIDTH + 8,
-        bgcolor=ft.Colors.SURFACE,
+@ft.component
+def nav_drawer(*, on_close: Callable[[], None]) -> ft.Control:
+    """窄屏导航抽屉：遮罩 + 从左侧贴边的侧栏。
+
+    和命令面板同一套浮层写法（Stack + 遮罩），不在事件回调里手动建控件树 ——
+    ``@ft.component`` 必须在渲染上下文里求值，从 ``on_click`` 直接调用
+    ``sidebar()`` 会抛 "No current renderer is set"；放进组件树后，换页 /
+    换语言时抽屉里的菜单也会跟着重绘。
+    """
+    return ft.Stack(
+        expand=True,
         controls=[
             ft.Container(
-                expand=True,
-                padding=ft.Padding.only(top=12, bottom=12),
+                left=0,
+                top=0,
+                right=0,
+                bottom=0,
+                bgcolor=ft.Colors.with_opacity(0.42, ft.Colors.BLACK),
+                on_click=lambda _e: on_close(),
+            ),
+            ft.Container(
+                left=0,
+                top=0,
+                bottom=0,
+                width=SIDEBAR_WIDTH,
+                shadow=ft.BoxShadow(
+                    blur_radius=28,
+                    spread_radius=-6,
+                    color=ft.Colors.with_opacity(0.28, ft.Colors.BLACK),
+                    offset=ft.Offset(8, 0),
+                ),
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
                 content=sidebar(),
-            )
+            ),
         ],
     )
-    page.show_drawer()
+
+
 
 
 @ft.component
@@ -779,10 +813,18 @@ def site_layout() -> ft.Control:
     outlet = ft.use_route_outlet()
     location = ft.use_route_location()
     open_search, set_open_search = ft.use_state(False)
+    open_nav, set_open_nav = ft.use_state(False)
     responsive = use_responsive()
     compact = responsive.is_compact
 
     search_api.bind(lambda: set_open_search(True))
+
+    def _close_nav() -> None:
+        set_open_nav(False)
+
+    # 换页（点抽屉里的菜单）或窗口变宽后抽屉自动收起：抽屉只在 compact 档
+    # 存在，留在状态里再变宽会让"打开着"的旧状态在下次变窄时突然弹出来。
+    ft.use_effect(lambda: set_open_nav(False), [location, compact])
 
     meta = page_for_route(location)
     is_home = meta is None or meta.key == "home"
@@ -820,23 +862,21 @@ def site_layout() -> ft.Control:
             controls=[
                 top_bar(
                     on_search=lambda _e: set_open_search(True),
-                    on_nav=None if (is_home or not compact) else _open_nav_drawer,
+                    on_nav=None if (is_home or not compact) else lambda: set_open_nav(True),
                 ),
                 body,
             ],
         ),
     )
 
-    if not open_search:
+    layers: list[ft.Control] = [shell]
+    if compact and open_nav and not is_home:
+        layers.append(nav_drawer(on_close=_close_nav))
+    if open_search:
+        layers.append(SearchPalette(on_close=lambda: set_open_search(False)))
+    if len(layers) == 1:
         return shell
-
-    return ft.Stack(
-        expand=True,
-        controls=[
-            shell,
-            SearchPalette(on_close=lambda: set_open_search(False)),
-        ],
-    )
+    return ft.Stack(expand=True, controls=layers)
 
 
 def outline_of(key: str) -> tuple[tuple[str, str], ...]:
@@ -852,6 +892,7 @@ __all__ = [
     "OUTLINE_WIDTH",
     "SIDEBAR_WIDTH",
     "TOPBAR_HEIGHT",
+    "nav_drawer",
     "outline_of",
     "outline_rail",
     "page_header",

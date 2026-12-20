@@ -61,9 +61,10 @@ def _block(width: int, height: int, text: str = "") -> ft.Control:
 def _frame(
     content: ft.Control, *, width: int = 760, height: int | None = None
 ) -> ft.Control:
-    """给演示加一层描边底座，方便看出 Row 占了多宽。"""
+    """给演示加一层描边底座，方便看出 Row 占了多宽；窄屏随容器收窄。"""
     return ft.Container(
-        width=width,
+        max_width=width,
+        alignment=ft.Alignment.TOP_LEFT,
         height=height,
         padding=SPACE["3"],
         border=ft.Border.all(1, _LINE),
@@ -178,7 +179,8 @@ def _wrap_and_expand() -> ft.Control:
                 "wrap=True，宽度 340：一行放不下就折行，行距由 run_spacing 决定。"
             ),
             ft.Container(
-                width=360,
+                max_width=360,
+                alignment=ft.Alignment.TOP_LEFT,
                 padding=SPACE["3"],
                 border=ft.Border.all(1, _LINE),
                 border_radius=RADIUS["md"],

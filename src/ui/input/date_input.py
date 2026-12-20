@@ -69,11 +69,15 @@ from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.float_layer import use_float_layer
 from ui.core.format import calendar_title, format_date, format_list
 from ui.core.i18n import t, use_t
+from ui.core.responsive import adaptive_field, use_compact
 from ui.input.calendar_panel import (
+    CAL_GRID_H,
     CAL_W,
     FOOTER_H,
+    HEADER_H,
     PANEL_H,
     RANGE_W,
+    UNIT_GAP,
     CalendarPanel,
     DayMark,
     _norm_ym,
@@ -243,7 +247,8 @@ class DateInput(CalendarPanel, Label):
         first_day_weekday: 每周首日，``0`` = 周一 … ``6`` = 周日。``None`` 跟随语言。
         weekday_labels: 7 个星期标签，索引同上。``None`` 取语言包。
         width: 输入框宽度。``None``（默认）按类型取：单值 240，范围 300
-            —— 范围要放得下 "2026-09-01 ~ 2026-09-20" 这一整串。
+            —— 范围要放得下 "2026-09-01 ~ 2026-09-20" 这一整串；compact 档
+            自动把标签移到上方、输入框铺满可用宽度，范围面板改为上下两月堆叠。
         height: 输入框高度，默认 40。
         clearable: 是否允许清空，默认 True。
         disabled: 是否禁用。
@@ -291,6 +296,7 @@ class DateInput(CalendarPanel, Label):
         self._emitted = self.value  # 上次广播出去的值
         self._mode: str = _BASE_MODE[self.type]  # "day" / "month" / "year"
         self._views: list[tuple[int, int]] = self._initial_views()
+        self._compact = False  # 最近一次渲染的窗口档（决定双列是否上下堆叠）
 
     # ------------------------------------------------------------------
     # 值：规整 / 还原
@@ -677,7 +683,10 @@ class DateInput(CalendarPanel, Label):
         """构建日期选择器 UI。"""
         use_t()  # 订阅语言：占位符、页脚、标题、星期名都要跟着切
         page = ft.context.page
-        field = self._build_field(self._text_field(), self._trailing_icon())
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
+        self._compact = compact
+        field = self._build_field(self._text_field(), self._trailing_icon(), fill=fill)
         floating = self._should_float(page)
         show_panel = self.is_open and not self.disabled
         # 面板只在展开时才构建：月历是 42 个日期格 + 页头页脚，收起着每帧造一遍
@@ -693,7 +702,7 @@ class DateInput(CalendarPanel, Label):
 
         width = self._panel_width()
         left, top, bottom = place_panel(
-            page, self._anchor, self._field_h, width, PANEL_H
+            page, self._anchor, self._field_h, width, self._panel_h()
         )
         # 无条件调用（hook 顺序必须稳定）；visible=False 时浮层自动移除。
         # hole 把输入框从遮罩里挖出来：展开后还要能点框内文字落光标。
@@ -708,11 +717,19 @@ class DateInput(CalendarPanel, Label):
             hole=self._hole(),
         )
 
-        return self._with_label(body)
+        return self._with_label(body, vertical=vertical, fill=fill)
 
     def _panel_width(self) -> float:
-        """面板宽：范围类型两列并排，其余一列。"""
-        return RANGE_W if self.type in RANGE else CAL_W
+        """面板宽：范围类型两列并排，其余一列；compact 双列上下堆叠只占一列宽。"""
+        if self.type in RANGE and not self._compact:
+            return RANGE_W
+        return CAL_W
+
+    def _panel_h(self) -> float:
+        """面板高：compact 下双列堆叠，高度加倍（含列间距）。"""
+        if self.type in RANGE and self._compact:
+            return PANEL_H + HEADER_H + CAL_GRID_H + UNIT_GAP
+        return PANEL_H
 
     # ---- 输入框 ----
 

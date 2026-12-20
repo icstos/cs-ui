@@ -999,20 +999,34 @@ def _cta() -> ft.Control:
         wrap=True,
         run_spacing=8,
         controls=[
-            ft.FilledButton(
+            Button(
                 tr("home.cta.start"),
                 icon=ft.Icons.ROCKET_LAUNCH,
                 on_click=lambda _e: page.navigate("/docs/quickstart"),
                 style=ft.ButtonStyle(
-                    bgcolor=ft.Colors.ON_PRIMARY_CONTAINER,
-                    color=ft.Colors.PRIMARY_CONTAINER,
+                    bgcolor={
+                        ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY_CONTAINER,
+                    },
+                    color={
+                        ft.ControlState.DEFAULT: ft.Colors.PRIMARY_CONTAINER,
+                    },
                 ),
             ),
-            ft.OutlinedButton(
+            Button(
                 tr("home.cta.source"),
+                plain=True,
                 icon=ft.Icons.CODE,
                 on_click=lambda _e: page.launch_url(GITHUB_URL),
-                style=ft.ButtonStyle(color=ft.Colors.ON_PRIMARY_CONTAINER),
+                style=ft.ButtonStyle(
+                    color={
+                        ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY_CONTAINER,
+                    },
+                    side={
+                        ft.ControlState.DEFAULT: ft.BorderSide(
+                            1, ft.Colors.ON_PRIMARY_CONTAINER
+                        )
+                    },
+                ),
             ),
         ],
     )

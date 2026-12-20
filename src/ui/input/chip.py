@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.responsive import use_compact
 from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.tokens import FONT_SIZE
 from ui.input.input import Label
@@ -125,16 +126,18 @@ class Chip(Label):
                 run_spacing=self.run_spacing,
             )
 
-        if self.v_label is not None:
-            if self.is_vertical:
+        stacked = self.is_vertical or use_compact()
+        label = self.label_control(vertical=stacked)
+        if label is not None:
+            if stacked:
                 return ft.Column(
-                    controls=[self.v_label, chip_content],
+                    controls=[label, chip_content],
                     horizontal_alignment=ft.CrossAxisAlignment.START,
                 )
             # 让胶囊在标签右侧换行，而不是把整行撑出容器 —— 选项一多就能看出来。
             chip_content.expand = 1
             return ft.Row(
-                controls=[self.v_label, chip_content],
+                controls=[label, chip_content],
                 vertical_alignment=ft.CrossAxisAlignment.START,
             )
         else:
@@ -205,7 +208,7 @@ def _wrapped() -> ft.Control:
     return ft.Column(
         spacing=12,
         controls=[
-            ft.Container(width=420, content=chip.ui()),
+            ft.Container(max_width=420, alignment=ft.Alignment.TOP_LEFT, content=chip.ui()),
             _echo(chip),
         ],
     )

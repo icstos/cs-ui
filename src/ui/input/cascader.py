@@ -47,6 +47,7 @@ from ui.core.empty import empty_line
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, disabled_layer
 from ui.input.input import Label
 from ui.input.panel_field import (
@@ -643,7 +644,9 @@ class Cascader(PanelField, Label):
         """构建级联选择器 UI。"""
         use_t()
         page = ft.context.page
-        field = self._build_field(self._inner_field(), self._trailing_icon())
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
+        field = self._build_field(self._inner_field(), self._trailing_icon(), fill=fill)
         floating = self._should_float(page)
         show_panel = self.is_open and not self.disabled
         # 面板只在展开时才构建：多列选项（或过滤命中列表）收起着不该每帧重造。
@@ -670,7 +673,7 @@ class Cascader(PanelField, Label):
             on_dismiss=self.close,
             hole=self._hole(),
         )
-        return self._with_label(body)
+        return self._with_label(body, vertical=vertical, fill=fill)
 
     # ---- 折叠态 ----
     def _trailing_icon(self) -> ft.Control:

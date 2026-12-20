@@ -597,9 +597,16 @@ def responsive_playground() -> ft.Control:
                 label="{value} px",
                 on_change=lambda e: set_width(int(float(e.control.value))),
             ),
-            ft.Container(
-                width=width,
-                content=Grid(min_col_width=200, max_cols=4, controls=tiles),
+            # 演示宽度可能拖到 1100：外层给一层横向滚动，窄窗口里宽预览不会
+            # 撑出页面，而是像真实窗口一样横向查看。
+            ft.Row(
+                scroll=ft.ScrollMode.AUTO,
+                controls=[
+                    ft.Container(
+                        width=width,
+                        content=Grid(min_col_width=200, max_cols=4, controls=tiles),
+                    )
+                ],
             ),
         ],
     )
@@ -633,6 +640,16 @@ RESPONSIVE: Doc = (
     p("resp.own.desc"),
     code(_RESP_OWN),
     note("resp.own.note", "resp.own.note_title"),
+    h2("resp.fields.title"),
+    p("resp.fields.desc"),
+    ul(
+        "resp.fields.point1",
+        "resp.fields.point2",
+        "resp.fields.point3",
+        "resp.fields.point4",
+        "resp.fields.point5",
+    ),
+    tip("resp.fields.tip", "resp.fields.tip_title"),
     h2("resp.boot.title"),
     p("resp.boot.desc"),
 )

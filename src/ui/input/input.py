@@ -27,6 +27,7 @@ from pathlib import Path
 import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.input.button import Button
 from ui.core.styles import outline_input
@@ -111,23 +112,33 @@ class Label:
     spacing: ft.Number = 10
     run_spacing: ft.Number = 10
 
-    @property
-    def v_label(self):
-        """渲染好的标签控件：横排右对齐、纵排左对齐。
+    def label_control(self, *, vertical: bool | None = None) -> ft.Text | None:
+        """按排版方向渲染标签控件。
 
         文案与样式统一走 :func:`field_label`；横排补冒号（右对齐时冒号是"值在
-        右边"的视觉锚点），纵排不补 —— 标签在控件正上方，冒号只会多一个顿点。
+        右边"的视觉锚点）并锁一列固定宽度，纵排不锁宽度也不补冒号 —— 标签就在
+        控件正上方，冒号只会多一个顿点。``vertical=None`` 跟随 ``is_vertical``；
+        窄屏自动纵排时由调用方显式传 ``True``。
+
+        Args:
+            vertical: ``True`` 标签在上、``False`` 标签在左；``None`` 取实例设置。
         """
         if self.label is None:
             return None
+        stacked = self.is_vertical if vertical is None else bool(vertical)
         return field_label(
             self.label,
-            width=self.label_width,
+            width=None if stacked else self.label_width,
             required=self.is_required,
-            align=ft.TextAlign.START if self.is_vertical else ft.TextAlign.END,
-            colon=not self.is_vertical,
+            align=ft.TextAlign.START if stacked else ft.TextAlign.END,
+            colon=not stacked,
             disabled=getattr(self, "disabled", False),
         )
+
+    @property
+    def v_label(self) -> ft.Text | None:
+        """默认排版下的标签控件（``vertical`` 沿用 ``is_vertical``）。"""
+        return self.label_control()
 
 
 @ft.observable
@@ -144,6 +155,8 @@ class Input(Label):
         disabled: 整体禁用；``None`` 值仍会以 ``""`` 显示。
         on_submit: 回车时回调，入参是当前文本。
         on_blur: 失焦时回调，入参是当前文本；校验通常挂在这里。
+        width: 输入框宽度，默认 500；``None`` 表示铺满父容器可用宽度。
+            窄屏（compact 档）下自动把标签移到上方并铺满，不再钉死像素宽度。
     """
 
     value: int | float | Decimal | str | Path | None = None
@@ -152,7 +165,7 @@ class Input(Label):
     multiline: bool = False
     data_type: str = "str"
     step: int | float = 0.01
-    width: int = 500
+    width: int | None = 500
     helper_text: str | None = None
     error_text: str | None = None
     password: bool = False
@@ -237,6 +250,7 @@ class Input(Label):
         ``prefix_icon`` 只对文本与文件类型生效 —— 数字框的单位请用
         ``NumberInput`` 的 ``prefix`` / ``suffix`` 字符串参数。
         """
+        compact = use_compact()
         if self.data_type == "int" or self.data_type == "float":
             return self._number_ui()
 
@@ -312,6 +326,7 @@ class Input(Label):
             if self.on_blur is not None:
                 self.on_blur(self._text())
 
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
         # 有 helper / error 时不能再锁 36 高：第二行会顶出框外被裁掉
         has_message = bool(self.helper_text or self.error_text)
         v_ui = ft.TextField(
@@ -345,24 +360,37 @@ class Input(Label):
             on_change=None if self.disabled else _on_change,
             on_submit=None if self.disabled else _on_submit,
             on_blur=None if self.disabled else _on_blur,
-            width=self.width,
+            width=None if fill else self.width,
         )
-        if self.v_label is not None:
-            if self.is_vertical:
-                return ft.Column(
-                    controls=[self.v_label, v_ui],
-                    spacing=SPACE["1"],
-                )
-            else:
-                return ft.Row(
-                    controls=[self.v_label, v_ui],
-                    spacing=SPACING,
-                    # 36 高的输入框要跟标签的中线对齐；默认 START 时标签会浮在框顶
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    width=self.label_width + self.width + SPACING,
-                )
-        else:
-            return v_ui
+        label = self.label_control(vertical=vertical)
+        if label is None:
+            return ft.Row(controls=[ft.Container(expand=True, content=v_ui)]) if fill else v_ui
+        if vertical:
+            return ft.Column(
+                controls=[label, v_ui],
+                spacing=SPACE["1"],
+                # 铺满模式下纵向拉伸，字段接收父容器的完整宽度
+                horizontal_alignment=(
+                    ft.CrossAxisAlignment.STRETCH
+                    if fill
+                    else ft.CrossAxisAlignment.START
+                ),
+            )
+        if fill:
+            return ft.Row(
+                controls=[label, ft.Container(expand=True, content=v_ui)],
+                spacing=SPACING,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            )
+        # 固定宽模式保留原来的 标签列 + 输入框 + 间距 总宽
+        fixed = self.label_width + int(self.width or 0) + SPACING
+        return ft.Row(
+            controls=[label, v_ui],
+            spacing=SPACING,
+            # 36 高的输入框要跟标签的中线对齐；默认 START 时标签会浮在框顶
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            width=fixed,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -636,7 +664,12 @@ SPEC = Spec(
         Api("helper_text", "str | None", "None", "框下常驻说明；有错误时让位给错误"),
         Api("error_text", "str | None", "None", "失败文案；非空时描边切成错误色"),
         Api("password", "bool", "False", "密码框，圆点显示并带「眼睛」临时查看"),
-        Api("width", "int", "500", "输入框宽度；标签宽度另由 label_width 控制"),
+        Api(
+            "width",
+            "int | None",
+            "500",
+            "输入框宽度；None 铺满父容器，compact 档自动纵排并铺满",
+        ),
         Api("label_width", "int", "150", "横排时标签列宽；一列表单项靠它对齐"),
         Api("is_required", "bool", "False", "标签前加星号；校验仍由调用方决定"),
         Api(

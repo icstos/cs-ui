@@ -377,7 +377,7 @@ def _form() -> ft.Control:
         dialog = AlertDialog(
             title="邀请成员",
             content=ft.Container(
-                width=420,
+                max_width=420,
                 height=200,
                 content=ft.Column(
                     spacing=SPACE["3"],
@@ -434,7 +434,7 @@ def _scrollable() -> ft.Control:
         AlertDialog(
             title="服务条款更新",
             content=ft.Container(
-                width=420,
+                max_width=420,
                 height=260,
                 content=ft.Column(
                     spacing=SPACE["3"],

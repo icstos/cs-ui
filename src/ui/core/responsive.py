@@ -65,8 +65,10 @@ __all__ = [
     "SIZE_CLASSES",
     "ResponsiveState",
     "Viewport",
+    "adaptive_field",
     "apply_responsive",
     "at_least",
+    "is_compact",
     "pick",
     "reset",
     "resolve",
@@ -74,6 +76,7 @@ __all__ = [
     "responsive_state",
     "size_class",
     "update",
+    "use_compact",
     "use_responsive",
     "viewport",
 ]
@@ -165,6 +168,43 @@ def resolve(value: Any, width: float | int | None = None) -> Any:
     )
 
 
+def is_compact(width: float | int | None = None) -> bool:
+    """宽度是否落在 ``compact`` 档；不传宽度时读当前 :func:`viewport`。
+
+    与 :func:`size_class` 同一边界，只是把最常见的那句判断收成一个名字 ——
+    组件里读起来是「窄屏吗」，而不是「档位字符串等于什么」。
+    """
+    return size_class(viewport().width if width is None else width) == "compact"
+
+
+def adaptive_field(
+    vertical: bool,
+    width: float | int | None,
+    *,
+    compact: bool,
+) -> tuple[bool, bool]:
+    """表单字段的统一响应式布局决策：返回 ``(vertical, fill)``。
+
+    这是 Input / SelectBox / NumberInput / MultiSelect / PanelField 等
+    「标签 + 字段」控件共用的一条纯规则 —— 规则只有一处，组件之间就不会各
+    自漂移：
+
+    * **compact**：标签挪到控件上方、字段铺满可用宽度（``fill=True``）。
+      窄屏里左侧 150px 的标签列会把 320px 的内容区切掉一半，横排再宽一点
+      就直接溢出；上下排布把整幅宽度留给控件，这是移动端表单的常态。
+    * **非 compact**：保持调用方给的 ``vertical``；显式 ``width=None`` 也铺满。
+
+    Args:
+        vertical: 调用方显式要求「标签在上」。
+        width: 调用方给的字段宽度；``None`` 表示「跟随父容器铺满」。
+        compact: 当前是否为 compact 档（由 :func:`use_compact` 或窗口类得到）。
+
+    Returns:
+        ``(vertical, fill)``：前者决定标签位置，后者决定字段是否取消固定宽度。
+    """
+    return (bool(vertical) or bool(compact), width is None or bool(compact))
+
+
 # ---------------------------------------------------------------------------
 # 状态
 # ---------------------------------------------------------------------------
@@ -250,6 +290,15 @@ def use_responsive() -> ResponsiveState:
     但**不要**用它做逐像素的算术（``width * 0.5``）：那是 Flutter 的活。
     """
     return ft.use_context(responsive_context)
+
+
+def use_compact() -> bool:
+    """组件体内判断当前是否 compact，并订阅跨档重绘。
+
+    ``use_responsive().is_compact`` 的语义糖：表单类组件只需要回答「窄屏吗」，
+    在 ``ui()`` 开头调用一次即可，跨档时组件自动重绘到新布局。
+    """
+    return use_responsive().is_compact
 
 
 # ---------------------------------------------------------------------------

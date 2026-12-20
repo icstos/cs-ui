@@ -63,6 +63,7 @@ from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_OPEN
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.styles import outline_input
 from ui.core.tokens import ICON_SIZE, RADIUS
 from ui.input.button import Button
@@ -744,8 +745,10 @@ class ColorPicker(PanelField, Label):
         """构建颜色选择器 UI。"""
         use_t()  # 订阅语言：占位符与面板内的提示文案都要跟着切
         page = ft.context.page
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
         self._sync_value()
-        field = self._build_field(self._field_content(), self._trailing())
+        field = self._build_field(self._field_content(), self._trailing(), fill=fill)
         floating = self._should_float(page)
         show_panel = self.is_open and not self.disabled
         # 面板只在展开时才构建 —— 一块面板有四百来个控件（渐变层、棋盘格、
@@ -777,7 +780,7 @@ class ColorPicker(PanelField, Label):
             hole=self._hole(),
         )
 
-        return self._with_label(body)
+        return self._with_label(body, vertical=vertical, fill=fill)
 
     # ---- 折叠态 ----
 

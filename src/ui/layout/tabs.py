@@ -200,7 +200,8 @@ def _many() -> ft.Control:
         spacing=10,
         controls=[
             ft.Container(
-                width=420,
+                max_width=420,
+                alignment=ft.Alignment.TOP_LEFT,
                 content=Tabs(
                     length=len(_MANY),
                     content=ft.Column(

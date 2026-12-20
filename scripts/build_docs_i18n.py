@@ -1133,6 +1133,43 @@ M: dict[str, tuple[str, str, str]] = {
         "Neutrals carry a trace of the brand hue (chroma 0.006): Slate looks premium precisely because it is not a dead grey.",
     ),
     # ------------------------------------------------------------ 响应式
+    "resp.fields.desc": (
+        "布局容器之外，表单字段与数据组件也守同一条规矩：窄屏先让位，再谈宽度。",
+        "版面容器之外，表單欄位與資料元件也守同一條規矩：窄屏先讓位，再談寬度。",
+        "Beyond layout containers, form fields and data components follow the same rule: give way first on narrow screens, then talk about width.",
+    ),
+    "resp.fields.point1": (
+        "表单字段（Input / SelectBox / MultiSelect / NumberInput / 日期取色）在 compact 档自动把标签移到上方、输入框铺满可用宽度；宽屏行为不变。",
+        "表單欄位（Input / SelectBox / MultiSelect / NumberInput / 日期取色）在 compact 檔自動把標籤移到上方、輸入框鋪滿可用寬度；寬屏行為不變。",
+        "On compact, form fields (Input / SelectBox / MultiSelect / NumberInput / date & color pickers) move the label above and let the field fill the available width; wide layouts are unchanged.",
+    ),
+    "resp.fields.point2": (
+        "Pagination 在 compact 档折成两行：总数 + 每页条数一行，页码 + 跳页一行。",
+        "Pagination 在 compact 檔折成兩行：總數 + 每頁條數一行，頁碼 + 跳頁一行。",
+        "Pagination folds into two rows on compact: total + page size, then pager + jump box.",
+    ),
+    "resp.fields.point3": (
+        "Transfer 在 compact 档两列上下堆叠、箭头改为向下 / 向上；list_width 只在宽屏生效。",
+        "Transfer 在 compact 檔兩列上下堆疊、箭頭改為向下 / 向上；list_width 只在寬屏生效。",
+        "Transfer stacks its two columns on compact and turns the arrows into down / up; list_width only applies on wide screens.",
+    ),
+    "resp.fields.point4": (
+        "日期 / 时间选择器的面板在 compact 档收成单列：范围日历上下堆叠、时间轮盘移到月历下方，面板不会顶出窄窗口。",
+        "日期 / 時間選擇器的面板在 compact 檔收成單列：範圍日曆上下堆疊、時間輪盤移到月曆下方，面板不會頂出窄視窗。",
+        "On compact, date / time panels collapse to one column: range calendars stack vertically and the time wheels move below the calendar, so panels never spill out of a narrow window.",
+    ),
+    "resp.fields.point5": (
+        "组件文档里的示例用 max_width / wrap / 横向滚动兜底：宽屏保持演示宽度，窄屏不撑破卡片。",
+        "元件文件裡的範例用 max_width / wrap / 橫向捲動兜底：寬屏保持示範寬度，窄屏不撐破卡片。",
+        "Component docs demos fall back to max_width / wrap / horizontal scrolling: wide screens keep the demo width, narrow screens never break the card.",
+    ),
+    "resp.fields.tip": (
+        "窄屏不是把桌面布局等比缩小：该换行的换行、该堆叠的堆叠，然后才让控件吃掉剩余宽度。",
+        "窄屏不是把桌面版面等比縮小：該換行的換行、該堆疊的堆疊，然後才讓控制項吃掉剩餘寬度。",
+        "Narrow screens are not a scaled-down desktop: wrap what should wrap, stack what should stack, and only then let controls take the remaining width.",
+    ),
+    "resp.fields.tip_title": ("先让位，再铺满", "先讓位，再鋪滿", "Give way, then fill"),
+    "resp.fields.title": ("组件里的窄屏规则", "元件裡的窄屏規則", "Narrow rules inside components"),
     "resp.intro": (
         "响应式不是「给每个组件加一个窄屏样式」，而是先定一条规矩：谁负责判断宽度。"
         "本框架的规矩是 —— 结构性变化走 Python，连续性变化走渲染层。栅格换列、"

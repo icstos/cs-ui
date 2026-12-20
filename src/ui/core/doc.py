@@ -49,6 +49,7 @@ from typing import Any, Literal
 import flet as ft
 
 from ui.core import fonts, typography
+from ui.core.responsive import use_responsive
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, ICON_SIZE, RADIUS, semantic_text
 from ui.core.typography import RHYTHM
 
@@ -621,56 +622,78 @@ def _chip(text: str, *, tone: ft.ColorValue | None = None) -> ft.Control:
 
 
 # -- 组件构成 ---------------------------------------------------------------
+@ft.component
 def _anatomy(doc: Spec) -> ft.Control:
+    compact = use_responsive().is_compact
     rows: list[ft.Control] = []
     for index, (part, desc) in enumerate(doc.anatomy, start=1):
+        number = ft.Container(
+            width=22,
+            # 序号 11px 比正文矮一截：套进正文行盒里居中，才不会顶在上沿。
+            content=ft.Row(
+                height=_PROSE_LINE,
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Text(
+                        f"{index:02d}",
+                        size=11,
+                        color=ft.Colors.PRIMARY,
+                        weight=ft.FontWeight.W_700,
+                        style=_mono_style(),
+                    )
+                ],
+            ),
+        )
+        part_text = ft.Text(
+            part,
+            style=typography.text_style(
+                "body",
+                weight=ft.FontWeight.W_600,
+                leading=typography.LEADING_PROSE,
+            ),
+            no_wrap=not compact,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
+        desc_text = ft.Text(
+            desc,
+            style=typography.text_style(
+                "body",
+                color=_MUTED,
+                leading=typography.LEADING_PROSE,
+            ),
+        )
+        if compact:
+            # 窄屏：序号 + 部件名一行，说明另起一行并缩进对齐部件名 ——
+            # 132px 的部件列在 320 里会把说明挤成每行两三个字。
+            rows.append(
+                ft.Column(
+                    spacing=2,
+                    controls=[
+                        ft.Row(
+                            spacing=10,
+                            vertical_alignment=ft.CrossAxisAlignment.START,
+                            controls=[
+                                number,
+                                ft.Container(expand=True, content=part_text),
+                            ],
+                        ),
+                        ft.Container(
+                            padding=ft.Padding.only(left=32),
+                            content=desc_text,
+                        ),
+                    ],
+                )
+            )
+            continue
         rows.append(
             ft.Row(
                 spacing=14,
                 vertical_alignment=ft.CrossAxisAlignment.START,
                 controls=[
-                    ft.Container(
-                        width=22,
-                        # 序号 11px 比正文矮一截：套进正文行盒里居中，才不会顶在上沿。
-                        content=ft.Row(
-                            height=_PROSE_LINE,
-                            tight=True,
-                            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                            controls=[
-                                ft.Text(
-                                    f"{index:02d}",
-                                    size=11,
-                                    color=ft.Colors.PRIMARY,
-                                    weight=ft.FontWeight.W_700,
-                                    style=_mono_style(),
-                                )
-                            ],
-                        ),
-                    ),
-                    ft.Container(
-                        width=132,
-                        content=ft.Text(
-                            part,
-                            style=typography.text_style(
-                                "body",
-                                weight=ft.FontWeight.W_600,
-                                leading=typography.LEADING_PROSE,
-                            ),
-                            no_wrap=True,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                    ),
-                    ft.Container(
-                        expand=True,
-                        content=ft.Text(
-                            desc,
-                            style=typography.text_style(
-                                "body",
-                                color=_MUTED,
-                                leading=typography.LEADING_PROSE,
-                            ),
-                        ),
-                    ),
+                    number,
+                    ft.Container(width=132, content=part_text),
+                    ft.Container(expand=True, content=desc_text),
                 ],
             )
         )
@@ -899,7 +922,11 @@ def _example_card(item: Example) -> ft.Control:
         )
 
     stage = ft.Container(
-        padding=ft.Padding.all(20) if item.padded else None,
+        padding=(
+            ft.Padding.all(12 if use_responsive().is_compact else 20)
+            if item.padded
+            else None
+        ),
         height=item.height,
         content=item.view(),
     )
@@ -1008,43 +1035,102 @@ def _cell(text: str, width: int | None, *, mono: bool = False, muted: bool = Fal
     return ft.Container(width=width, content=control)
 
 
-def _api_table(rows: Sequence[Api]) -> ft.Control:
-    body: list[ft.Control] = [
-        _api_row(
-            [
-                *(
-                    _cell(label, width)
-                    for label, width in _COLS
-                ),
-                _cell("说明", None),
-            ],
-            head=True,
+def _api_compact_row(item: Api, *, last: bool) -> ft.Control:
+    """窄屏下的一条 API：参数 / 类型 / 默认一行折行，说明另起一段。"""
+    meta: list[ft.Control] = [
+        ft.Text(
+            item.name,
+            size=FONT_SIZE["small"],
+            color=ft.Colors.ON_SURFACE,
+            weight=ft.FontWeight.W_600,
+            style=_mono_style(height=_TABLE_LEADING),
         )
     ]
-    for item in rows:
-        body.append(
-            _api_row(
-                [
-                    _cell(item.name, _COLS[0][1], mono=True),
-                    _cell(item.type or "—", _COLS[1][1], muted=True),
-                    _cell(item.default or "—", _COLS[2][1], muted=True),
-                    ft.Container(
-                        expand=True,
-                        content=ft.Text(
-                            item.desc or "—",
-                            size=FONT_SIZE["small"],
-                            color=ft.Colors.ON_SURFACE_VARIANT if item.desc else _MUTED,
-                            style=ft.TextStyle(height=_TABLE_LEADING),
-                        ),
-                    ),
-                ]
+    if item.type:
+        meta.append(
+            ft.Text(
+                item.type,
+                size=FONT_SIZE["small"],
+                color=_MUTED,
+                style=ft.TextStyle(height=_TABLE_LEADING),
             )
         )
+    if item.default:
+        meta.append(
+            ft.Text(
+                f"默认 {item.default}",
+                size=FONT_SIZE["small"],
+                color=_MUTED,
+                style=ft.TextStyle(height=_TABLE_LEADING),
+            )
+        )
+    return ft.Container(
+        padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+        border=ft.Border(bottom=ft.BorderSide(1, _LINE)) if not last else None,
+        content=ft.Column(
+            spacing=4,
+            controls=[
+                ft.Row(spacing=8, run_spacing=4, wrap=True, controls=meta),
+                ft.Text(
+                    item.desc or "—",
+                    size=FONT_SIZE["small"],
+                    color=ft.Colors.ON_SURFACE_VARIANT if item.desc else _MUTED,
+                    style=ft.TextStyle(height=_TABLE_LEADING),
+                ),
+            ],
+        ),
+    )
+
+
+@ft.component
+def _api_table(rows: Sequence[Api]) -> ft.Control:
+    compact = use_responsive().is_compact
+    if compact:
+        body: list[ft.Control] = [
+            _api_compact_row(item, last=index == len(rows) - 1)
+            for index, item in enumerate(rows)
+        ]
+    else:
+        body = [
+            _api_row(
+                [
+                    *(
+                        _cell(label, width)
+                        for label, width in _COLS
+                    ),
+                    _cell("说明", None),
+                ],
+                head=True,
+            )
+        ]
+        for item in rows:
+            body.append(
+                _api_row(
+                    [
+                        _cell(item.name, _COLS[0][1], mono=True),
+                        _cell(item.type or "—", _COLS[1][1], muted=True),
+                        _cell(item.default or "—", _COLS[2][1], muted=True),
+                        ft.Container(
+                            expand=True,
+                            content=ft.Text(
+                                item.desc or "—",
+                                size=FONT_SIZE["small"],
+                                color=ft.Colors.ON_SURFACE_VARIANT if item.desc else _MUTED,
+                                style=ft.TextStyle(height=_TABLE_LEADING),
+                            ),
+                        ),
+                    ]
+                )
+            )
     return ft.Container(
         border_radius=12,
         border=ft.Border.all(1, _LINE),
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        content=ft.Column(spacing=0, controls=body),
+        content=ft.Column(
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            controls=body,
+        ),
     )
 
 

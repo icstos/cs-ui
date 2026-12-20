@@ -78,6 +78,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.responsive import use_compact
 from ui.core.empty import empty_block, empty_line
 from ui.core.i18n import t, use_t
 from ui.core.styles import outline_input
@@ -458,10 +459,27 @@ class Transfer(Label):
     # ------------------------------------------------------------------
     @ft.component
     def ui(self) -> ft.Control:
-        """构建穿梭框。"""
+        """构建穿梭框；compact 档两列上下堆叠、中间箭头转为向下 / 向上。"""
         use_t()  # 订阅语言：列标题、空状态、搜索占位跟着切
         use_theme()  # 订阅主题：勾选底色 / 悬停底色都是角色色
 
+        compact = use_compact()
+        if compact:
+            # 窄屏：两列各占满一行，箭头横排放在中间。两列各 240 + 箭头
+            # 在 360 的窗口里必然溢出，上下堆叠后每列都有完整宽度。
+            body: ft.Control = ft.Column(
+                spacing=SPACE["2"],
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=[
+                    self._column("left", fill=True),
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        controls=[self._arrows(vertical=True)],
+                    ),
+                    self._column("right", fill=True),
+                ],
+            )
+            return self._with_label(body, vertical=True, fill=True)
         body = ft.Row(
             spacing=SPACE["3"],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -471,29 +489,48 @@ class Transfer(Label):
                 self._column("right"),
             ],
         )
-        if self.v_label is None:
+        label = self.label_control(vertical=self.is_vertical)
+        if label is None:
             return body
         if self.is_vertical:
             return ft.Column(
                 spacing=self.spacing,
                 tight=True,
                 horizontal_alignment=ft.CrossAxisAlignment.START,
-                controls=[self.v_label, body],
+                controls=[label, body],
             )
         return ft.Row(
             spacing=self.spacing,
             vertical_alignment=ft.CrossAxisAlignment.START,
-            controls=[self.v_label, body],
+            controls=[label, body],
         )
 
-    def _column(self, side: str) -> ft.Control:
-        """一列：列头 + 搜索（可选）+ 列表。"""
+    def _with_label(
+        self, body: ft.Control, *, vertical: bool, fill: bool
+    ) -> ft.Control:
+        """compact 档的标签排版：标签在上，主体铺满可用宽度。"""
+        label = self.label_control(vertical=vertical)
+        if label is None:
+            return body
+        return ft.Column(
+            spacing=self.spacing,
+            tight=True,
+            horizontal_alignment=(
+                ft.CrossAxisAlignment.STRETCH
+                if fill
+                else ft.CrossAxisAlignment.START
+            ),
+            controls=[label, body],
+        )
+
+    def _column(self, side: str, *, fill: bool = False) -> ft.Control:
+        """一列：列头 + 搜索（可选）+ 列表；compact 铺满时取消固定列宽。"""
         rows: list[ft.Control] = [self._head(side)]
         if self.show_search:
             rows.append(self._search(side))
         rows.append(self._list(side))
         return ft.Container(
-            width=self.list_width,
+            width=None if fill else self.list_width,
             height=self.height,
             bgcolor=PANEL_BG,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
@@ -711,8 +748,8 @@ class Transfer(Label):
             content=box,
         )
 
-    def _arrows(self) -> ft.Control:
-        """中间的两个箭头，垂直居中于两列。
+    def _arrows(self, *, vertical: bool = False) -> ft.Control:
+        """中间的两个箭头：宽屏竖排在两列之间，窄屏横排在上下两列之间。
 
         做成**两个独立方块**而不是一条竖排的分段组：两个箭头方向相反，本来就是
         两个互不相干的动作，连成一体反而像"一个开关"，而且 40×81 的竖条夹在
@@ -721,16 +758,18 @@ class Transfer(Label):
         右移（主操作）在上、左移在下 —— 和 AntD 的 ``>`` / ``<`` 同序，
         也和"先挑出去、再拿回来"的阅读顺序一致。
         """
-        buttons: list[ft.Control] = [self._arrow("right")]
+        buttons: list[ft.Control] = [self._arrow("right", vertical=vertical)]
         if not self.one_way:
-            buttons.append(self._arrow("left"))
+            buttons.append(self._arrow("left", vertical=vertical))
+        if vertical:
+            return ft.Row(spacing=SPACE["2"], tight=True, controls=buttons)
         # 不设高度、交给外层 Row 的 CENTER 对齐：定高再自己居中，会差那么
         # 十几像素（Row 里三列同高时，定高容器的"居中"其实是顶对齐）。
         return ft.Container(
             content=ft.Column(spacing=SPACE["2"], tight=True, controls=buttons),
         )
 
-    def _arrow(self, direction: str) -> ft.Control:
+    def _arrow(self, direction: str, *, vertical: bool = False) -> ft.Control:
         """箭头按钮：有可搬的条目就点亮（淡主色底 + 主色图标），否则只剩淡灰图标。"""
         active = self.is_move_ready(direction) and not self.disabled
         key = f"arrow:{direction}"
@@ -749,7 +788,17 @@ class Transfer(Label):
             alignment=ft.Alignment.CENTER,
             tooltip=tip if active else None,
             content=ft.Icon(
-                ft.Icons.CHEVRON_RIGHT if right else ft.Icons.CHEVRON_LEFT,
+                (
+                    ft.Icons.CHEVRON_RIGHT
+                    if right
+                    else ft.Icons.CHEVRON_LEFT
+                )
+                if not vertical
+                else (
+                    ft.Icons.KEYBOARD_ARROW_DOWN
+                    if right
+                    else ft.Icons.KEYBOARD_ARROW_UP
+                ),
                 size=18,
                 color=ft.Colors.PRIMARY if active else FAINT,
             ),
@@ -1026,7 +1075,11 @@ SPEC = Spec(
         ),
         info(
             "target_keys 恒按 data_source 排序，移入先后不参与排序 —— 右侧顺序因此"
-            "可重复，便于 diff 与持久化。就地改过 data_source 后记得调 invalidate()。"
+            "可重复，便于 diff 与持久化。就地改过 data_source 后记得调 invalidate()。",
+        ),
+        info(
+            "compact 档（窄窗口）两列自动上下堆叠、箭头改为向下 / 向上，"
+            "每列占满可用宽度；list_width 只在宽屏生效，不必为窄屏另写一套布局。",
         ),
         warn(
             "搜索只影响可见性：被过滤掉的已勾项仍算勾选、仍会被搬走；列头全选框的三态"

@@ -87,7 +87,7 @@ def _basic() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             Card(
-                width=320,
+                max_width=320,
                 content=_pad(
                     ft.Column(
                         spacing=SPACE["2"],
@@ -122,7 +122,7 @@ def _basic() -> ft.Control:
 def _with_actions() -> ft.Control:
     """徽标跟在标题后面，操作沉到底部并靠右 —— 一眼能看出「这是什么、能做什么」。"""
     return Card(
-        width=460,
+        max_width=460,
         content=_pad(
             ft.Column(
                 spacing=SPACE["3"],

@@ -383,7 +383,8 @@ def _text_truncate() -> ft.Control:
                 ],
             ),
             ft.Container(
-                width=520,
+                max_width=520,
+                alignment=ft.Alignment.TOP_LEFT,
                 content=Text(_LONG),
             ),
         ],
@@ -480,7 +481,8 @@ def _heading_override() -> ft.Control:
 @ft.component
 def _quote_basic() -> ft.Control:
     return ft.Container(
-        width=620,
+        max_width=620,
+        alignment=ft.Alignment.TOP_LEFT,
         content=Quote("好的接口文档不是把实现讲一遍，而是让调用方不必读实现。"),
     )
 
@@ -489,7 +491,8 @@ def _quote_basic() -> ft.Control:
 def _quote_attribution() -> ft.Control:
     """多行引文 + 署名：署名永远单独一行，不混进引文里。"""
     return ft.Container(
-        width=620,
+        max_width=620,
+        alignment=ft.Alignment.TOP_LEFT,
         content=Quote(
             "分页器不负责取数据，只把「现在第几页、一共多少、每页几条」说清楚；\n"
             "用户改动其中任何一个，数据由调用方去取。",
@@ -502,7 +505,8 @@ def _quote_attribution() -> ft.Control:
 def _quote_in_article() -> ft.Control:
     """夹在正文之间：底色给出边界，读者可以整块跳过。"""
     return ft.Container(
-        width=620,
+        max_width=620,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=SPACE["3"],
             controls=[

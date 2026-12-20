@@ -15,7 +15,15 @@ from typing import Any, cast
 import flet as ft
 
 from docs.blocks import CalloutKind, Demo, Tone
-from ui import CODE_PALETTE_DARK, Code, CodeHeader, accent_text, use_i18n, use_t
+from ui import (
+    CODE_PALETTE_DARK,
+    Code,
+    CodeHeader,
+    accent_text,
+    use_i18n,
+    use_responsive,
+    use_t,
+)
 from ui.core import fonts
 from ui.core.tokens import RADIUS
 
@@ -357,6 +365,8 @@ def code_tabs(
         controls=[
             ft.Row(
                 spacing=4,
+                run_spacing=4,
+                wrap=True,
                 controls=[
                     ft.Container(
                         padding=ft.Padding.symmetric(horizontal=10, vertical=4),
@@ -553,7 +563,11 @@ def demo_frame(item: Demo) -> ft.Control:
         )
 
     stage = ft.Container(
-        padding=ft.Padding.all(20) if item.padded else None,
+        padding=(
+            ft.Padding.all(12 if use_responsive().is_compact else 20)
+            if item.padded
+            else None
+        ),
         content=item.factory(),
     )
 

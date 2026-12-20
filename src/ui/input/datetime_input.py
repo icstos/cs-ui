@@ -57,10 +57,12 @@ from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.format import format_datetime
 from ui.core.i18n import t, use_t
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.input.calendar_panel import (
     CAL_GRID_H,
     CAL_GRID_W,
+    CAL_W,
     CELL_RADIUS,
     FOOTER_H,
     HEADER_H,
@@ -270,6 +272,7 @@ class DateTimeInput(CalendarPanel, Label):
         self._emitted: datetime.datetime | None = self.value  # 上次广播出去的值
         self._views: list[tuple[int, int]] = [(self.value.year, self.value.month)]
         self._mode: str = "day"  # "day" = 月历， "month" = 年月网格
+        self._compact = False  # 最近一次渲染的窗口档（决定时间轮盘是否放到月历下方）
 
     # ------------------------------------------------------------------
     # 公开操作
@@ -572,13 +575,15 @@ class DateTimeInput(CalendarPanel, Label):
     # 面板
     # ------------------------------------------------------------------
     def _panel_w(self) -> float:
-        """面板宽 = 月历列 + 分隔线 + N 列时间轮盘（含边框）。"""
+        """面板宽 = 月历列 + 分隔线 + N 列时间轮盘；compact 只占月历一列宽。"""
+        if self._compact:
+            return CAL_W
         cols = len(self._kinds)
         time_w = cols * TIME_COL_W + (cols - 1) * TIME_COL_GAP
         return PANEL_PAD * 2 + CAL_GRID_W + V_DIV_W + time_w + 2
 
     def _build_panel(self) -> ft.Control:
-        """面板：``[月历 | 时间轮盘]`` + 分隔线 + 页脚。"""
+        """面板：``[月历 | 时间轮盘]`` + 分隔线 + 页脚；compact 时间轮盘放到下方。"""
         calendar = ft.Container(
             width=CAL_GRID_W,
             content=ft.Column(
@@ -586,22 +591,35 @@ class DateTimeInput(CalendarPanel, Label):
                 controls=[self._cal_header(), self._cal_body()],
             ),
         )
-        vertical = ft.Container(
-            width=1,
-            height=TIME_COL_H,
-            bgcolor=ft.Colors.OUTLINE_VARIANT,
-            margin=ft.Padding.symmetric(horizontal=PANEL_PAD),
-        )
+        if self._compact:
+            body: ft.Control = ft.Column(
+                spacing=0,
+                controls=[
+                    calendar,
+                    ft.Row(
+                        alignment=ft.MainAxisAlignment.CENTER,
+                        controls=[self._time_block()],
+                    ),
+                ],
+            )
+        else:
+            vertical = ft.Container(
+                width=1,
+                height=TIME_COL_H,
+                bgcolor=ft.Colors.OUTLINE_VARIANT,
+                margin=ft.Padding.symmetric(horizontal=PANEL_PAD),
+            )
+            body = ft.Row(
+                spacing=0,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+                controls=[calendar, vertical, self._time_block()],
+            )
         return self._panel_shell(
             self._panel_w(),
             ft.Column(
                 spacing=0,
                 controls=[
-                    ft.Row(
-                        spacing=0,
-                        vertical_alignment=ft.CrossAxisAlignment.START,
-                        controls=[calendar, vertical, self._time_block()],
-                    ),
+                    body,
                     self._divider(),
                     self._footer(),
                 ],
@@ -658,6 +676,9 @@ class DateTimeInput(CalendarPanel, Label):
         """构建日期时间选择器 UI。"""
         use_t()  # 订阅语言：列头、页脚、月历、占位符都要跟着切
         page = ft.context.page
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
+        self._compact = compact
         field = self._build_field(
             self._text_field(),
             ft.Icon(
@@ -667,6 +688,7 @@ class DateTimeInput(CalendarPanel, Label):
                 if self.disabled
                 else ft.Colors.ON_SURFACE_VARIANT,
             ),
+            fill=fill,
         )
         show_panel = self.is_open and not self.disabled
         # 面板只在展开时才构建：月历 + 时间轮盘，收起着每帧造一遍纯属浪费。
@@ -699,11 +721,12 @@ class DateTimeInput(CalendarPanel, Label):
             hole=self._hole(),
         )
 
-        return self._with_label(body)
+        return self._with_label(body, vertical=vertical, fill=fill)
 
     def _panel_h(self) -> float:
-        """面板高 = 月历列 + 分隔线 + 页脚（与 ``DateInput`` 完全一致）。"""
-        return PANEL_PAD * 2 + 2 + TIME_COL_H + 1 + FOOTER_H
+        """面板高：宽屏月历与时间轮盘并排；compact 上下堆叠，高度再加一份时间区。"""
+        base = PANEL_PAD * 2 + 2 + TIME_COL_H + 1 + FOOTER_H
+        return base + TIME_COL_H if self._compact else base
 
     # ---- 输入框 ----
 

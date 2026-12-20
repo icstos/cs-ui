@@ -89,17 +89,19 @@ class MetricCard(ft.Container):
             )
         ]
         if self.hint:
-            head.extend(
-                [
-                    ft.Container(expand=True),
-                    ft.Text(
+            head.append(
+                ft.Container(
+                    expand=True,
+                    alignment=ft.Alignment.CENTER_RIGHT,
+                    content=ft.Text(
                         self.hint,
                         size=FONT_SIZE["caption"],
                         weight=FONT_WEIGHT["medium"],
                         color=accent,
                         no_wrap=True,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                     ),
-                ]
+                )
             )
 
         self.content = ft.Column(
@@ -117,6 +119,7 @@ class MetricCard(ft.Container):
                     weight=FONT_WEIGHT["bold"],
                     color=ft.Colors.ON_SURFACE,
                     no_wrap=True,
+                    overflow=ft.TextOverflow.ELLIPSIS,
                     style=ft.TextStyle(height=1.2),
                 ),
                 ft.Text(
@@ -124,6 +127,7 @@ class MetricCard(ft.Container):
                     size=FONT_SIZE["small"],
                     color=ft.Colors.ON_SURFACE_VARIANT,
                     no_wrap=True,
+                    overflow=ft.TextOverflow.ELLIPSIS,
                 ),
             ],
         )

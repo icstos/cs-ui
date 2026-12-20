@@ -685,7 +685,8 @@ def _basic() -> ft.Control:
         [],
     )
     return ft.Container(
-        width=680,
+        max_width=680,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=SPACE["2"],
             controls=[
@@ -710,7 +711,7 @@ def _outside() -> ft.Control:
         ),
         [],
     )
-    return ft.Container(width=680, content=carousel.ui())
+    return ft.Container(max_width=680, alignment=ft.Alignment.TOP_LEFT, content=carousel.ui())
 
 
 @ft.component
@@ -734,7 +735,8 @@ def _autoplay() -> ft.Control:
         set_playing(carousel.autoplay)
 
     return ft.Container(
-        width=680,
+        max_width=680,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=SPACE["2"],
             controls=[

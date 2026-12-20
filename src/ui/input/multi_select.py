@@ -50,6 +50,7 @@ from ui.core.events import truthy
 from ui.core.float_layer import overlay_usable, use_float_layer
 from ui.core.format import format_list
 from ui.core.i18n import t, use_t
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.tokens import (
     FONT_SIZE,
     ICON_SIZE,
@@ -139,7 +140,9 @@ class MultiSelect(Label):
         self._query: str = ""
         # 输入框左上角的页面坐标（点击时从事件里换算得到），浮层据此定位。
         self._anchor: tuple[float, float] | None = None
-        # 输入框的实际高度（由 on_size_change 上报），Chip 换行时会变高。
+        # 输入框的实际宽高（由 on_size_change 上报）：Chip 换行会变高，
+        # 窄屏铺满后宽度也会变 —— 浮层定位与遮罩挖洞都要用实测值。
+        self._field_w: float = float(self.width)
         self._field_h: float = DEFAULT_FIELD_HEIGHT
 
     # ------------------------------------------------------------------
@@ -274,7 +277,9 @@ class MultiSelect(Label):
         """构建多选下拉框 UI。"""
         use_t()  # 订阅语言：占位符 / 全选 / 页脚计数都要跟着切
         page = ft.context.page
-        field = self._build_field()
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, None if compact else self.width, compact=compact)
+        field = self._build_field(fill=fill)
         floating = self._should_float(page)
         left, top, bottom = self._panel_origin(page)
         show_panel = self.is_open and not self.disabled
@@ -294,7 +299,7 @@ class MultiSelect(Label):
             on_dismiss=self.close,
             hole=None
             if self._anchor is None
-            else (self._anchor[0], self._anchor[1], float(self.width), self._field_h),
+            else (self._anchor[0], self._anchor[1], self._field_w, self._field_h),
         )
 
         if floating:
@@ -306,7 +311,7 @@ class MultiSelect(Label):
         else:
             body = field
 
-        return self._with_label(body)
+        return self._with_label(body, vertical=vertical, fill=fill)
 
     # ---- 浮层定位 ----
 
@@ -341,7 +346,14 @@ class MultiSelect(Label):
         """
         ax, ay = self._anchor or (0.0, 0.0)
         height = self._panel_height()
+        page_w = float(getattr(page, "width", 0) or 0)
         page_h = float(getattr(page, "height", 0) or 0)
+
+        # 左右收拢进窗口：窄屏里字段靠右时，固定宽的面板不能从右边顶出去。
+        left = ax
+        panel_w = float(self.width)
+        if page_w and left + panel_w > page_w - SCREEN_MARGIN:
+            left = max(SCREEN_MARGIN, page_w - panel_w - SCREEN_MARGIN)
 
         top = ay + self._field_h + PANEL_GAP
         # 下方放不下、上方又确实能容纳时向上翻；两边都放不下就保持向下 ——
@@ -351,21 +363,34 @@ class MultiSelect(Label):
             and top + height > page_h - SCREEN_MARGIN
             and ay - height - PANEL_GAP >= SCREEN_MARGIN
         ):
-            return ax, None, page_h - ay + PANEL_GAP
-        return ax, top, None
+            return left, None, page_h - ay + PANEL_GAP
+        return left, top, None
 
-    def _with_label(self, body: ft.Control) -> ft.Control:
-        """按 ``v_label`` / ``is_vertical`` 把标签摆到内容旁。"""
-        if self.v_label is None:
+    def _with_label(
+        self, body: ft.Control, *, vertical: bool, fill: bool
+    ) -> ft.Control:
+        """把标签摆到内容旁；compact 档标签在上、框体铺满。"""
+        label = self.label_control(vertical=vertical)
+        if label is None:
             return body
-        if self.is_vertical:
+        if vertical:
             return ft.Column(
-                controls=[self.v_label, body],
+                controls=[label, body],
                 spacing=self.spacing,
-                horizontal_alignment=ft.CrossAxisAlignment.START,
+                horizontal_alignment=(
+                    ft.CrossAxisAlignment.STRETCH
+                    if fill
+                    else ft.CrossAxisAlignment.START
+                ),
+            )
+        if fill:
+            return ft.Row(
+                controls=[label, ft.Container(expand=True, content=body)],
+                spacing=self.spacing,
+                vertical_alignment=ft.CrossAxisAlignment.START,
             )
         return ft.Row(
-            controls=[self.v_label, body],
+            controls=[label, body],
             spacing=self.spacing,
             vertical_alignment=ft.CrossAxisAlignment.START,
         )
@@ -382,13 +407,20 @@ class MultiSelect(Label):
         self.toggle_open()
 
     def _on_field_resize(self, e: ft.LayoutSizeChangeEvent) -> None:
-        """记录输入框实际高度：Chip 换行会变高，浮层要跟着下移。"""
+        """记录输入框实际宽高：Chip 换行会变高、窄屏铺满宽度会变，浮层要跟着走。"""
+        changed = False
+        w = getattr(e, "width", None)
         h = getattr(e, "height", None)
+        if w and abs(w - self._field_w) > 0.5:
+            self._field_w = float(w)
+            changed = True
         if h and abs(h - self._field_h) > 0.5:
             self._field_h = float(h)
+            changed = True
+        if changed:
             self.notify()  # type: ignore[attr-defined]
 
-    def _build_field(self) -> ft.Control:
+    def _build_field(self, *, fill: bool = False) -> ft.Control:
         """折叠态输入框：已选 Chip + 下拉箭头（可搜索时箭头前多一个输入框）。
 
         点击监听走 ``GestureDetector.on_tap`` —— ``Container.on_click`` 的事件
@@ -438,7 +470,7 @@ class MultiSelect(Label):
         return ft.GestureDetector(
             on_tap=self._on_field_click,
             content=ft.Container(
-                width=self.width,
+                width=None if fill else self.width,
                 padding=ft.Padding.symmetric(
                     horizontal=FIELD_PAD_H, vertical=FIELD_PAD_V
                 ),
@@ -923,7 +955,7 @@ SPEC = Spec(
         ),
         Api("max_selected", "int | None", "None", "最多可选几项；到顶后未选项置灰"),
         Api("panel_height", "int | float", "260", "选项区最大高度，超出后内部滚动"),
-        Api("width", "int | float", "320", "输入框与面板宽度"),
+        Api("width", "int | float", "320", "输入框与面板宽度；compact 档输入框铺满、面板左右收拢进窗口"),
         Api("show_select_all", "bool", "True", "面板顶部是否给「全选」行"),
         Api("show_footer", "bool", "True", "是否显示「已选 N / M + 完成」页脚"),
         Api("disabled", "bool", "False", "禁用：框体压灰，不展开面板"),

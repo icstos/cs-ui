@@ -26,6 +26,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, SPACE
 from ui.input.input import Label
+from ui.core.responsive import use_compact
 
 __all__ = ["Switch"]
 
@@ -75,9 +76,9 @@ class Switch(Label):
         """
         self.value = bool(e.control.value)
 
-    def _label_block(self) -> ft.Control | None:
+    def _label_block(self, *, vertical: bool) -> ft.Control | None:
         """标签 +（可选）说明。说明与标签同宽，换行时左边缘对齐。"""
-        label = self.v_label
+        label = self.label_control(vertical=vertical)
         if label is None:
             return None
         if not self.description:
@@ -91,13 +92,13 @@ class Switch(Label):
                     self.description,
                     size=FONT_SIZE["small"],
                     color=MUTED,
-                    width=self.label_width,
+                    width=None if vertical else self.label_width,
                 ),
             ],
         )
 
-    def _label_row(self) -> ft.Control | None:
-        block = self._label_block()
+    def _label_row(self, *, vertical: bool) -> ft.Control | None:
+        block = self._label_block(vertical=vertical)
         if block is None:
             return None
         if self.icon is None:
@@ -155,10 +156,11 @@ class Switch(Label):
             ),
         )
 
-        label = self._label_row()
+        stacked = self.is_vertical or use_compact()
+        label = self._label_row(vertical=stacked)
         if label is None:
             return v_ui
-        if self.is_vertical:
+        if stacked:
             return ft.Column(
                 controls=[label, v_ui],
                 spacing=SPACE["1"],

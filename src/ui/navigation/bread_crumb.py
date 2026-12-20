@@ -78,6 +78,10 @@ class BreadCrumb(ft.Row):
         crumbs = [_to_crumb(item) for item in self.items]
         self.spacing = 2
         self.vertical_alignment = ft.CrossAxisAlignment.CENTER
+        # 窄屏不折行、不截断每一层：整条横向滚动，层级仍然能一路读到末项。
+        # 调用方显式设了 wrap=True 时尊重它（那是有意的多行排布）。
+        if self.scroll is None and not self.wrap:
+            self.scroll = ft.ScrollMode.AUTO
         self.controls = self._build(crumbs)
 
     # ------------------------------------------------------------------
@@ -233,6 +237,11 @@ SPEC = Spec(
             "info",
             "点击优先走 on_item_click；没有回调时才按 Crumb.route 自动 page.navigate。"
             "两者都没有的项不响应点击，也不显示悬停态。",
+        ),
+        (
+            "info",
+            "窄屏不会把层级截断或撑出容器：整条面包屑默认横向滚动（scroll=AUTO），"
+            "需要多行展示时显式传 wrap=True。",
         ),
     ],
     tags=("面包屑", "路径", "层级", "breadcrumb"),

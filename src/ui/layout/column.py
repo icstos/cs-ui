@@ -171,10 +171,12 @@ def _axes() -> ft.Control:
             ),
             ft.Row(
                 spacing=SPACE["5"],
+                run_spacing=SPACE["4"],
+                wrap=True,
                 vertical_alignment=ft.CrossAxisAlignment.START,
                 controls=[
                     ft.Container(
-                        width=300,
+                        max_width=300,
                         height=140,
                         padding=SPACE["3"],
                         border=ft.Border.all(1, _LINE),
@@ -185,7 +187,7 @@ def _axes() -> ft.Control:
                         ),
                     ),
                     ft.Container(
-                        width=340,
+                        max_width=340,
                         content=caption(
                             "expand 是子项自己的属性，不是 Column 的参数："
                             "剩余高度按 1:2:1 分完，固定高度的子项先拿走自己那份。"
@@ -218,7 +220,8 @@ def _scroll() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             ft.Container(
-                width=440,
+                max_width=440,
+                alignment=ft.Alignment.TOP_LEFT,
                 height=240,
                 padding=SPACE["2"],
                 border=ft.Border.all(1, _LINE),

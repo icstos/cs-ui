@@ -42,6 +42,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.responsive import adaptive_field, use_compact
 from ui.core.events import truthy
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, disabled_layer, state_layer
@@ -127,7 +128,7 @@ class NumberInput(Label):
         controls_position: 按钮布局，``"both"``（左右各一）/ ``"right"``（右侧上下
             堆叠）/ ``"none"``（不显示）。
         size: 尺寸档位，``"sm"`` / ``"md"`` / ``"lg"``，默认 ``"md"``。
-        width: 整个控件宽度，默认 160。
+        width: 整个控件宽度，默认 160；``None`` 铺满父容器，compact 档自动纵排并铺满。
         hint_text: 值为 ``None`` 时的占位文本。
         read_only: 只能点按钮、不能键入（layui 的 ``disabled-input``）。
         disabled: 整体禁用（按钮与输入都不可用）。
@@ -145,7 +146,7 @@ class NumberInput(Label):
     suffix: str | None = None
     controls_position: str = "both"
     size: str = "md"
-    width: int | float = FIELD_WIDTH
+    width: int | float | None = FIELD_WIDTH
     hint_text: str | None = None
     read_only: bool = False
     disabled: bool = False
@@ -334,26 +335,43 @@ class NumberInput(Label):
     # ------------------------------------------------------------------
     @ft.component
     def ui(self) -> ft.Control:
-        """构建数字输入框（含标签排版）。"""
-        return self._with_label(self._box())
+        """构建数字输入框（含标签排版；compact 档自动纵排并铺满）。"""
+        compact = use_compact()
+        vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
+        return self._with_label(
+            self._box(fill=fill), vertical=vertical, fill=fill
+        )
 
-    def _with_label(self, body: ft.Control) -> ft.Control:
-        """按 ``is_vertical`` 把标签摆到框体左侧 / 上方。"""
-        if self.v_label is None:
+    def _with_label(
+        self, body: ft.Control, *, vertical: bool, fill: bool
+    ) -> ft.Control:
+        """把标签摆到框体左侧 / 上方；铺满模式下框体吃掉剩余宽度。"""
+        label = self.label_control(vertical=vertical)
+        if label is None:
             return body
-        if self.is_vertical:
+        if vertical:
             return ft.Column(
-                controls=[self.v_label, body],
+                controls=[label, body],
                 spacing=self.spacing,
-                horizontal_alignment=ft.CrossAxisAlignment.START,
+                horizontal_alignment=(
+                    ft.CrossAxisAlignment.STRETCH
+                    if fill
+                    else ft.CrossAxisAlignment.START
+                ),
+            )
+        if fill:
+            return ft.Row(
+                controls=[label, ft.Container(expand=True, content=body)],
+                spacing=self.spacing,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
         return ft.Row(
-            controls=[self.v_label, body],
+            controls=[label, body],
             spacing=self.spacing,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
-    def _box(self) -> ft.Control:
+    def _box(self, *, fill: bool = False) -> ft.Control:
         """外框：描边 + 圆角 + 内嵌「按钮 / 文本 / 按钮」。"""
         spec = SIZE_SPECS.get(self.size, SIZE_SPECS["md"])
         position = (
@@ -374,7 +392,7 @@ class NumberInput(Label):
             controls.append(self._field(spec))
 
         return ft.Container(
-            width=self.width,
+            width=None if fill else self.width,
             height=spec["height"],
             # 用 container 档而非 surface：明暗主题下都比页面底色差一档，
             # 框体才立得起来（深色下 surface 与页面同色，字段会"陷"进背景）。
@@ -711,6 +729,12 @@ SPEC = Spec(
             "int | float | Decimal | str | None",
             "0",
             "当前值；None 表示空，显示 hint_text",
+        ),
+        Api(
+            "width",
+            "int | float | None",
+            "160",
+            "整个控件宽度；None 铺满父容器，compact 档自动纵排并铺满",
         ),
         Api("min", "int | float | Decimal | None", "None", "下界（含），失焦时夹紧"),
         Api(

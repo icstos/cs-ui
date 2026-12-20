@@ -555,7 +555,8 @@ def _paid() -> ft.Control:
 def _basic() -> ft.Control:
     """两列键值：7 个字段排成 4 行，地址跨两列吃掉整行。"""
     return ft.Container(
-        width=680,
+        max_width=680,
+        alignment=ft.Alignment.TOP_LEFT,
         content=Descriptions(
             title="订单详情",
             extra="更新于 10:12",
@@ -583,6 +584,8 @@ def _narrow() -> ft.Control:
     return ft.Row(
         spacing=SPACE["4"],
         vertical_alignment=ft.CrossAxisAlignment.START,
+        # 两块 300 的窄容器示例并排 616px：窄屏改为横向滚动查看，不撑破卡片。
+        scroll=ft.ScrollMode.AUTO,
         controls=[
             ft.Container(
                 width=300,
@@ -622,7 +625,8 @@ def _narrow() -> ft.Control:
 def _blank() -> ft.Control:
     """空值用「—」占位；末行 label 留空，内容直接吃掉整行。"""
     return ft.Container(
-        width=680,
+        max_width=680,
+        alignment=ft.Alignment.TOP_LEFT,
         content=Descriptions(
             title="发票信息",
             column=2,

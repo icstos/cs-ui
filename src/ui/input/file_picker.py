@@ -676,7 +676,7 @@ def _dir_narrow() -> ft.Control:
     return ft.Column(
         spacing=SPACE["3"],
         controls=[
-            ft.Container(width=420, content=picker.ui()),
+            ft.Container(max_width=420, alignment=ft.Alignment.TOP_LEFT, content=picker.ui()),
             _dir_echo(picker),
         ],
     )

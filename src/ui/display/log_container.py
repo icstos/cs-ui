@@ -251,7 +251,7 @@ def _stream() -> ft.Control:
 def _colors() -> ft.Control:
     """五个级别的着色；最后一行故意写「fail=0」，它仍是 INFO 的蓝色。"""
     logs = ft.use_memo(lambda: LogContainer(logs=list(_LEVELS), height=170), [])
-    return ft.Container(width=620, content=logs.ui())
+    return ft.Container(max_width=620, alignment=ft.Alignment.TOP_LEFT, content=logs.ui())
 
 
 @ft.component

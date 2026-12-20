@@ -69,7 +69,13 @@ class AppBar(ft.Container):
             head.append(self._back())
 
         titles: list[ft.Control] = [
-            ft.Text(self.title, size=FONT_SIZE["title"], weight=FONT_WEIGHT["semibold"])
+            ft.Text(
+                self.title,
+                size=FONT_SIZE["title"],
+                weight=FONT_WEIGHT["semibold"],
+                max_lines=1,
+                overflow=ft.TextOverflow.ELLIPSIS,
+            )
             if isinstance(self.title, str)
             else self.title,
             *(
@@ -78,6 +84,8 @@ class AppBar(ft.Container):
                         self.subtitle,
                         size=FONT_SIZE["small"],
                         color=ft.Colors.ON_SURFACE_VARIANT,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
                     )
                 ]
                 if self.subtitle
@@ -85,13 +93,16 @@ class AppBar(ft.Container):
             ),
         ]
 
+        # 标题列吃剩余宽度并在窄屏省略：不占弹性时，长标题会把右侧操作挤出屏幕。
         self.content = ft.Row(
             spacing=SPACE["2"],
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
                 *head,
-                ft.Column(spacing=0, tight=True, controls=titles),
-                ft.Container(expand=True),
+                ft.Container(
+                    expand=True,
+                    content=ft.Column(spacing=0, tight=True, controls=titles),
+                ),
                 *self.actions,
             ],
         )

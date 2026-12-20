@@ -558,7 +558,8 @@ def _vertical() -> ft.Control:
         spacing=12,
         controls=[
             ft.Container(
-                width=360,
+                max_width=360,
+                alignment=ft.Alignment.TOP_LEFT,
                 content=Step(
                     steps=list(_VERTICAL_STEPS),
                     active=active,

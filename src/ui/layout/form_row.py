@@ -168,7 +168,7 @@ def _field(hint: str, *, value: str = "") -> ft.TextField:
 def _stacked() -> ft.Control:
     """三行同一列标签：右边缘、左边缘各成一条线，说明跟在控件下面。"""
     return ft.Column(
-        width=420,
+        max_width=420,
         spacing=SPACE["3"],
         tight=True,
         controls=[
@@ -198,7 +198,7 @@ def _stacked() -> ft.Control:
 def _vertical() -> ft.Control:
     """多行输入把标签挪到上方：左侧一列标签会把输入区挤窄。"""
     return ft.Column(
-        width=420,
+        max_width=420,
         spacing=SPACE["3"],
         tight=True,
         controls=[

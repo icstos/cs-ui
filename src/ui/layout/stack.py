@@ -65,13 +65,14 @@ def _overlay() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             Stack(
-                width=560,
+                max_width=560,
                 height=200,
                 controls=[
                     _hero(),
                     ft.Container(
                         left=SPACE["5"],
                         bottom=SPACE["5"],
+                        right=SPACE["5"],
                         width=300,
                         padding=SPACE["4"],
                         border_radius=RADIUS["md"],
@@ -115,11 +116,11 @@ def _pinned() -> ft.Control:
         spacing=SPACE["3"],
         controls=[
             Stack(
-                width=420,
+                max_width=420,
                 height=180,
                 controls=[
                     ft.Container(
-                        width=420,
+                        width=None,
                         height=180,
                         padding=SPACE["4"],
                         border_radius=RADIUS["lg"],

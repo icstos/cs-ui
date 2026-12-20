@@ -25,6 +25,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.responsive import is_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import SPACE
 from ui.input.input import Label
@@ -116,18 +117,24 @@ class Slider(Label):
             on_change=None if self.disabled else self.on_change,
         )
 
-        if self.v_label is not None:
-            if self.slider_layout_type == LayoutType.VERTICAL or self.is_vertical:
+        stacked = (
+            self.slider_layout_type == LayoutType.VERTICAL
+            or self.is_vertical
+            or is_compact()
+        )
+        label = self.label_control(vertical=stacked)
+        if label is not None:
+            if stacked:
                 return ft.Column(
-                    controls=[self.v_label, v_slider],
+                    controls=[label, v_slider],
                     spacing=SPACE["1"],
-                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 )
             # 滑块吃掉标签之外的宽度：摆在表单里才是一条完整的轨道，
             # 而不是挤在左边一小截（原生滑块没有「自然宽度」）
             v_slider.expand = True
             return ft.Row(
-                controls=[self.v_label, v_slider],
+                controls=[label, v_slider],
                 spacing=SPACE["2"],
                 # 标签是文字、滑块是 48 高的控件，靠中线对齐才不显得浮着
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -228,16 +235,22 @@ class RangeSlider(Label):
             on_change=None if self.disabled else self._on_change,
         )
 
-        if self.v_label is not None:
-            if self.slider_layout_type == LayoutType.VERTICAL or self.is_vertical:
+        stacked = (
+            self.slider_layout_type == LayoutType.VERTICAL
+            or self.is_vertical
+            or is_compact()
+        )
+        label = self.label_control(vertical=stacked)
+        if label is not None:
+            if stacked:
                 return ft.Column(
-                    controls=[self.v_label, v_slider],
+                    controls=[label, v_slider],
                     spacing=SPACE["1"],
-                    horizontal_alignment=ft.CrossAxisAlignment.START,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 )
             v_slider.expand = True
             return ft.Row(
-                controls=[self.v_label, v_slider],
+                controls=[label, v_slider],
                 spacing=SPACE["2"],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )

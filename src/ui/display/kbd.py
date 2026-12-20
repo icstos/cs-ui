@@ -135,7 +135,8 @@ def _menu() -> ft.Control:
     """在菜单行里的真实用法：左标签、右键帽，键帽贴右。"""
     rows = [("打开", "Enter"), ("打开所在文件夹", "Ctrl+E"), ("复制路径", "Ctrl+D")]
     return ft.Container(
-        width=280,
+        max_width=280,
+        alignment=ft.Alignment.TOP_LEFT,
         padding=SPACE["1"],
         border_radius=RADIUS["lg"],
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),

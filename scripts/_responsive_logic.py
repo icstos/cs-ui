@@ -125,6 +125,26 @@ check("resolve 大小写与空格容错", r.resolve({" Expanded ": 5}, 1400), 5)
 
 # ---------------------------------------------------------------------------
 print()
+print("-- adaptive_field：表单字段的统一响应式决策 --")
+# ---------------------------------------------------------------------------
+check("宽屏横排固定宽", r.adaptive_field(False, 300, compact=False), (False, False))
+check("宽屏纵排固定宽", r.adaptive_field(True, 300, compact=False), (True, False))
+check("宽屏 width=None 铺满", r.adaptive_field(False, None, compact=False), (False, True))
+check("compact 自动纵排并铺满", r.adaptive_field(False, 300, compact=True), (True, True))
+check("compact 显式纵排仍铺满", r.adaptive_field(True, 300, compact=True), (True, True))
+check("compact width=None 仍铺满", r.adaptive_field(False, None, compact=True), (True, True))
+
+r.reset()
+r.update(700, 900)
+ok("is_compact() 读当前 viewport（700）", r.is_compact())
+r.update(1400, 900)
+ok("is_compact() 读当前 viewport（1400）不误报", not r.is_compact())
+ok("is_compact(width) 显式宽度优先", r.is_compact(600) and not r.is_compact(900))
+r.reset()
+
+
+# ---------------------------------------------------------------------------
+print()
 print("-- at_least --")
 # ---------------------------------------------------------------------------
 ok("恰好等于断点算达到", r.at_least(tokens.BREAKPOINT["lg"], "lg"))

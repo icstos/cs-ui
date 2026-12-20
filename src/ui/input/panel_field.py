@@ -250,11 +250,14 @@ class PanelField:
             ),
         )
 
-    def _build_field(self, text_field: ft.Control, trailing: ft.Control) -> ft.Control:
+    def _build_field(
+        self, text_field: ft.Control, trailing: ft.Control, *, fill: bool = False
+    ) -> ft.Control:
         """折叠态输入框 = 内容 + 可选 × + 尾图标，整体可点。
 
         关键在 ``text_field`` 的 ``ignore_pointers``：收起时必须让输入框不吃
         指针事件，否则外层 ``GestureDetector`` 永远收不到点击（flet 1.0 实测）。
+        ``fill=True`` 时取消固定宽度，由父容器拉伸铺满（compact 档用）。
         """
         controls: list[ft.Control] = [ft.Container(expand=True, content=text_field)]
         if self._show_clear():
@@ -262,7 +265,7 @@ class PanelField:
         controls.append(trailing)
 
         box = ft.Container(
-            width=self.width,  # type: ignore[attr-defined]
+            width=None if fill else self.width,  # type: ignore[attr-defined]
             height=self.height,  # type: ignore[attr-defined]
             bgcolor=disabled_layer("container")
             if self.disabled  # type: ignore[attr-defined]
@@ -387,18 +390,36 @@ class PanelField:
     # ------------------------------------------------------------------
     # Label 排版
     # ------------------------------------------------------------------
-    def _with_label(self, body: ft.Control) -> ft.Control:
-        """按 ``v_label`` / ``is_vertical`` 把标签摆到内容旁。"""
-        if self.v_label is None:  # type: ignore[attr-defined]
+    def _with_label(
+        self,
+        body: ft.Control,
+        *,
+        vertical: bool | None = None,
+        fill: bool = False,
+    ) -> ft.Control:
+        """把标签摆到内容旁；compact 档传 ``vertical=True, fill=True``。"""
+        stacked = self.is_vertical if vertical is None else bool(vertical)  # type: ignore[attr-defined]
+        label = self.label_control(vertical=stacked)  # type: ignore[attr-defined]
+        if label is None:
             return body
-        if self.is_vertical:  # type: ignore[attr-defined]
+        if stacked:
             return ft.Column(
-                controls=[self.v_label, body],  # type: ignore[attr-defined]
+                controls=[label, body],
                 spacing=self.spacing,  # type: ignore[attr-defined]
-                horizontal_alignment=ft.CrossAxisAlignment.START,
+                horizontal_alignment=(
+                    ft.CrossAxisAlignment.STRETCH
+                    if fill
+                    else ft.CrossAxisAlignment.START
+                ),
+            )
+        if fill:
+            return ft.Row(
+                controls=[label, ft.Container(expand=True, content=body)],
+                spacing=self.spacing,  # type: ignore[attr-defined]
+                vertical_alignment=ft.CrossAxisAlignment.START,
             )
         return ft.Row(
-            controls=[self.v_label, body],  # type: ignore[attr-defined]
+            controls=[label, body],
             spacing=self.spacing,  # type: ignore[attr-defined]
             vertical_alignment=ft.CrossAxisAlignment.START,
         )

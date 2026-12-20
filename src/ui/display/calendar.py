@@ -752,13 +752,13 @@ def _basic() -> ft.Control:
     cal = ft.use_memo(
         lambda: Calendar(
             value=_dt.date(2026, 11, 5),
-            width=620,
             on_select=set_picked,
         ),
         [],
     )
     return ft.Container(
-        width=620,
+        max_width=620,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=SPACE["2"],
             controls=[cal.ui(), _caption(f"选中：{format_date(picked)}")],
@@ -772,13 +772,12 @@ def _marked() -> ft.Control:
     cal = ft.use_memo(
         lambda: Calendar(
             value=_dt.date(2026, 11, 5),
-            width=620,
             cell_height=76,
             cell_content=lambda day: _badge(_EVENTS[day]) if day in _EVENTS else None,
         ),
         [],
     )
-    return ft.Container(width=620, content=cal.ui())
+    return ft.Container(max_width=620, alignment=ft.Alignment.TOP_LEFT, content=cal.ui())
 
 
 @ft.component
@@ -788,7 +787,6 @@ def _range() -> ft.Control:
     cal = ft.use_memo(
         lambda: Calendar(
             value=_dt.date(2026, 11, 12),
-            width=620,
             valid_range=(_dt.date(2026, 11, 9), _dt.date(2026, 12, 4)),
             disabled_date=lambda day: day.weekday() >= 5,
             footer=_caption("可选 11-09 至 12-04 的工作日；灰掉的格子不可点"),
@@ -797,7 +795,8 @@ def _range() -> ft.Control:
         [],
     )
     return ft.Container(
-        width=620,
+        max_width=620,
+        alignment=ft.Alignment.TOP_LEFT,
         content=ft.Column(
             spacing=SPACE["2"],
             controls=[cal.ui(), _caption(f"选中：{format_date(picked)}")],

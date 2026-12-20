@@ -14,37 +14,69 @@ from docs.site import (
     PAGES,
     SAMPLE_NAMES,
 )
-from ui import use_t
+from ui import Button, use_t
 
 
 def _stat(value: str, label: str) -> ft.Control:
+    """一格数据：数值在上、标签在下，在所在列里居中。
+
+    注意别把 ``expand`` 塞进可换行的 ``Row`` —— ``wrap`` 与 ``expand`` 互斥，
+    结果还是靠左挤成一团。宽度均分交给 ``ResponsiveRow`` 的列来算。
+    """
     return ft.Column(
-        spacing=2,
+        spacing=3,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            ft.Text(value, size=22, weight=ft.FontWeight.W_700),
-            ft.Text(label, size=11.5, color=kit.MUTED),
+            ft.Text(
+                value,
+                size=28,
+                weight=ft.FontWeight.W_800,
+                style=ft.TextStyle(height=1.15, letter_spacing=-0.5),
+                text_align=ft.TextAlign.CENTER,
+            ),
+            ft.Text(
+                label,
+                size=12,
+                color=kit.MUTED,
+                text_align=ft.TextAlign.CENTER,
+            ),
         ],
     )
 
 
 @ft.component
 def _stats() -> ft.Control:
+    """顶部的规模数据条。
+
+    五格等分整行（虚拟列 10：整行每格 2 列 = 5 格，窄屏每格 5 列 = 2 格一行），
+    每格内容在列内居中 —— 宽屏不再是一排靠左的文字，窄屏折行时也均衡。
+    """
     tr = use_t()
+    entries: tuple[tuple[str, str], ...] = (
+        (str(COMPONENT_TOTAL), tr("comp.stats.components")),
+        (str(len(CATEGORIES)), tr("comp.stats.categories")),
+        ("3", tr("comp.stats.languages")),
+        ("100%", tr("comp.stats.typed")),
+        ("3.12+", tr("comp.stats.python")),
+    )
     return ft.Container(
-        padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+        padding=ft.Padding.symmetric(horizontal=12, vertical=20),
         border_radius=kit.RADIUS_CARD,
         bgcolor=kit.SURFACE,
         border=ft.Border.all(1, kit.BORDER),
-        content=ft.Row(
-            spacing=36,
-            wrap=True,
+        content=ft.ResponsiveRow(
+            columns=10,
+            spacing=0,
             run_spacing=18,
+            alignment=ft.MainAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                _stat(str(COMPONENT_TOTAL), tr("comp.stats.components")),
-                _stat(str(len(CATEGORIES)), tr("comp.stats.categories")),
-                _stat("3", tr("comp.stats.languages")),
-                _stat("100%", tr("comp.stats.typed")),
-                _stat("3.12+", tr("comp.stats.python")),
+                ft.Container(
+                    col={"xs": 5, "md": 2},
+                    padding=ft.Padding.symmetric(horizontal=8, vertical=2),
+                    content=_stat(value, label),
+                )
+                for value, label in entries
             ],
         ),
     )
@@ -144,9 +176,10 @@ def _search_cta() -> ft.Control:
                         ),
                     ],
                 ),
-                ft.FilledButton(
+                Button(
                     tr("comp.search.button"),
                     icon=ft.Icons.SEARCH,
+                    is_primary=True,
                     on_click=lambda _e: search.open_search(),
                     style=ft.ButtonStyle(
                         bgcolor=ft.Colors.ON_PRIMARY_CONTAINER,
