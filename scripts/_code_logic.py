@@ -37,6 +37,7 @@ from ui.input._code_text import (  # noqa: E402
     font_fallback,
     highlight_lines,
     lang_entries,
+    measure_mono_width,
     span_style,
 )
 from ui.input.code import (  # noqa: E402
@@ -292,9 +293,22 @@ section("字体：族名与回退链成对")
 check("正文族走正文回退链", font_fallback(BODY_FAMILY), body_font_fallback())
 check("粗体族走正文回退链", font_fallback(BOLD_FAMILY), body_font_fallback())
 check("等宽族走等宽回退链", font_fallback(monospace_family()), monospace_font_fallback())
+check("等宽中文优先随包普惠体 Regular", font_fallback(monospace_family())[0], BODY_FAMILY)
+check(
+    "等宽中文粗体优先随包普惠体 Bold",
+    font_fallback(monospace_family(), "w700")[0],
+    BOLD_FAMILY,
+)
 check("未知族默认等宽回退链", font_fallback("Unknown Font"), monospace_font_fallback())
 _code_style = span_style("#111111", 12, font_family=monospace_family())
 check("span_style 成对带回退链", _code_style.font_family_fallback, monospace_font_fallback())
+_bold_style = span_style("#111111", 12, font_family=monospace_family(), weight="w700")
+check("加粗 span 中文回退到随包 Bold", _bold_style.font_family_fallback[0], BOLD_FAMILY)
+check(
+    "中文宽度按普惠体 0.984em 估算",
+    measure_mono_width("中", 16, monospace_family()),
+    16 * 0.984,
+)
 _header_face = _header(CodeHeader(language="python"))
 _header_texts = [
     c for c in _walk(_header_face) if isinstance(c, ft.Text) and c.font_family

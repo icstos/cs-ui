@@ -131,10 +131,11 @@ check("Windows 正文首选随包普惠体，系统字体退到回退链",
       font_mod.get_body_font_config(ft.PagePlatform.WINDOWS),
       {"font_family": "Alibaba PuHuiTi 3.0",
        "fallback": ["Segoe UI", "Microsoft YaHei", "sans-serif"]})
-check("macOS 代码首选随包 JetBrains Mono，Menlo 退到回退链",
+check("macOS 代码首选随包 JetBrains Mono，中文优先随包普惠体，Menlo 退到回退链",
       font_mod.get_monospace_font_config(ft.PagePlatform.MACOS),
       {"font_family": "JetBrains Mono",
-       "fallback": ["Menlo", "PingFang SC", "monospace"]})
+       "fallback": ["Alibaba PuHuiTi 3.0", "Alibaba PuHuiTi 3.0 Bold",
+                    "Menlo", "PingFang SC", "monospace"]})
 check("Web 正文也是随包字体（系统栈只作回退）",
       font_mod.get_body_font_config("web"),
       {"font_family": "Alibaba PuHuiTi 3.0",
@@ -372,7 +373,8 @@ check("文档代码块使用随包等宽字体",
       code_text.style.font_family, font_mod.MONO_FAMILY)
 check("文档代码块包含中文回退字体",
       code_text.style.font_family_fallback,
-      ["Consolas", "Microsoft YaHei", "monospace"])
+      ["Alibaba PuHuiTi 3.0", "Alibaba PuHuiTi 3.0 Bold",
+       "Consolas", "Microsoft YaHei", "monospace"])
 check("apply_theme 写 page.theme（按浅色档算）",
       fp.theme.color_scheme.primary, pl.build_scheme("#0D9488", "light")["primary"])
 check("apply_theme 也写 page.dark_theme（flet 深色下用的是这棵）",

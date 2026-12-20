@@ -30,6 +30,7 @@ from ui.core.fonts import (
     BODY_FAMILY,
     BOLD_FAMILY,
     body_font_fallback,
+    cjk_advance_em,
     mono_advance_em,
     monospace_font_fallback,
 )
@@ -454,16 +455,20 @@ def lang_entries(current: str) -> list[tuple[str, str]]:
 # ---------------------------------------------------------------------------
 # 字体度量与命中
 # ---------------------------------------------------------------------------
-def font_fallback(font_family: str | None) -> list[str]:
+def font_fallback(
+    font_family: str | None,
+    weight: ft.FontWeight | str | int | None = None,
+) -> list[str]:
     """字体族 → cs-ui 对应回退链（字体配置 = 族名 + 平台回退链）。
 
     显式写了 ``font_family`` 的控件必须成对带 ``font_family_fallback``，否则
     中文/符号在等宽族（JetBrains Mono 无 CJK 字形）里会落到 Flutter 默认回退，
-    绕过 cs-ui 的字体配置。正文两族走正文回退链，等宽及自定义族走等宽回退链。
+    绕过 cs-ui 的字体配置。正文两族走正文回退链；等宽及自定义族走等宽回退链，
+    其中中文按 ``weight`` 优先落到随包普惠体 Regular / Bold，再落到系统字体。
     """
     if font_family in (BODY_FAMILY, BOLD_FAMILY):
         return body_font_fallback()
-    return monospace_font_fallback()
+    return monospace_font_fallback(weight)
 
 
 def span_style(
@@ -472,16 +477,22 @@ def span_style(
     height: float = LINE_HEIGHT,
     bgcolor: str | None = None,
     font_family: str | None = None,
+    weight: ft.FontWeight | str | int | None = None,
 ) -> ft.TextStyle:
-    """代码片段样式：显式字体 / 字号 / 行高 / 字距，避免继承链漂移。"""
+    """代码片段样式：显式字体 / 字号 / 字重 / 行高 / 字距，避免继承链漂移。
+
+    ``weight`` 同时决定中文回退面：加粗片段缺 CJK 字形时优先落到普惠体 Bold，
+    常规片段落到 Regular（见 :func:`font_fallback`）。
+    """
     return ft.TextStyle(
         color=color,
         font_family=font_family,
-        font_family_fallback=font_fallback(font_family) if font_family else None,
+        font_family_fallback=font_fallback(font_family, weight) if font_family else None,
         size=size,
         height=height,
         letter_spacing=LETTER_SPACING,
         bgcolor=bgcolor,
+        weight=weight,
     )
 
 
@@ -508,11 +519,12 @@ def measure_mono_width(
     font_family: str | None = None,
     layout: CodeTextLayout | None = None,
 ) -> float:
-    """等宽文本宽度：注入的测量器优先，否则按该字体的单字宽 / CJK 1em 估算。
+    """等宽文本宽度：注入的测量器优先，否则按等宽单字宽 + 中文回退字面估算。
 
     单字宽不写死 0.5em：JetBrains Mono 是 0.6em、Consolas 是 0.55em，用一个
-    数字去量所有等宽字体，光标与折行点会随字符数线性漂。见
-    :func:`ui.core.fonts.mono_advance_em`。
+    数字去量所有等宽字体，光标与折行点会随字符数线性漂（见
+    :func:`ui.core.fonts.mono_advance_em`）；CJK/全角回退到随包普惠体，按
+    0.984em 估算（见 :func:`ui.core.fonts.cjk_advance_em`）。
     """
     if not text:
         return 0.0
@@ -521,19 +533,27 @@ def measure_mono_width(
             return float(layout.width(text))
         except Exception:  # noqa: BLE001, S110 - 外部测量器失效时回退等宽估算:
             pass
-    ratio = mono_advance_em(font_family)
-    return sum(size if _is_wide(ch) else size * ratio for ch in text)
+    return _plain_width(text, size, mono_advance_em(font_family), cjk_advance_em())
 
 
-def _is_wide(ch: str) -> bool:
-    """是否按 1em 排的宽字符（CJK / 全角 / 其他非拉丁码位）。"""
-    return bool(_CJK_RE.match(ch)) or ord(ch) > 0xFF
+def _char_advance(ch: str, size: float, ratio: float, cjk_ratio: float) -> float:
+    """单字符前进宽度：CJK/全角按随包中文宽（0.984em），其他宽字符 1em，拉丁按等宽比。"""
+    if _CJK_RE.match(ch):
+        return size * cjk_ratio
+    return size if ord(ch) > 0xFF else size * ratio
 
 
-def _default_offsets(text: str, size: float, ratio: float) -> list[float]:
+def _plain_width(text: str, size: float, ratio: float, cjk_ratio: float) -> float:
+    """无测量器时的逐字符宽度估算（等宽字体 + 中文回退字面）。"""
+    return sum(_char_advance(ch, size, ratio, cjk_ratio) for ch in text)
+
+
+def _default_offsets(
+    text: str, size: float, ratio: float, cjk_ratio: float
+) -> list[float]:
     out = [0.0]
     for ch in text:
-        out.append(out[-1] + (size if _is_wide(ch) else size * ratio))
+        out.append(out[-1] + _char_advance(ch, size, ratio, cjk_ratio))
     return out
 
 
@@ -635,15 +655,16 @@ def caret_offset_in_code(
         return min(base_off, len(code))
 
     ratio = mono_advance_em(font_family)
+    cjk_ratio = cjk_advance_em()
     if layout is not None and layout.offsets is not None:
         try:
             offsets = list(layout.offsets(row_text))
         except Exception:  # noqa: BLE001 - 外部测量器失效时回退等宽估算:
-            offsets = _default_offsets(row_text, size, ratio)
+            offsets = _default_offsets(row_text, size, ratio, cjk_ratio)
     else:
-        offsets = _default_offsets(row_text, size, ratio)
+        offsets = _default_offsets(row_text, size, ratio, cjk_ratio)
     if len(offsets) != len(row_text) + 1:
-        offsets = _default_offsets(row_text, size, ratio)
+        offsets = _default_offsets(row_text, size, ratio, cjk_ratio)
 
     vlines = wrap_offsets_into_visual_lines(offsets, row_text, text_width)
     vline_idx = max(0, min(int(y // code_line_h(size, height)), len(vlines) - 1))

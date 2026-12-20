@@ -245,6 +245,7 @@ COMPONENT_MODULES: dict[str, str] = {
     "build_theme": "ui.core",
     "calendar_title": "ui.core",
     "canonical": "ui.core",
+    "cjk_advance_em": "ui.core",
     "clear_highlight_cache": "ui.input",
     "cols": "ui.core",
     "configure": "ui.core",

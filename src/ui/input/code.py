@@ -603,7 +603,8 @@ def CodeEditor(
         palette: 语义色与结构色；``None`` 用 M3 角色色。
         shadow: 卡片阴影；``None`` 不画。
         font_family / font_size / line_height: 高亮层与编辑层共用的字体度量。
-            回退链按 cs-ui 字体配置自动成对补齐（等宽族不含 CJK 字形，中文走平台回退）。
+            回退链按 cs-ui 字体配置自动成对补齐（等宽族不含 CJK 字形，中文按字重优先走
+            随包普惠体 Regular / Bold，再落到平台回退链）。
         word_wrap: 是否折行：开则按容器宽度折行，关则整块横向滚动。它既是初值，
             也是期望值；顶部行的折行开关点过之后以用户选择为准（见 ``CodeHeader``）。
         content_width: 父级可用宽度；用于把点击坐标映射为字符偏移。
@@ -652,8 +653,8 @@ def CodeEditor(
     # 代码控件默认等宽：漏传字体家族时，高亮层与编辑层的度量都按比例字体算，
     # 折行点与光标会随字符累积漂移。
     font_family = font_family or monospace_family()
-    # 族名与回退链成对使用：等宽族 JetBrains Mono 不含 CJK 字形，缺失回退链时
-    # 中文注释会落到 Flutter 默认回退，绕过 cs-ui 的字体配置。
+    # 族名与回退链成对使用：等宽族 JetBrains Mono 不含 CJK 字形，回退链首位是随包
+    # 普惠体（Regular / Bold），中文代码注释与整页字体风格一致；系统字体仍兜底。
     fallback = font_fallback(font_family)
 
     # 语言只解析一次：header 与正文谁给了就用谁，避免「顶部写着 Python、

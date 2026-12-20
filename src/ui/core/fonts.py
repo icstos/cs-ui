@@ -16,9 +16,10 @@
 
 回退链的**顺序**也不是随手排的：先本平台的正文字体（Windows 的 Segoe UI、
 macOS 的 Helvetica Neue），再中文屏显字体（微软雅黑 / 苹方 / Noto CJK），最后
-落 ``sans-serif`` / ``monospace`` 这个通用族。等宽字体一样：JetBrains Mono 之后
-接 Consolas / Menlo / Courier New，但**中文必须走到雅黑/苹方**才不出现方框
-（JetBrains Mono 没有 CJK 字形）。
+落 ``sans-serif`` / ``monospace`` 这个通用族。等宽字体一样，但顺序多一层：
+JetBrains Mono 没有 CJK 字形，所以它的回退链**最先接随包的阿里巴巴普惠体**
+（Regular / Bold 按字重选），中文在代码里也延续整页的字体风格；随后才是
+Consolas / Menlo / Courier New 等系统等宽字体，以及雅黑 / 苹方等系统中文兜底。
 
 **粗体是真的另一个字面**（:data:`BOLD_FAMILY`）。Flutter **不会合成粗体**：请求
 weight 700 而族里只有 Regular 字面时，它就按 Regular 画 —— 标题"加粗"只是自欺。
@@ -39,6 +40,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict
 
@@ -59,6 +61,7 @@ __all__ = [
     "active_family",
     "apply_fonts",
     "body_font_fallback",
+    "cjk_advance_em",
     "family_for_weight",
     "font_sources",
     "get_body_font_config",
@@ -131,7 +134,7 @@ _SYSTEM_BODY: dict[str, list[str]] = {
     ],
 }
 
-#: 各平台**原有**的系统等宽字体。同样退居回退链，顺序保持原来的偏好。
+#: 各平台**原有**的系统等宽字体。排在随包中文（普惠体）之后兜底，顺序保持原来的偏好。
 _SYSTEM_MONO: dict[str, list[str]] = {
     "windows": ["Consolas", "Microsoft YaHei"],
     "macos": ["Menlo", "PingFang SC"],
@@ -197,16 +200,22 @@ def _platform_key(platform: ft.PagePlatform | str | None) -> str:
     return str(value).lower() if value is not None else ""
 
 
-def _chain(primary: str, systems: list[str], generic: str) -> list[str]:
-    """拼回退链：系统字体在前，通用族（``sans-serif`` / ``monospace``）收尾。
+def _chain(
+    primary: str,
+    systems: list[str],
+    generic: str,
+    prefer: Sequence[str] = (),
+) -> list[str]:
+    """拼回退链：随包优先字体 → 系统字体 → 通用族（``sans-serif`` / ``monospace``）。
 
-    去重与"别把自己写进回退链"都在这里做：``font_family`` 与
+    ``prefer`` 用于等宽族的随包中文回退（JetBrains Mono 缺 CJK 字形时优先落到
+    普惠体）。去重与"别把自己写进回退链"都在这里做：``font_family`` 与
     ``font_family_fallback`` 里出现同一个名字时，Flutter 会在两者间反复试，
     白白多一次查找。
     """
     tail = systems or _GENERIC_TAIL.get(generic, [])
     out: list[str] = []
-    for name in [*tail, generic]:
+    for name in [*prefer, *tail, generic]:
         if name and name != primary and name not in out:
             out.append(name)
     return out
@@ -222,14 +231,36 @@ def get_body_font_config(platform: ft.PagePlatform | str | None) -> FontConfig:
     }
 
 
+def _cjk_fallback_pair(
+    weight: ft.FontWeight | str | int | None = None,
+) -> list[str]:
+    """等宽族缺 CJK 字形时的随包中文回退面：按字重把 Regular / Bold 排到前面。
+
+    Flutter 不会在 fallback 链里按字重改挑另一个族：粗体中文必须显式把
+    :data:`BOLD_FAMILY` 放首位，否则会落到 Regular 字面。另一字面紧随其后，
+    兜住单侧缺字；系统字体仍排在后面。
+    """
+    if is_bold_weight(weight):
+        return [BOLD_FAMILY, BODY_FAMILY]
+    return [BODY_FAMILY, BOLD_FAMILY]
+
+
 def get_monospace_font_config(
     platform: ft.PagePlatform | str | None,
+    weight: ft.FontWeight | str | int | None = None,
 ) -> FontConfig:
-    """获取等宽字体族（随包 JetBrains Mono）及平台系统回退链。"""
+    """获取等宽字体族（随包 JetBrains Mono）及回退链。
+
+    回退链最前面是随包中文普惠体（按 ``weight`` 选 Regular / Bold）：JetBrains
+    Mono 不含 CJK 字形，中文因此沿用整页的字体风格；系统等宽与中文屏显字体随后兜底。
+    """
     return {
         "font_family": MONO_FAMILY,
         "fallback": _chain(
-            MONO_FAMILY, _SYSTEM_MONO.get(_platform_key(platform), []), "monospace"
+            MONO_FAMILY,
+            _SYSTEM_MONO.get(_platform_key(platform), []),
+            "monospace",
+            prefer=_cjk_fallback_pair(weight),
         ),
     }
 
@@ -244,9 +275,11 @@ def monospace_family() -> str:
     return get_monospace_font_config(_platform)["font_family"]
 
 
-def monospace_font_fallback() -> list[str]:
-    """获取当前平台等宽字体回退族。"""
-    return get_monospace_font_config(_platform)["fallback"]
+def monospace_font_fallback(
+    weight: ft.FontWeight | str | int | None = None,
+) -> list[str]:
+    """获取当前平台等宽字体回退族；``weight`` 决定随包中文用 Regular 还是 Bold。"""
+    return get_monospace_font_config(_platform, weight)["fallback"]
 
 
 def active_family() -> str:
@@ -310,6 +343,21 @@ def family_for_weight(
     if base != BODY_FAMILY:
         return base
     return BOLD_FAMILY if is_bold_weight(weight) else BODY_FAMILY
+
+
+#: 随包中文（阿里巴巴普惠体）的汉字 advance（em）：upem=1000、advance=984。
+#: 等宽族缺 CJK 字形时中文回退到它；没有精确测量器的场合按此估宽，不能按 1em。
+_BUNDLED_CJK_ADVANCE_EM = 0.984
+
+
+def cjk_advance_em() -> float:
+    """中文回退字形的单字前进宽度（em）。
+
+    等宽/未知字体族缺 CJK 字形时，中文落到回退链首位的随包普惠体（汉字 0.984em），
+    而不是系统中文屏显字体的 1.0em。没有精确测量器时按这个值估算，含中文的折行与
+    点击定位才不会随字数线性偏移。随包字体文件缺失时退回系统字体的 1em 假设。
+    """
+    return _BUNDLED_CJK_ADVANCE_EM if BODY_FONT_FILE.exists() else 1.0
 
 
 def mono_advance_em(family: str | None) -> float:

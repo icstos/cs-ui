@@ -116,6 +116,7 @@ _ORIGIN: dict[str, str] = {
     "active_family": ".fonts",
     "apply_fonts": ".fonts",
     "body_font_fallback": ".fonts",
+    "cjk_advance_em": ".fonts",
     "family_for_weight": ".fonts",
     "font_sources": ".fonts",
     "get_body_font_config": ".fonts",

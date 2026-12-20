@@ -179,16 +179,31 @@ for platform in PLATFORMS:
     check_true(
         f"{platform} 回退链无重复", len(set(cfg["fallback"])) == len(cfg["fallback"])
     )
-# JetBrains Mono 没有 CJK 字形，中文必须能落到系统屏显字体上，否则是方框。
+# JetBrains Mono 没有 CJK 字形：回退链首位必须是随包普惠体（Regular），中文才与整页
+# 字体风格一致；系统屏显字体仍留在链上兜底。
+for platform in PLATFORMS:
+    fallback = fonts.get_monospace_font_config(platform)["fallback"]
+    check(f"{platform} 中文优先落到随包普惠体 Regular", fallback[0], fonts.BODY_FAMILY)
+    check(f"{platform} 随包粗体紧随其后", fallback[1], fonts.BOLD_FAMILY)
 check(
-    "Windows 等宽链里中文有归处",
+    "Windows 等宽链里系统中文仍有归处",
     "Microsoft YaHei" in fonts.get_monospace_font_config("windows")["fallback"],
     True,
 )
 check(
-    "Linux 等宽链里中文有归处",
+    "Linux 等宽链里系统中文仍有归处",
     "Noto Sans CJK SC" in fonts.get_monospace_font_config("linux")["fallback"],
     True,
+)
+check(
+    "粗体等宽首选随包粗体回退",
+    fonts.monospace_font_fallback("w700")[:2],
+    [fonts.BOLD_FAMILY, fonts.BODY_FAMILY],
+)
+check(
+    "常规等宽首选随包常规回退",
+    fonts.monospace_font_fallback("w400")[:2],
+    [fonts.BODY_FAMILY, fonts.BOLD_FAMILY],
 )
 
 print()
@@ -330,6 +345,7 @@ check("不认连字符", fonts.mono_advance_em("JetBrains-Mono"), 0.6)
 check("Consolas 是 0.55em", fonts.mono_advance_em("Consolas"), 0.55)
 check("未知字体给 0.6em", fonts.mono_advance_em("Some Coding Font"), 0.6)
 check("None 走默认值", fonts.mono_advance_em(None), 0.6)
+check("随包中文回退宽是普惠体 0.984em", fonts.cjk_advance_em(), 0.984)
 
 print()
 print("==============================================")
