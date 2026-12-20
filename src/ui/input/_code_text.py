@@ -318,7 +318,7 @@ _pygments: object = None
 _lexer_cache: dict[str, object] = {}
 
 
-def _pygments_module():
+def _pygments_module() -> object | None:
     """惰性导入 Pygments；不可用时返回 None（回退纯文本）。"""
     global _pygments
     if _pygments is None:
@@ -331,7 +331,7 @@ def _pygments_module():
     return _pygments or None
 
 
-def _get_lexer(lang: str):
+def _get_lexer(lang: str) -> object | None:
     key = lang.strip().lower()
     if key in _lexer_cache:
         return _lexer_cache[key]
@@ -348,7 +348,7 @@ def _get_lexer(lang: str):
     return lexer
 
 
-def _kind_of(token_type) -> str:
+def _kind_of(token_type: object) -> str:
     from pygments.token import Token
 
     if token_type in Token.Error:
@@ -385,7 +385,9 @@ def _append(line: list[list], text: str, kind: str) -> None:
         line.append([text, kind])
 
 
-def _lex_lines(code: str, lang: str):
+def _lex_lines(
+    code: str, lang: str
+) -> tuple[tuple[tuple[str, str], ...], ...] | None:
     lexer = _get_lexer(lang)
     mod = _pygments_module()
     if lexer is None or mod is None:
@@ -406,7 +408,7 @@ def _lex_lines(code: str, lang: str):
     return tuple(tuple((t, k) for t, k in line) for line in lines)
 
 
-def _plain_lines(code: str):
+def _plain_lines(code: str) -> tuple[tuple[tuple[str, str], ...], ...]:
     return tuple(((line, DEFAULT),) if line else () for line in code.split("\n"))
 
 

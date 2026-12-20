@@ -22,6 +22,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
@@ -69,7 +71,7 @@ def _basic() -> ft.Control:
     """点一行选中：选中底由 ListTile 自己画，调用方只管把键写回 state。"""
     picked, set_picked = ft.use_state("SO-1042")
 
-    def pick(key: str):
+    def pick(key: str) -> Callable[[ft.Event[ft.ListTile]], None]:
         def handler(_event: ft.Event[ft.ListTile]) -> None:
             set_picked(key)
 

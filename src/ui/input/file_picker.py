@@ -76,7 +76,7 @@ def _choose_button(
     return Button(label, icon=icon, plain=True, on_click=on_click)
 
 
-def get_size(file_path):
+def get_size(file_path: str | Path) -> float:
     return round(os.stat(file_path).st_size, 2)
 
 
@@ -126,7 +126,7 @@ def _as_picked(items: Sequence[Any]) -> list[ft.FilePickerFile]:
 def _file_rows(picker: FilePicker) -> list[ft.Control]:
     """已选文件列表的每一行：图标 / 文件名 / 大小 / 移除。"""
 
-    def remove(file: ft.FilePickerFile):
+    def remove(file: ft.FilePickerFile) -> None:
         # 按对象身份删，而不是按文件名：不同目录下的同名文件不该一起消失
         picker.value = [f for f in picker.value if f is not file]
         picker.notify()
@@ -209,17 +209,17 @@ class FilePicker:
     dialog_title: str = ""
     initial_directory: str = ""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.value = _as_picked(self.value or [])
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         tr = use_t()
         # 服务在构造时就注册到当前 page；每次重绘都 new 一个会攒下一串再也用不到
         # 的 FilePicker，所以一个组件实例只建一次。
         v_file_picker = ft.use_memo(ft.FilePicker, [])
 
-        async def handle_files_pick(e):
+        async def handle_files_pick(e: ft.ControlEvent) -> None:
             result = await v_file_picker.pick_files(
                 dialog_title=self.dialog_title or None,
                 initial_directory=self.initial_directory or None,
@@ -288,11 +288,11 @@ class DirPicker:
     initial_directory: str = ""
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         tr = use_t()
         v_file_picker = ft.use_memo(ft.FilePicker, [])
 
-        async def handle_dir_picker(e):
+        async def handle_dir_picker(e: ft.ControlEvent) -> None:
             selected_dir = await v_file_picker.get_directory_path(
                 dialog_title=self.dialog_title or None,
                 initial_directory=self.initial_directory or None,
@@ -338,11 +338,11 @@ class FileSaver:
     initial_directory: str = ""
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         tr = use_t()
         v_file_picker = ft.use_memo(ft.FilePicker, [])
 
-        async def handle_save_file(e):
+        async def handle_save_file(e: ft.ControlEvent) -> None:
             selected_path = await v_file_picker.save_file(
                 dialog_title=self.dialog_title or None,
                 file_name=self.file_name or None,
@@ -367,7 +367,7 @@ class FileSaver:
             ],
         )
 
-    def save_file(self, data: str | bytes):
+    def save_file(self, data: str | bytes) -> None:
         """把内容写进已选路径。``str`` 按 UTF-8 文本写，``bytes`` 按二进制写。
 
         没有目标路径时直接返回 —— 「另存为」还没选位置，写到哪里无从谈起。
@@ -700,7 +700,7 @@ def _save_guard() -> ft.Control:
     picker = ft.use_memo(FileSaver, [])
     result, set_result = ft.use_state("")
 
-    def try_write(_):
+    def try_write(_: ft.ControlEvent) -> None:
         picker.save_file("demo")
         set_result(
             "未选择路径 → save_file 直接返回，磁盘上什么都没发生"
@@ -731,8 +731,8 @@ def _dialog_demo() -> ft.Control:
     dialog = ft.use_memo(FileDialog, [])
     result, set_result = ft.use_state("还没选")
 
-    def choose(_e):
-        async def run():
+    def choose(_e: ft.ControlEvent) -> None:
+        async def run() -> None:
             try:
                 folder = await dialog.pick_directory(title="选择导出目录")
             except FileDialogError as exc:
@@ -764,8 +764,8 @@ def _dialog_save_demo() -> ft.Control:
     result, set_result = ft.use_state("还没保存")
     csv_text = "项目,变更\ncs-ui,3\n"
 
-    def save(_e):
-        async def run():
+    def save(_e: ft.ControlEvent) -> None:
+        async def run() -> None:
             try:
                 saved = await dialog.save_file(
                     file_name="变更明细.csv",

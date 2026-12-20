@@ -81,7 +81,7 @@ class FormRow(ft.Container):
     hint: str | ft.Control | None = None
     label_align: ft.CrossAxisAlignment = ft.CrossAxisAlignment.CENTER
 
-    def init(self):
+    def init(self) -> None:
         label = self._label()
         if self.vertical:
             # STRETCH 而不是 expand：纵向排布里 expand 抢的是**高度**，

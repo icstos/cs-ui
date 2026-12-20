@@ -76,6 +76,7 @@ from ui.core.tokens import (
     state_layer,
 )
 from ui.layout._tab_logic import (
+    LayoutResult,
     active_after_removal,
     canonical_order,
     clamp_menu_position,
@@ -597,7 +598,7 @@ class AdvancedTabs:
         """固定区 / 普通区之间分隔线的高度：常规 24；紧凑密度下跟着收。"""
         return min(DIVIDER_HEIGHT, max(8, self.tab_height - 8))
 
-    def _layout(self):
+    def _layout(self) -> LayoutResult:
         widths = {item.key: self._width_of(item) for item in self._items}
         return layout_positions(
             self._keys(),

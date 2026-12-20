@@ -45,7 +45,7 @@ _DEFAULT_SIZE = _SIZE_MAP["normal"]
 class Loading(ft.ProgressRing):
     size_name: str = "normal"
 
-    def init(self):
+    def init(self) -> None:
         # value 是继承来的第一个位置参数（进度值）。位置参数很容易误写成档位
         # （Loading("small")），字符串下传给 Flutter 会让整块控件树渲染失败。
         # 这里只放行数字；非法值回退成"不确定进度"，最坏也只是照常转圈。

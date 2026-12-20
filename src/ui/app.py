@@ -24,7 +24,7 @@ from ui.input.button import Button
 
 
 @ft.component
-def Home():
+def Home() -> ft.Control:
     return ft.Column(
         controls=[
             Button(
@@ -38,7 +38,7 @@ def Home():
 
 
 @ft.component
-def About():
+def About() -> ft.Control:
     return ft.Column(
         controls=[
             Button(
@@ -52,12 +52,12 @@ def About():
 
 
 @ft.component
-def Contact():
+def Contact() -> ft.Control:
     return ft.Column(controls=[ft.Text("Contact page", size=24)])
 
 
 @ft.component
-def Template():
+def Template() -> ft.Control:
     outlet = ft.use_route_outlet()
 
     # 注意：这里返回普通控件而不是 ft.View。根视图模式（page.render +
@@ -68,7 +68,7 @@ def Template():
 
 
 @ft.component
-def NotFoundView():
+def NotFoundView() -> ft.Control:
     use_t()  # 订阅语言：用户切语言时这一页也要跟着变
     return ft.Container(
         content=ft.Column(
@@ -116,7 +116,7 @@ class App:
         no_cdn: None | bool = False,
         export_asgi_app: None | bool = False,
         with_auto_routing: bool = True,
-    ):
+    ) -> None:
         self.name = name
         self.host = host
         self.port = port
@@ -132,7 +132,7 @@ class App:
         self.route = ft.Route(component=Template, outlet=True, children=[])
 
     @ft.component
-    def _app(self):
+    def _app(self) -> ft.Control:
         page = ft.context.page
         page.title = self.name
         # 主题只有一个事实源：ui.core.theme。apply_theme 同时写下明暗两套 ——
@@ -149,7 +149,7 @@ class App:
         # 普通控件而不是 ft.View。
         return ft.Router([self.route], not_found=NotFoundView, manage_views=False)
 
-    def add_route(self, route: ft.Route | list[ft.Route]):
+    def add_route(self, route: ft.Route | list[ft.Route]) -> None:
         if isinstance(route, ft.Route):
             route = [route]
         if self.route.children is None:
@@ -157,7 +157,7 @@ class App:
             return
         self.route.children.extend(route)
 
-    def auto_routing(self, file_dir: str | Path = "views"):
+    def auto_routing(self, file_dir: str | Path = "views") -> None:
         """扫描 ``file_dir`` 下所有模块，收集其中的 ``ft.Route`` 实例。"""
         routes = []
         file_dir = Path(file_dir)
@@ -177,7 +177,7 @@ class App:
             logger.warning("No ft.Route found in %s", file_dir.resolve())
         self.add_route(routes)
 
-    def run(self):
+    def run(self) -> None:
         # 浏览器读不到服务端文件系统：随包字体必须先铺到 assets 目录，Web 端才按
         # 相对路径取得到（桌面端直接用绝对路径，不必复制）。这一步要在 ft.run 之前，
         # 否则静态资源目录已经映射完了。

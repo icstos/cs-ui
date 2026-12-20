@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import datetime
+from collections.abc import Callable
 from typing import NamedTuple
 
 import flet as ft
@@ -606,8 +607,8 @@ class CalendarPanel(PanelField):
         *,
         enabled: bool,
         hovered: bool,
-        on_click,
-        on_hover,
+        on_click: Callable[[ft.ControlEvent], None],
+        on_hover: Callable[[ft.ControlEvent], None],
         pill_w: float,
     ) -> ft.Control:
         """月 / 年网格共用的格子。

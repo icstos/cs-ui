@@ -31,6 +31,7 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import Any
 from dataclasses import replace
 
 import flet as ft
@@ -322,12 +323,12 @@ def _wrap_toggle(
 def _build_header(
     cfg: CodeHeader,
     palette: CodePalette,
-    tr,
+    tr: Callable[..., str],
     *,
     font_family: str | None = None,
     font_family_fallback: list[str] | None = None,
     copied: bool = False,
-    on_copy=None,
+    on_copy: Callable[[], None] | None = None,
     wrapped: bool = True,
     on_toggle_wrap: Callable[[], None] | None = None,
 ) -> ft.Control:
@@ -361,7 +362,7 @@ def _build_header(
         icon: str,
         tooltip: str,
         color: str,
-        on_click,
+        on_click: Callable[[], None],
     ) -> ft.Control:
         return ft.Container(
             width=_HEADER_H,
@@ -405,7 +406,7 @@ def _build_header(
         accent = palette.current_line or ft.Colors.PRIMARY
         check_size = ICON_SIZE["xs"]
 
-        def _lang_click(e, key: str) -> None:
+        def _lang_click(e: ft.ControlEvent, key: str) -> None:
             change_lang(key)
 
         def _lang_item(key: str, text: str) -> ft.Control:
@@ -1032,7 +1033,7 @@ def CodeEditor(
             _emit_gaps(i)
         return ft.Column(controls=rows, spacing=0, tight=True)
 
-    def _record_tap(row_idx: int, e) -> None:
+    def _record_tap(row_idx: int, e: ft.TapEvent) -> None:
         """只记坐标（TapEvent 才有 local_position），不在此进编辑态。"""
         pos = getattr(e, "local_position", None)
         if pos is None:
@@ -1044,7 +1045,7 @@ def CodeEditor(
             float(getattr(pos, "y", 0.0) or 0.0),
         )
 
-    def _click_row(row_idx: int, e) -> None:
+    def _click_row(row_idx: int, e: ft.TapEvent) -> None:
         """点击某行 → 光标落在点击处，再进入编辑态。"""
         recorded = tap_pos_ref.current
         tap_pos_ref.current = None
@@ -1203,7 +1204,7 @@ def CodeEditor(
         )
 
     # ============================ 交互 ============================
-    def _on_field_change(e) -> None:
+    def _on_field_change(e: ft.ControlEvent) -> None:
         value_now = e.control.value or ""
         client_text_ref.current = value_now
         code_ref.current = value_now
@@ -1212,7 +1213,7 @@ def CodeEditor(
         if on_change is not None:
             on_change(value_now)
 
-    def _remember_caret(e) -> None:
+    def _remember_caret(e: ft.ControlEvent) -> None:
         sel = getattr(e, "selection", None)
         base = int(getattr(sel, "base_offset", 0) or 0)
         extent = int(getattr(sel, "extent_offset", 0) or 0)
@@ -1235,7 +1236,7 @@ def CodeEditor(
             )
         return text, caret[0], caret[1]
 
-    def _on_edit_key_down(e) -> None:
+    def _on_edit_key_down(e: ft.KeyboardEvent) -> None:
         key = (getattr(e, "key", "") or "").lower()
         if key.startswith("shift"):
             shift_ref.current = True
@@ -1251,7 +1252,7 @@ def CodeEditor(
             return
         _apply_indent_edit(-1 if shift_ref.current else 1)
 
-    def _on_edit_key_up(e) -> None:
+    def _on_edit_key_up(e: ft.KeyboardEvent) -> None:
         key = (getattr(e, "key", "") or "").lower()
         if key.startswith("shift"):
             shift_ref.current = False
@@ -1318,7 +1319,7 @@ def CodeEditor(
 
     ft.use_effect(_focus_edit_field, [is_editing, tab_epoch])
 
-    def _on_edit_focus(e) -> None:
+    def _on_edit_focus(e: ft.ControlEvent) -> None:
         tab_pending_ref.current = False
         if not edit_focused:
             set_edit_focused(True)
@@ -1530,7 +1531,7 @@ def Code(
     font_size: float = FONT_SIZE["small"],
     font_family: str | None = None,
     theme: CodeTheme = CodeTheme.LIGHT,
-    **kwargs,
+    **kwargs: Any,
 ) -> ft.Control:
     """只读代码块：语法高亮、行号、折行开关；可选中复制，不可编辑。
 
@@ -1565,7 +1566,7 @@ def Json(
     folded: Collection[int] | None = None,
     default_folded: Collection[int] = (),
     on_fold_change: Callable[[frozenset[int]], None] | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> ft.Control:
     """JSON 查看器：语法高亮 + 逐节点折叠，长响应也能一眼看清结构。
 
@@ -1617,7 +1618,7 @@ def CodeView(
     on_copy: Callable[[], None] | None = None,
     palette: CodePalette | None = None,
     word_wrap: bool = True,
-    **kwargs,
+    **kwargs: Any,
 ) -> ft.Control:
     """演示控件 + 可折叠源码：语言标签、折行开关、复制按钮与高亮代码。"""
     tr = use_t()

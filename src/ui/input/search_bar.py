@@ -55,7 +55,7 @@ class SearchBar(ft.SearchBar):
         default=None, metadata={"skip": True}
     )
 
-    def init(self):
+    def init(self) -> None:
         if self.bar_hint_text is None:
             # 没给占位文案时跟随语言：中文「搜索」、英文 "Search"。
             self.bar_hint_text = t("ui.common.search")
@@ -132,7 +132,7 @@ def _clear() -> ft.Control:
     picked, set_picked = ft.use_state("DateInput")
     version, set_version = ft.use_state(0)
 
-    def reset(_event) -> None:
+    def reset(_event: ft.ControlEvent) -> None:
         # 改 state + 换 key：控件整体重建，框内文字才真正回到空。
         set_picked("")
         set_version(lambda n: n + 1)

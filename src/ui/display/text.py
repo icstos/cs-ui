@@ -87,7 +87,7 @@ class Header_1(ft.Text):
 
     _LEVEL = 1
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -97,7 +97,7 @@ class Header_2(ft.Text):
 
     _LEVEL = 2
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -107,7 +107,7 @@ class Header_3(ft.Text):
 
     _LEVEL = 3
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -117,7 +117,7 @@ class Header_4(ft.Text):
 
     _LEVEL = 4
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -127,7 +127,7 @@ class Header_5(ft.Text):
 
     _LEVEL = 5
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -137,7 +137,7 @@ class Header_6(ft.Text):
 
     _LEVEL = 6
 
-    def init(self):
+    def init(self) -> None:
         _apply_heading(self, self._LEVEL)
 
 
@@ -156,7 +156,7 @@ class Quote(ft.Container):
     value: str = ""
     attribution: str = ""
 
-    def init(self):
+    def init(self) -> None:
         # Container 的第一个位置参数是 content：``Quote("一句话")`` 会落进
         # content 而不是 value，这里接回来，老写法继续可用。
         text = self.value
@@ -254,7 +254,7 @@ class Link(ft.Text):
     style: ft.TextStyle = field(default_factory=_link_style)
     link: str | None = None
 
-    def init(self):
+    def init(self) -> None:
         # on_tap 在 ft.Text 上是**字段**，子类同名方法会被 __init__ 赋的 None
         # 覆盖掉（写成方法等于永远不触发）。真正的处理函数换个名字再挂上去。
         if self.on_tap is None and self.link and not self.disabled:
@@ -272,7 +272,7 @@ class Link(ft.Text):
             decoration_thickness=1,
         )
 
-    def _open(self, e: ft.TapEvent):
+    def _open(self, e: ft.TapEvent) -> None:
         if self.disabled or not self.link:
             return
         webbrowser.open(self.link)

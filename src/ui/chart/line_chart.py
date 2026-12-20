@@ -19,6 +19,8 @@ flet-charts 的默认值 22px 会把 ``1,200`` 挤成逐字换行的竖排数字
 
 from __future__ import annotations
 
+from typing import Any
+
 import flet as ft
 import flet_charts as ftc
 
@@ -115,7 +117,7 @@ class LineChart(ftc.LineChart):
         show_points: bool = False,
         interactive: bool = True,
         show_x_labels: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         # 先给空值：data=None 时下面的 axis 尺寸计算仍要能读到这两个变量
         parsed_data: SeriesData = []

@@ -74,11 +74,11 @@ def _action_style() -> ft.ButtonStyle:
 class AlertDialog(ft.AlertDialog):
     title: ft.Control | str | None = None
     msg: ft.StrOrControl = ""
-    on_yes_click: Callable | None = None
-    on_no_click: Callable | None = None
+    on_yes_click: Callable[[ft.ControlEvent], None] | None = None
+    on_no_click: Callable[[ft.ControlEvent], None] | None = None
     style_type: StyleType = field(default_factory=lambda: StyleType.DEFAULT)
 
-    def init(self):
+    def init(self) -> None:
         self._content_left = SPACE["6"]
         if self.actions_padding is None:
             self.actions_padding = ft.Padding.only(
@@ -222,27 +222,27 @@ class AlertDialog(ft.AlertDialog):
     # 生命周期
     # ------------------------------------------------------------------
 
-    def _on_yes_click(self, e):
+    def _on_yes_click(self, e: ft.ControlEvent) -> None:
         if self.on_yes_click is not None:
             self.on_yes_click(e)
         self.close(e.page)
 
-    def _on_no_click(self, e):
+    def _on_no_click(self, e: ft.ControlEvent) -> None:
         if self.on_no_click is not None:
             self.on_no_click(e)
         self.close(e.page)
 
-    def show(self, page: ft.Page):
+    def show(self, page: ft.Page) -> None:
         """打开对话框。同一个实例要先关掉才能再次 show。"""
         page.show_dialog(self)
 
-    def close(self, page: ft.Page):
+    def close(self, page: ft.Page) -> None:
         """关闭本对话框（只动这一层，不影响回调里新开的对话框）。"""
         self.open = False
         page.update()
 
 
-def show_alert_dialog(page: ft.Page, alert_dialog: ft.AlertDialog):
+def show_alert_dialog(page: ft.Page, alert_dialog: ft.AlertDialog) -> None:
     """把任意 ``ft.AlertDialog`` 以模态方式打开（点遮罩不关闭）。"""
     alert_dialog.modal = True
     page.show_dialog(alert_dialog)

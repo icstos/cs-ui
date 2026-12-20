@@ -115,7 +115,7 @@ class LogContainer:
     logs: list[str] = field(default_factory=list)
     height: int = 200
 
-    async def add(self, log: str | list[str]):
+    async def add(self, log: str | list[str]) -> None:
         """追加一条或一批，然后让出一帧给界面重绘。"""
         if isinstance(log, str):
             self.logs.append(log)
@@ -123,17 +123,17 @@ class LogContainer:
             self.logs.extend(log)
         await asyncio.sleep(0)
 
-    async def set(self, log: str | list[str]):
+    async def set(self, log: str | list[str]) -> None:
         """清空后重新写入一批 —— 「重跑任务」用它。"""
         self.logs = []
         await self.add(log)
 
-    def clear(self):
+    def clear(self) -> None:
         """清空并立即回到空态。"""
         self.logs = []
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         """渲染成控件。放进页面时调它：``Column([logs.ui()])``。"""
         use_t()
         lines = [_log_text(text) for text in self.logs]

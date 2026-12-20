@@ -119,7 +119,7 @@ class Grid(ft.ResponsiveRow):
     gap: int = SPACE["4"]
     run_gap: int | None = None
 
-    def init(self):
+    def init(self) -> None:
         gap = max(0, int(self.gap))
         counts = _counts(self.per_row, self.min_col_width, gap, self.max_cols)
 

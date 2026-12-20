@@ -45,7 +45,7 @@ class Card(ft.Card):
     elevation: int | float = 0
     border_radius: int = RADIUS["lg"]
 
-    def init(self):
+    def init(self) -> None:
         super().init()
         if self.shape is None:
             self.shape = ft.RoundedRectangleBorder(
@@ -176,10 +176,10 @@ def _wall() -> ft.Control:
         active = picked == key
         lit = hovered == key
 
-        def on_hover(e, k=key):
+        def on_hover(e: ft.ControlEvent, k: str = key) -> None:
             set_hovered(k if str(e.data).strip().lower() == "true" else "")
 
-        def on_click(_e, k=key):
+        def on_click(_e: ft.ControlEvent, k: str = key) -> None:
             set_picked("" if active else k)
 
         return ft.Container(

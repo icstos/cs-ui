@@ -200,7 +200,7 @@ def _window() -> ft.Control:
                 ],
             ),
             ft.Container(
-                padding=ft.Padding.only(left=4, right=4, top=8),
+                padding=ft.Padding.only(left=6, right=6, top=8, bottom=10),
                 border_radius=11,
                 bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border=ft.Border.all(1, kit.BORDER),
@@ -208,14 +208,19 @@ def _window() -> ft.Control:
                     spacing=6,
                     controls=[
                         ft.Container(
-                            padding=ft.Padding.only(left=10, top=9),
+                            padding=ft.Padding.only(left=8, top=2),
                             content=ft.Text(
                                 tr("home.window.chart"),
                                 size=10.5,
                                 color=kit.MUTED,
                             ),
                         ),
-                        chart,
+                        # 图表自带坐标系留白很小：贴着卡片边缘时最后一个点会被
+                        # 圆角裁掉半截。左右各让出一点，折线才完整落在绘图区内。
+                        ft.Container(
+                            padding=ft.Padding.only(left=4, right=6),
+                            content=chart,
+                        ),
                     ],
                 ),
             ),
@@ -225,7 +230,8 @@ def _window() -> ft.Control:
     return ft.Container(
         # 伪窗口是插图，给它固定高度：里面的 Row/Column 都靠 expand 分配空间，
         # 而滚动列表里的高度是无界的，不给定高度就会整块画不出来。
-        height=360,
+        # 高度按内容量足：底部图表卡片不再被圆角窗口裁掉最后一行留白。
+        height=384,
         border_radius=16,
         bgcolor=ft.Colors.SURFACE,
         border=ft.Border.all(1, kit.BORDER),

@@ -68,7 +68,7 @@ class Switch(Label):
     readonly: bool = False
     on_toggle: Callable[[bool], None] | None = None
 
-    def on_change(self, e):
+    def on_change(self, e: ft.ControlEvent) -> None:
         """把控件的新状态写回 ``value``。
 
         ``e.data`` 是 ``"true"`` / ``"false"`` 字符串，拿来当布尔用会永远为真；
@@ -117,7 +117,7 @@ class Switch(Label):
     def ui(self) -> ft.Control:
         """渲染开关：滑块 + 标签（+ 说明 / 图标）。"""
 
-        def _on_change(e):
+        def _on_change(e: ft.ControlEvent) -> None:
             if self.readonly:
                 # 只读：不改值，重绘一次让滑块回到原位
                 self.notify()

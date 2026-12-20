@@ -18,6 +18,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import math
 
 import flet as ft
@@ -101,7 +103,7 @@ class BarChart(ftc.BarChart):
         tooltip: bool = True,
         border_radius: float = 4,
         show_x_labels: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         series, names = parse_data(data, x, y) if data is not None else ([], [])
         colors = resolve_colors(color, max(len(names), 1))

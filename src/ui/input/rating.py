@@ -130,7 +130,7 @@ class Rating(ft.Row):
     hovered: int | None = None
     on_hover_change: Callable[[int | None], None] | None = None
 
-    def init(self):
+    def init(self) -> None:
         self.precision = 0.5 if 0 < float(self.precision) < 1 else 1.0
         self.elements = max(1, int(self.elements))
         self.value = self._normalize(self.value)

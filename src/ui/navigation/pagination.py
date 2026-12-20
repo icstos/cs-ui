@@ -98,7 +98,9 @@ def _page_width(label: str) -> int:
     return max(BTN, TEXT_PAD * 2 + 8 * len(label))
 
 
-def _hover_handler(key: str, set_hovered: Callable) -> Callable:
+def _hover_handler(
+    key: str, set_hovered: Callable[[str], None]
+) -> Callable[[ft.ControlEvent], None]:
     """把"悬停开 / 关"折成一次 ``use_state`` 写入。
 
     ``e.data`` 是 ``"true"`` / ``"false"`` 字符串（不是 bool）。
@@ -109,7 +111,11 @@ def _hover_handler(key: str, set_hovered: Callable) -> Callable:
     冻结，代价是重绘整条分页器 —— 十几个扁平 ``Container``，实测无感。
     """
 
-    def handler(e, _key=key, _set=set_hovered):
+    def handler(
+        e: ft.ControlEvent,
+        _key: str = key,
+        _set: Callable[[str], None] = set_hovered,
+    ) -> None:
         on = str(e.data).strip().lower() == "true"
         _set(_key if on else "")
 
@@ -366,7 +372,7 @@ class PaginationState:
         num_page, num_page_over = divmod(max(0, self.sum_data_nums), per_page)
         return num_page + (1 if num_page_over else 0)
 
-    def handle_change_per_page_nums(self, e):
+    def handle_change_per_page_nums(self, e: ft.ControlEvent) -> None:
         self.data_per_page_nums = int(e.control.value)
         self.current_page = 1  # 切换每页条数时回到首页
         if self.on_change_page:
@@ -374,7 +380,7 @@ class PaginationState:
         if self.on_change_per_page_nums:
             self.on_change_per_page_nums(self.data_per_page_nums)
 
-    def handle_goto_page_submit(self, e):
+    def handle_goto_page_submit(self, e: ft.ControlEvent) -> None:
         """跳页输入框回车。非法输入直接忽略 —— 输入框随重绘回到空。"""
         try:
             page = int(str(e.control.value).strip())
@@ -386,7 +392,7 @@ class PaginationState:
             if self.on_change_page:
                 self.on_change_page(self.current_page)
 
-    def click_update_page(self, e):
+    def click_update_page(self, e: ft.ControlEvent) -> None:
         """点击页码或前后页按钮事件"""
         page = int(e.control.data)
         if 1 <= page <= self.sum_page_nums:
@@ -395,7 +401,7 @@ class PaginationState:
                 self.on_change_page(self.current_page)
 
 
-def get_center_pages(current_page: int, sum_page_nums: int) -> list:
+def get_center_pages(current_page: int, sum_page_nums: int) -> list[int]:
     """根据当前页码和总页数生成分页按钮的页码列表。
 
     - 页数少于等于 6 时，全部显示。
@@ -413,7 +419,7 @@ def get_center_pages(current_page: int, sum_page_nums: int) -> list:
 
 
 @ft.component
-def Pagination(state: PaginationState):
+def Pagination(state: PaginationState) -> ft.Control:
     """分页器：总数 + 页码 + 跳页 + 每页条数；compact 档折成两行。"""
     use_t()
     compact = use_compact()

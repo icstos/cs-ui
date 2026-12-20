@@ -39,7 +39,7 @@ class Image(ft.Image):
     repeat: ft.ImageRepeat = ft.ImageRepeat.NO_REPEAT
     fit: ft.BoxFit | None = ft.BoxFit.CONTAIN
 
-    def init(self):
+    def init(self) -> None:
         super().init()
         if self.error_content is None:
             # 默认兜底：图片加载失败时至少留下一个「这里本该有图」的轮廓。

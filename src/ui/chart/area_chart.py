@@ -18,6 +18,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import flet as ft
 import flet_charts as ftc
 
@@ -76,7 +78,7 @@ class AreaChart(ftc.LineChart):
         stroke_width: float = 2.0,
         show_points: bool = False,
         show_x_labels: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         series, names = parse_data(data, x, y) if data is not None else ([], [])
         colors = resolve_colors(color, max(len(names), 1))

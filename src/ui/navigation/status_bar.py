@@ -88,7 +88,7 @@ class StatusBar(ft.Container):
     divider: bool = True
     bar_height: float = HEIGHT
 
-    def init(self):
+    def init(self) -> None:
         # height / padding 在 init() 里设，不做成构造参数：Container 已经有这两个
         # 字段，重复声明会把位置参数挤乱（AppBar 踩过同一个坑）。
         self.height = self.bar_height

@@ -29,6 +29,7 @@ Table 在 ``ft.DataTable`` 外面补三件日常必需的东西：可选的「�
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 import flet as ft
 
@@ -272,7 +273,7 @@ def Table(
     )
 
 
-def pandas_to_datatable(dataframe):
+def pandas_to_datatable(dataframe: Any) -> ft.DataTable:
     """把 pandas DataFrame 转成 ``ft.DataTable``。"""
     dataframe.columns  # noqa: B018 - 触发属性访问以便未导入时早失败
     return ft.DataTable(

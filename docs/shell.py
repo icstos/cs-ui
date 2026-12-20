@@ -113,7 +113,9 @@ def _nav_item(label: str, route: str, *, active: bool) -> ft.Control:
 
 
 @ft.component
-def _search_trigger(*, on_click, compact: bool = False) -> ft.Control:
+def _search_trigger(
+    *, on_click: Callable[[ft.ControlEvent], None], compact: bool = False
+) -> ft.Control:
     """搜索入口。宽屏是一个"假输入框"，窄屏退成一个图标。
 
     206px 的假输入框在 640 的窗口里会把语言、主题、源码三个按钮一路挤出屏幕 ——
@@ -193,7 +195,9 @@ def _github_link() -> ft.Control:
 
 
 @ft.component
-def top_bar(*, on_search, on_nav=None) -> ft.Control:
+def top_bar(
+    *, on_search: Callable[[ft.ControlEvent], None], on_nav: Callable[[ft.ControlEvent], None] | None = None
+) -> ft.Control:
     tr = use_t()
     location = ft.use_route_location()
     page = ft.context.page
@@ -328,7 +332,7 @@ def _menu_state(location: str) -> tuple[str, tuple[str, ...]]:
     return (meta.key, (f"grp_{meta.parent}",))
 
 
-def _menu_items(tr) -> list:
+def _menu_items(tr: Callable[..., str]) -> list[MenuItem | MenuGroup]:
     """把 :mod:`docs.site` 的数据摊成两级菜单。
 
     组件这一组是**两级**的：一级是分类（可展开、配图标），二级是具体组件
@@ -508,7 +512,7 @@ def outline_rail(page_key: str) -> ft.Control:
         ]
         edit_url = f"{GITHUB_URL}/blob/main/{DOCS_ROOT.name}"
 
-    def jump(anchor: str):
+    def jump(anchor: str) -> Callable[[ft.Event[ft.Container]], object]:
         async def handler(_: ft.Event[ft.Container]) -> None:
             await _Scroller.jump(anchor)
 

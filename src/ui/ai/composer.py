@@ -349,7 +349,7 @@ def Composer(
     if modes and not mode_value:
         mode_value = modes[0].value
 
-    def _change(e) -> None:
+    def _change(e: ft.Event[ft.TextField]) -> None:
         current = e.control.value or ""
         if on_change is not None:
             on_change(current)

@@ -96,7 +96,7 @@ class PageLayout(ft.Container):
     _width = None  # float | None
     _limit_applied = None  # int | None
 
-    def init(self):
+    def init(self) -> None:
         if self.expand is None:
             self.expand = True
 

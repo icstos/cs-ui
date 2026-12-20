@@ -90,7 +90,9 @@ def _overlay_states(
     }
 
 
-def _merge_states(value, defaults: dict[ft.ControlState, str]):
+def _merge_states(
+    value: object, defaults: dict[ft.ControlState, str]
+) -> dict[ft.ControlState, str]:
     """把调用方显式指定的状态值叠加到默认状态表上。
 
     传单值时视作 DEFAULT/HOVERED/PRESSED 三态取同一个颜色（悬停反馈仍由
@@ -125,7 +127,7 @@ class Button(ft.Button):
     plain: bool = False  # 中心是否镂空
     is_primary: bool = False
 
-    def init(self):
+    def init(self) -> None:
         if self.is_primary:
             self.style_type = StyleType.PRIMARY
         if self.variant is None:
@@ -407,7 +409,7 @@ def _states() -> ft.Control:
     """禁用与加载：加载中保留主色、摘掉点击；禁用才是真的变灰。"""
     loading, set_loading = ft.use_state(False)
 
-    async def save(_event) -> None:
+    async def save(_event: ft.ControlEvent) -> None:
         if loading:
             return
         set_loading(True)

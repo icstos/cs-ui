@@ -74,7 +74,7 @@ class BreadCrumb(ft.Row):
     inactive_color: ft.ColorValue = ft.Colors.ON_SURFACE_VARIANT
     on_item_click: Callable[[Crumb], None] | None = None
 
-    def init(self):
+    def init(self) -> None:
         crumbs = [_to_crumb(item) for item in self.items]
         self.spacing = 2
         self.vertical_alignment = ft.CrossAxisAlignment.CENTER
@@ -147,7 +147,7 @@ class BreadCrumb(ft.Row):
 
 
 @ft.component
-def App():
+def App() -> ft.Control:
     """BreadCrumb 组件运行示例。"""
     page = ft.context.page
     return ft.Column(

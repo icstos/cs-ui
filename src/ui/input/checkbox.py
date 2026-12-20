@@ -88,14 +88,14 @@ class Checkbox(Label):
     value: bool = False
     disabled: bool = False
 
-    def on_change(self, e):
+    def on_change(self, e: ft.ControlEvent) -> None:
         # e.data 是字符串，"false" 也是真值，用过一次就会「取消不掉」。
         # 控件自身的 value 才是布尔。
         self.value = bool(e.control.value)
 
     @ft.component
-    def ui(self):
-        def _on_change(e):
+    def ui(self) -> ft.Control:
+        def _on_change(e: ft.ControlEvent) -> None:
             self.on_change(e)
             self.notify()  # type: ignore[attr-defined]
 
@@ -140,7 +140,7 @@ class CheckboxGroup(Label):
     checkbox_layout_type: LayoutType = LayoutType.VERTICAL
     disabled: bool = False
 
-    def on_change(self, option: str, checked: bool):
+    def on_change(self, option: str, checked: bool) -> None:
         if checked:
             if option not in self.value:
                 self.value = [*self.value, option]
@@ -148,17 +148,17 @@ class CheckboxGroup(Label):
             if option in self.value:
                 self.value = [v for v in self.value if v != option]
 
-    def select_all(self, select: bool):
+    def select_all(self, select: bool) -> None:
         self.value = list(self.options) if select else []
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         picked = [option for option in self.options if option in self.value]
         total_options = len(self.options)
         all_selected = total_options > 0 and len(picked) == total_options
         half_selected = 0 < len(picked) < total_options
 
-        def _on_select_all(e):
+        def _on_select_all(e: ft.ControlEvent) -> None:
             # 不读 e.data：三态下点击的下一态由 Flutter 决定，这里按「是否已全选」
             # 反推目标，保证「半选 → 全选」「全选 → 全不选」两种动作稳定。
             self.select_all(not all_selected)
@@ -172,8 +172,10 @@ class CheckboxGroup(Label):
             tristate=True,
         )
 
-        def make_on_change(option: str):
-            def _on_change(e):
+        def make_on_change(
+            option: str,
+        ) -> Callable[[ft.ControlEvent], None]:
+            def _on_change(e: ft.ControlEvent) -> None:
                 self.on_change(option, bool(e.control.value))
                 self.notify()  # type: ignore[attr-defined]
 

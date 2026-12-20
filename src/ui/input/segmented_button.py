@@ -38,7 +38,7 @@ RADIUS_PX = RADIUS["md"]
 class Segment(ft.Segment):
     """一个分段。``value`` 是唯一标识，``label`` 缺省时直接显示 ``value``。"""
 
-    def init(self):
+    def init(self) -> None:
         if self.label is None:
             self.label = ft.Text(value=self.value, size=FONT_SIZE["body"])
 
@@ -65,7 +65,7 @@ class SegmentedButton(ft.SegmentedButton):
     allow_multiple_selection: bool = False
     allow_empty_selection: bool = True
 
-    def init(self):
+    def init(self) -> None:
         # 每个按钮各建一个图标：把它写成字段默认值会让所有实例共用同一个 Control
         if self.selected_icon is None:
             self.selected_icon = ft.Icon(icon=ft.Icons.CHECK, size=18)

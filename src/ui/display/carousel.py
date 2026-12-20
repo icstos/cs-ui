@@ -295,7 +295,7 @@ class Carousel:
         return bool(self.autoplay and self.pause_on_hover and self._hovered)
 
     # ---- 自动播放 ----------------------------------------------------
-    def _schedule(self):
+    def _schedule(self) -> None:
         """排下一次自动切换。作为 ``use_effect`` 的 setup 调用。
 
         依赖变化（切页 / 开关 / 间隔 / 悬停 / 页数）就会重跑：旧的协程靠

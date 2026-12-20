@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import flet as ft
@@ -510,7 +511,12 @@ def flet_roles() -> ft.Control:
     return kit.surface(padding=18, content=ft.Column(spacing=14, controls=blocks))
 
 
-def _pill(label: str, *, active: bool, on_click) -> ft.Control:
+def _pill(
+    label: str,
+    *,
+    active: bool,
+    on_click: Callable[[ft.ControlEvent], None],
+) -> ft.Control:
     return ft.Container(
         padding=ft.Padding.symmetric(horizontal=11, vertical=5),
         border_radius=8,

@@ -96,12 +96,12 @@ def SearchField(
     focused, set_focused = ft.use_state(False)
     p = palette or SearchFieldPalette()
 
-    def _focus(e=None) -> None:
+    def _focus(e: ft.ControlEvent | None = None) -> None:
         set_focused(True)
         if on_focus is not None:
             on_focus(e)
 
-    def _blur(e=None) -> None:
+    def _blur(e: ft.ControlEvent | None = None) -> None:
         set_focused(False)
         if on_blur is not None:
             on_blur(e)

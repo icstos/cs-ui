@@ -56,7 +56,7 @@ class Tab(ft.Tab):
 
     text: str | ft.Control = ""
 
-    def init(self):
+    def init(self) -> None:
         self.label = self.label or self.text
 
 
@@ -64,7 +64,7 @@ class Tab(ft.Tab):
 class TabBarView(ft.TabBarView):
     """标签内容区。不给高度时兜底 1000，卡片里请显式传具体值。"""
 
-    def init(self):
+    def init(self) -> None:
         self.height = self.height or 1000
 
 

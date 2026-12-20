@@ -72,7 +72,7 @@ class Tag(ft.Container):
     dense: bool = False
     solid: bool = False
 
-    def init(self):
+    def init(self) -> None:
         # 本类继承 Container，第一个位置参数是 content —— 传字符串时当文字用，
         # 否则 `Tag("main")` 会静默渲染成一枚只有底色的空胶囊。
         if not self.text and isinstance(self.content, str):

@@ -68,7 +68,7 @@ class MetricCard(ft.Container):
     icon: ft.IconData | None = None
     hint: str = ""
 
-    def init(self):
+    def init(self) -> None:
         role = self.role if self.role in ACCENT_ROLES else "primary"
         icon = self.icon if self.icon is not None else DEFAULT_ICONS.get(role)
         accent = accent_text(role)

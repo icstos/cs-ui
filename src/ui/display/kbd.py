@@ -49,7 +49,7 @@ class Kbd(ft.Container):
     text: str = ""
     dim: bool = False
 
-    def init(self):
+    def init(self) -> None:
         # ⚠️ 本类继承 Container，**第一个位置参数是 content 而不是 text** ——
         # 所以 ``Kbd("Ctrl+E")`` 会把字符串落到 content 上。这种写法太自然了
         # （flet 的 Button / Text 都接受首位置传文本），直接报错或静默渲染一顶

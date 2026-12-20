@@ -383,7 +383,7 @@ def _retarget() -> ft.Control:
         [],
     )
 
-    def to(value: int):
+    def to(value: int) -> Callable[[ft.Event[ft.Control]], None]:
         def handler(_event: ft.ControlEvent) -> None:
             anim.end = value
 

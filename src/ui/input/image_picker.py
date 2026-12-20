@@ -78,11 +78,11 @@ class ImagePicker(Input):
         )
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         # 服务在构造时就注册到当前 page，只建一次，避免每次重绘攒下废弃的实例
         file_picker = ft.use_memo(ft.FilePicker, [])
 
-        async def on_click(_e):
+        async def on_click(_e: ft.ControlEvent) -> None:
             selected = await file_picker.pick_files(
                 allow_multiple=False,
                 file_type=ft.FilePickerFileType.IMAGE,
@@ -157,7 +157,7 @@ def _switch() -> ft.Control:
     """同一个控件在「未选择 / 已选择」之间切换，说明预览只取决于 value。"""
     picker = ft.use_memo(ImagePicker, [])
 
-    def flip(_e):
+    def flip(_e: ft.ControlEvent) -> None:
         picker.value = None if picker.value else str(_SAMPLE)
         picker.notify()
 

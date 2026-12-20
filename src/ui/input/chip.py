@@ -44,15 +44,15 @@ class Chip(Label):
     options: list[str] = field(default_factory=list)
     multi_select: bool = False
     chip_layout_type: LayoutType = LayoutType.HORIZONTAL
-    on_change: Callable | None = None
+    on_change: Callable[[ft.ControlEvent], None] | None = None
 
-    def _on_change(self, option: str, selected: bool, e) -> None:
+    def _on_change(self, option: str, selected: bool, e: ft.ControlEvent) -> None:
         """芯片选择状态变化时的回调；子类可重写以处理自定义逻辑。"""
         if self.on_change:
             self.on_change(e)
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         """构建 Chip 组件的 UI。"""
         chips: list[ft.Control] = []
 
@@ -63,10 +63,12 @@ class Chip(Label):
             else:
                 is_selected = self.value == option
 
-            def make_on_click(opt: str):
+            def make_on_click(
+                opt: str,
+            ) -> Callable[[ft.ControlEvent | None], None]:
                 """为每个 chip 创建闭包捕获当前选项值。"""
 
-                def _on_click(e=None) -> None:
+                def _on_click(e: ft.ControlEvent | None = None) -> None:
                     if self.multi_select:
                         if opt in self.selected_values:
                             self.selected_values = [

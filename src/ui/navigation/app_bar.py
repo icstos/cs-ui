@@ -54,7 +54,7 @@ class AppBar(ft.Container):
     divider: bool = True
     spacing: int = SPACE["4"]
 
-    def init(self):
+    def init(self) -> None:
         self.height = HEIGHT
         self.padding = ft.Padding.symmetric(horizontal=self.spacing)
         self.bgcolor = self.bgcolor or ft.Colors.SURFACE

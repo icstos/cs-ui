@@ -80,7 +80,7 @@ class Radio(Label):
     disabled: bool = False
     on_select: Callable[[str], None] | None = None
 
-    def on_change(self, e):
+    def on_change(self, e: ft.ControlEvent) -> None:
         """把选中值写回 ``value``。
 
         ``e.data`` 与 ``e.control.value`` 同源，但控件属性不做字符串转换，
@@ -162,10 +162,10 @@ class Radio(Label):
         )
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         """渲染单选组：选项按 ``radio_layout_type`` 排列，外面可挂标签。"""
 
-        def _on_change(e):
+        def _on_change(e: ft.ControlEvent) -> None:
             self.on_change(e)
             self._emit()
             self.notify()  # type: ignore[attr-defined]

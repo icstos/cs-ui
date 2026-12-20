@@ -1089,7 +1089,7 @@ def _tab_view(menu: Menu, item: MenuItem, selected: bool) -> ft.Control:
 # 独立运行
 # ---------------------------------------------------------------------------
 @ft.component
-def App():
+def App() -> ft.Control:
     """Menu 组件运行示例。"""
     # 实例必须跨渲染稳定：每次重建都会把展开 / 选中状态打回初始值。
     # （``flet`` 没有 ``use_stable``，用 ``use_ref`` 兜住即可。）

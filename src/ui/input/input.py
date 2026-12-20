@@ -173,7 +173,7 @@ class Input(Label):
     on_submit: Callable[[str], None] | None = None
     on_blur: Callable[[str], None] | None = None
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         self.last_value = self.value
         # 数字类型（int / float）的实现在 NumberInput 里，这里只持有实例并桥接取值。
         self._num = None
@@ -187,7 +187,7 @@ class Input(Label):
         else:
             return Path(str(self.value).strip().strip('"').strip("'"))
 
-    def on_change(self, e):
+    def on_change(self, e: ft.ControlEvent) -> None:
         """文本类输入的回写（数字类型走 :meth:`_on_number_change`）。"""
         self.value = e.data
 
@@ -231,7 +231,7 @@ class Input(Label):
         self._num.set_value(self.value)
         return self._num.ui()
 
-    async def handle_file_picker(self, e):
+    async def handle_file_picker(self, e: ft.ControlEvent) -> None:
         self.selected_files = await e.control.pick_files(allow_multiple=False)
         if self.selected_files is not None and len(self.selected_files) > 0:
             self.value = str(self.selected_files[0].path)
@@ -242,7 +242,7 @@ class Input(Label):
         prefix: ft.Control | None = None,
         suffix: ft.Control | None = None,
         prefix_icon: ft.Control | None = None,
-    ):
+    ) -> ft.Control:
         """构建输入控件。
 
         数字类型（``data_type="int"/"float"``）直接交给
@@ -261,14 +261,14 @@ class Input(Label):
                 left=5, right=10, top=0, bottom=0
             )
 
-            async def handle_file_picker(e):
+            async def handle_file_picker(e: ft.ControlEvent) -> None:
                 selected_files = await v_file_picker.pick_files(allow_multiple=False)
                 if selected_files is not None and len(selected_files) > 0:
                     self.value = str(selected_files[0].path)
                     # 选完文件立刻重绘，否则框里还是旧路径（取值成功但界面不动）
                     self.notify()
 
-            async def handle_dir_picker(e):
+            async def handle_dir_picker(e: ft.ControlEvent) -> None:
                 seleted_dir = await v_file_picker.get_directory_path()
                 if seleted_dir is not None:
                     self.value = str(seleted_dir)
@@ -314,15 +314,15 @@ class Input(Label):
             else:
                 content_padding = ft.Padding.all(1)
 
-        def _on_change(e):
+        def _on_change(e: ft.ControlEvent) -> None:
             self.on_change(e)
             self.notify()
 
-        def _on_submit(e):
+        def _on_submit(e: ft.ControlEvent) -> None:
             if self.on_submit is not None:
                 self.on_submit(self._text())
 
-        def _on_blur(e):
+        def _on_blur(e: ft.ControlEvent) -> None:
             if self.on_blur is not None:
                 self.on_blur(self._text())
 
@@ -444,7 +444,7 @@ def _affixes() -> ft.Control:
         [],
     )
 
-    def clear(_e):
+    def clear(_e: ft.ControlEvent) -> None:
         keyword.value = ""
         keyword.notify()
 
@@ -531,7 +531,7 @@ def _validation() -> ft.Control:
     email = ft.use_memo(_email_input, [])
     staff = ft.use_memo(_staff_input, [])
 
-    def reset(_e):
+    def reset(_e: ft.ControlEvent) -> None:
         for field in (email, staff):
             field.value = ""
             field.error_text = None

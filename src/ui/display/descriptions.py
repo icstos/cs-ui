@@ -171,7 +171,7 @@ class Descriptions(ft.Container):
     _column_spec = None  # Any
     _cls = "expanded"
 
-    def init(self):
+    def init(self) -> None:
         self._items: list[DescriptionsItem] = [_as_item(i) for i in self.items]
         self._pad_h, self._pad_v, self._font = _size_metrics(self.size)
         # 列数可以按断点给（``{"compact": 1, "medium": 2, "expanded": 3}``）：

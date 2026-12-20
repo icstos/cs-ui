@@ -84,9 +84,9 @@ class SelectBox(Label):
     hint_text: str | None = None
     width: int | None = DEFAULT_WIDTH
     disabled: bool = False
-    on_change: Callable | None = None
+    on_change: Callable[[ft.ControlEvent], None] | None = None
 
-    def _on_change(self, e):
+    def _on_change(self, e: ft.ControlEvent) -> None:
         """把选中的 key 写回 ``value``；没选时归 ``None`` 而不是空串。"""
         self.value = getattr(e.control, "value", None) or None
 
@@ -191,10 +191,10 @@ class SelectBox(Label):
         )
 
     @ft.component
-    def ui(self):
+    def ui(self) -> ft.Control:
         """渲染下拉框：可选标签 + 一行输入区 + 可展开的候选列表。"""
 
-        def _on_select(e):
+        def _on_select(e: ft.ControlEvent) -> None:
             self._on_change(e)
             if self.on_change:
                 self.on_change(e)
@@ -308,7 +308,7 @@ def _disabled_and_empty() -> ft.Control:
         width=220,
     )
 
-    def clear(_e):
+    def clear(_e: ft.ControlEvent) -> None:
         set_project(None)
 
     return ft.Column(

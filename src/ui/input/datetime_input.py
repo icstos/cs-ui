@@ -826,7 +826,7 @@ def _basic() -> ft.Control:
         [],
     )
 
-    def jump_ten(_event) -> None:
+    def jump_ten(_event: ft.ControlEvent) -> None:
         # select(..., close=False) 只改值、不动面板；不触发任何原生弹层
         base = field.value or datetime.datetime.now()
         field.select(base.replace(hour=10, minute=0), close=False)

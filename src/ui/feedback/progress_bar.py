@@ -49,7 +49,7 @@ class ProgressBar(ft.ProgressBar):
     progress: int | float | None = None
     color: str | None = None
 
-    def init(self):
+    def init(self) -> None:
         self.value = _as_ratio(self.progress)
         if self.color is not None:
             # 轨道 = 同一个颜色的 15%。比固定灰更贴主题，也顺带说明了"这条是谁的"

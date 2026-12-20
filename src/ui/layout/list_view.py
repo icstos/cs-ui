@@ -17,6 +17,8 @@ ListView 和 Column 的差别不在长相，而在**构建方式**：Column 一�
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
@@ -74,7 +76,7 @@ def _basic() -> ft.Control:
     """带头像与副标题的名单；点一行选中，选中态由 ListTile 自己画。"""
     picked, set_picked = ft.use_state("lin")
 
-    def pick(key: str):
+    def pick(key: str) -> Callable[[ft.Event[ft.ListTile]], None]:
         def handler(_event: ft.Event[ft.ListTile]) -> None:
             set_picked(key)
 

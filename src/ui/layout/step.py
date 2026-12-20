@@ -128,7 +128,7 @@ class Step(ft.Container):
     on_change: Callable[[int], None] | None = None
     dot_size: int = DOT
 
-    def init(self):
+    def init(self) -> None:
         self._items: list[StepItem] = [_as_item(s) for s in self.steps]
         self.content = self._build()
 

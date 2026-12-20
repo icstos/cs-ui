@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import logging
 import shutil
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TypedDict
 
@@ -530,7 +530,7 @@ def _bolden_span(span: ft.TextSpan) -> None:
         _bolden_style(style)
 
 
-def _wrap_before_update(cls: type, hook) -> None:
+def _wrap_before_update(cls: type, hook: Callable[[ft.Control], None]) -> None:
     """给控件类的 ``before_update`` 追加一步，保留原来的实现。"""
     original = cls.before_update
 
@@ -561,7 +561,7 @@ def install_weight_hook() -> bool:
     try:
         original_init = ft.TextStyle.__init__
 
-        def __init__(self, *args, **kwargs) -> None:
+        def __init__(self, *args: object, **kwargs: object) -> None:
             original_init(self, *args, **kwargs)
             _bolden_style(self)
 

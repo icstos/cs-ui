@@ -237,7 +237,7 @@ class AutoCompleteCore(ft.AutoComplete):
     _user_change = None
     _user_select = None
 
-    def init(self):
+    def init(self) -> None:
         super().init()
         # 原生回调照旧生效：接管后再转给调用方，不夺走 ft.AutoComplete 的语义。
         self._user_change = self.on_change

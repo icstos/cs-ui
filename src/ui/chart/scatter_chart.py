@@ -19,6 +19,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import flet as ft
 import flet_charts as ftc
 
@@ -94,7 +96,7 @@ class ScatterChart(ftc.ScatterChart):
         show_grid: bool = True,
         tooltip: bool = True,
         show_x_labels: bool = True,
-        **kwargs,
+        **kwargs: Any,
     ) -> None:
         series, names = parse_data(data, x, y) if data is not None else ([], [])
         colors = resolve_colors(color, max(len(names), 1))
