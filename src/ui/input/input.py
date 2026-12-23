@@ -58,6 +58,32 @@ SPACING = SPACE["2"]  # 标签与输入框之间
 #: 因为表单里的标签只是字段名，控件才是要读的内容。
 LABEL_WIDTH = 150
 
+#: 必填星号相对自身高度的下移比例。星号字形在字体里贴着字母上沿，和汉字排在同一
+#: 基线上时会浮在左上角；拆成独立控件后整行按中线对齐也只能对齐"行框"，星号的
+#: 墨迹仍偏上几像素。按 AlibabaPuHuiTi 实测，下移自身高度的 15% 后，星号墨迹的
+#: 视觉中心才落在汉字墨迹的中线上。
+REQUIRED_MARK_OFFSET = 0.15
+
+_ALIGN_TO_MAIN: dict[ft.TextAlign, ft.MainAxisAlignment] = {
+    ft.TextAlign.START: ft.MainAxisAlignment.START,
+    ft.TextAlign.CENTER: ft.MainAxisAlignment.CENTER,
+    ft.TextAlign.END: ft.MainAxisAlignment.END,
+    ft.TextAlign.JUSTIFY: ft.MainAxisAlignment.SPACE_BETWEEN,
+}
+
+
+def _required_mark() -> ft.Control:
+    """必填星号：走 ERROR 角色色，独立成格并与标签文字竖直居中。"""
+    return ft.Container(
+        content=ft.Text(
+            "*",
+            size=LABEL_SIZE,
+            weight=LABEL_WEIGHT,
+            color=ft.Colors.ERROR,
+        ),
+        offset=ft.Offset(0, REQUIRED_MARK_OFFSET),
+    )
+
 
 def field_label(
     text: str,
@@ -67,31 +93,62 @@ def field_label(
     align: ft.TextAlign = ft.TextAlign.END,
     colon: bool = True,
     disabled: bool = False,
-) -> ft.Text:
+) -> ft.Control:
     """一行表单标签：星号 + 文案 + 冒号，颜色取次级前景。
 
     :attr:`Label.v_label` 与 :class:`~ui.layout.form_row.FormRow` 都从这里出 ——
     「自带标签的输入框」和「给原生控件补标签」必须是同一种观感，否则同一张表单里
     会并排出现两种字重、两种颜色，甚至一边有冒号一边没有。
 
+    必填星号不并进文案的 ``TextSpan``：内联排布只能按基线对齐，星号字形贴着字母
+    上沿，和汉字并排时明显浮在左上角。这里把星号拆成独立控件放进同一行、按
+    ``CENTER`` 竖直对齐，再按 :data:`REQUIRED_MARK_OFFSET` 微调，视觉中心与标签
+    文字中线齐平；固定 ``width`` 时文案用宽松伸缩，短标签保持贴近星号右对齐，
+    长标签仍在标签列内折行。
+
     颜色取 ``ON_SURFACE_VARIANT`` 而不是正文色：标签是**指路牌**，填进去的值才是
     内容，两者同色时视线没有落点。
     """
     plain = text.rstrip()
-    spans: list[ft.TextSpan] = []
-    if required:
-        # 星号走 ERROR 角色色：写死 RED 在深色主题下会和其它语义红脱节
-        spans.append(ft.TextSpan(text="*", style=ft.TextStyle(color=ft.Colors.ERROR)))
-    spans.append(ft.TextSpan(text=plain))
-    if colon and not plain.endswith((":", "：")):
-        spans.append(ft.TextSpan(text="："))
-    return ft.Text(
-        spans=spans,
+    has_colon = colon and not plain.endswith((":", "："))
+    color = disabled_layer() if disabled else ft.Colors.ON_SURFACE_VARIANT
+
+    if not required:
+        spans: list[ft.TextSpan] = [ft.TextSpan(text=plain)]
+        if has_colon:
+            spans.append(ft.TextSpan(text="："))
+        return ft.Text(
+            spans=spans,
+            text_align=align,
+            width=width,
+            size=LABEL_SIZE,
+            weight=LABEL_WEIGHT,
+            color=color,
+        )
+
+    label = ft.Text(
+        f"{plain}：" if has_colon else plain,
         text_align=align,
-        width=width,
         size=LABEL_SIZE,
         weight=LABEL_WEIGHT,
-        color=disabled_layer() if disabled else ft.Colors.ON_SURFACE_VARIANT,
+        color=color,
+    )
+    if width is None:
+        return ft.Row(
+            spacing=0,
+            tight=True,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[_required_mark(), label],
+        )
+    # expand_loose：短标签保持自身宽度（星号紧贴文字），超宽标签才在列内折行
+    label.expand = 1
+    label.expand_loose = True
+    return ft.Row(
+        width=width,
+        spacing=0,
+        alignment=_ALIGN_TO_MAIN.get(align, ft.MainAxisAlignment.START),
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        controls=[_required_mark(), label],
     )
 
 
@@ -112,7 +169,7 @@ class Label:
     spacing: ft.Number = 10
     run_spacing: ft.Number = 10
 
-    def label_control(self, *, vertical: bool | None = None) -> ft.Text | None:
+    def label_control(self, *, vertical: bool | None = None) -> ft.Control | None:
         """按排版方向渲染标签控件。
 
         文案与样式统一走 :func:`field_label`；横排补冒号（右对齐时冒号是"值在
@@ -136,7 +193,7 @@ class Label:
         )
 
     @property
-    def v_label(self) -> ft.Text | None:
+    def v_label(self) -> ft.Control | None:
         """默认排版下的标签控件（``vertical`` 沿用 ``is_vertical``）。"""
         return self.label_control()
 
