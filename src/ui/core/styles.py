@@ -1,7 +1,7 @@
 """控件样式工厂。
 
-Flet 1.0.0 起，输入类控件的 ``border_radius`` / ``border_color`` /
-``border_width`` / ``focused_border_*`` 等零散字段已废弃，
+输入类控件的 ``border_radius`` / ``border_color`` / ``border_width`` /
+``focused_border_*`` 等零散字段在 flet 里已弃用，
 统一收敛到 ``border`` 字段（``OutlineInputBorder`` / ``UnderlineInputBorder``）。
 
 本模块提供风格统一的构造器，供输入类控件与弹出菜单复用，避免样式散落各处。

@@ -196,7 +196,6 @@ class Spec:
         tags: 检索别名（``("分页", "pager")``），进文档站搜索。
         key: 路由键。留空由调用方推断。
         group: 分类键。留空由调用方推断。
-        since: 引入版本。
     """
 
     name: str
@@ -214,7 +213,6 @@ class Spec:
     tags: tuple[str, ...] = ()
     key: str = ""
     group: str = ""
-    since: str = "0.1.0"
     source: str = field(default="", compare=False)
 
     # -- 归一：把"没写的"补齐，渲染层就不用到处判空 ------------------------

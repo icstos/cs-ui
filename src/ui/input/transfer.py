@@ -66,8 +66,8 @@
 **不做分页** —— 桌面端滚轮比翻页自然，需要分段时请配合 ``show_search``。
 
 .. note::
-    不做键盘导航，原因同 :class:`~ui.display.tree.Tree`：flet 1.0 的
-    ``KeyboardListener`` 在重绘后会把焦点交给兄弟节点，没有稳定的控件级按键钩子。
+    不做键盘导航，原因同 :class:`~ui.display.tree.Tree`：``KeyboardListener`` 在重绘后
+    会把焦点交给兄弟节点，没有稳定的控件级按键钩子。
 """
 
 from __future__ import annotations

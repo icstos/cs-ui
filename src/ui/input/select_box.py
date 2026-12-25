@@ -33,7 +33,7 @@ from ui.input.panel_field import DISABLED_FG
 
 __all__ = ["SelectBox", "SelectOption"]
 
-TEXT_SIZE = FONT_SIZE["body"]
+#: 框内左右留白：文字与箭头各自贴着它，不为箭头额外留一条。
 PADDING = 10
 #: 与输入框同高 —— 放在同一行表单里不能出现"台阶"。
 #: 写死 42 就比 Input 的 36 高出一截。
@@ -45,9 +45,7 @@ DEFAULT_WIDTH = 240
 SPACING = SPACE["2"]
 #: 箭头尺寸：与 :class:`~ui.input.multi_select.MultiSelect` 同一档（ICON_SIZE xl）。
 ARROW_SIZE = ICON_SIZE["xl"]
-#: 文本与箭头之间留一点缝，长文本和光标不会顶到三角上。
-ARROW_GAP = SPACE["1"]
-ARROW_RIGHT = 4
+TEXT_SIZE = FONT_SIZE["body"]
 
 
 @ft.control
@@ -91,47 +89,36 @@ class SelectBox(Label):
         self.value = getattr(e.control, "value", None) or None
 
     def _dropdown_options(self) -> list[ft.DropdownOption]:
-        """把字符串 / 选项对象统一成 ``DropdownOption``。
-
-        老的 ``ft.dropdownm2.Option`` 也算合法输入：两者字段同构，直接把 key 与
-        text 搬过来，调用方不必为了换控件改一堆构造。
-        """
+        """把字符串 / 选项对象统一成 ``DropdownOption``。"""
         out: list[ft.DropdownOption] = []
         for option in self.options:
             if isinstance(option, ft.DropdownOption):
                 out.append(option)
             elif isinstance(option, str):
                 out.append(ft.DropdownOption(key=option, text=option))
-            elif isinstance(option, ft.dropdownm2.Option):
-                out.append(
-                    ft.DropdownOption(
-                        key=option.key or option.text,
-                        text=option.text or option.key,
-                    )
-                )
             else:
                 out.append(ft.DropdownOption(key=str(option), text=str(option)))
         return out
 
-    def _field(self, *, fill: bool, on_select: Callable) -> ft.Control:
-        """输入框本体：原生 Dropdown + 一支自己画的展开箭头。
+    def _field(self, *, fill: bool, expand: bool, on_select: Callable) -> ft.Dropdown:
+        """输入框本体：原生 ``Dropdown``，展开 / 收起箭头也由它自己画。
 
-        箭头不能交给 ``Dropdown`` 的 ``trailing_icon``：给了 ``height`` 之后，
-        Flutter 侧把 icon 槽按 48 的点击区排布，而边框盒只有 ~33 高，箭头会落到
-        靠右下角（真机实测偏下 7px、离右边只剩 5px）。所以把原生箭头收成 0 尺寸，
-        用 ``Stack`` 按框的**中线**另画一支 —— 位置只由这里的常量决定，
-        不再受 Material 内部槽位影响；图标与尺寸沿用 ``icons.PANEL_OPEN``
-        和 ``MultiSelect`` 那一档，右侧留白取 :data:`ARROW_RIGHT`（对齐框内的
-        悬浮圆，见该常量的说明）。
+        flet 1.2 在给了 ``height`` 之后把尾部箭头和文字一起居中（旧版那个
+        偏到右下角的槽位已经修好），所以图标直接交给 ``trailing_icon`` /
+        ``selected_trailing_icon``，不再另叠一层 ``Stack`` 手画。
+
+        ``fill`` 时不写宽度：放进拉伸的父级（Column STRETCH）或带 ``expand``
+        的 Row 里，它自己就铺满（1.2 的“贴父容器”行为）；``expand`` 只在
+        Row 里用 —— 在 Column 里它拉的是纵向高度。
         """
-
-        dropdown = ft.Dropdown(
+        icon_color = (
+            DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT
+        )
+        return ft.Dropdown(
             value=self.value,
             options=self._dropdown_options(),
-            # 宽度交给外层 Stack：Dropdown 自带宽度时会在 Stack 里缩成内容宽，
-            # 右边框跑到箭头左边；``expand`` 让它撑满整格。
-            width=None,
-            expand=True,
+            width=None if fill else self.width,
+            expand=expand,
             height=INPUT_HEIGHT,
             text_size=TEXT_SIZE,
             dense=self.dense,
@@ -142,52 +129,18 @@ class SelectBox(Label):
             # 只开 enable_filter，框根本没法聚焦输入。
             editable=self.editable,
             enable_filter=self.editable,
-            # 36 高的框里留 10 的上下内边距，14px 文字才落在中线上；
-            # 右边多留出箭头占的那一条，长文本与光标不会压在三角上。
-            content_padding=ft.Padding.only(
-                left=PADDING,
-                right=ARROW_RIGHT + ARROW_SIZE + ARROW_GAP,
-                top=10,
-                bottom=10,
+            # 给了 height 之后只有左右内边距生效，文字在框里垂直居中（1.2）。
+            content_padding=ft.Padding.symmetric(horizontal=PADDING),
+            trailing_icon=ft.Icon(PANEL_OPEN, size=ARROW_SIZE, color=icon_color),
+            selected_trailing_icon=ft.Icon(
+                PANEL_CLOSE, size=ARROW_SIZE, color=icon_color
             ),
-            # 原生箭头收成 0 尺寸：收起态与展开态的三角都别画，位置交给下面那支。
-            # 展开态给的是 size=0 的图标而不是空 Container —— 空盒子会被当成
-            # "没设置"，Flutter 侧回落成默认的上三角，又从右下角冒出来。
-            trailing_icon=ft.Container(width=0, height=0),
-            selected_trailing_icon=ft.Icon(PANEL_CLOSE, size=0),
             # 描边走角色色：GREY_200 这种定值在深色主题下是一块亮灰
             border=outline_input(
                 INPUT_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
             ),
             menu_style=menu_surface(),
             on_select=on_select,
-        )
-
-        return ft.Stack(
-            width=None if fill else self.width,
-            height=INPUT_HEIGHT,
-            controls=[
-                dropdown,
-                # 透明转发必须包在**定位子项**这一层：箭头自己套一层 Container
-                # 再交给 TransparentPointer，点击会被那层 Container 吃掉
-                # （点框没反应，真机实测）。包在外面就只透传、不挡。
-                ft.TransparentPointer(
-                    left=0,
-                    top=0,
-                    right=ARROW_RIGHT,
-                    bottom=0,
-                    content=ft.Container(
-                        alignment=ft.Alignment.CENTER_RIGHT,
-                        content=ft.Icon(
-                            PANEL_OPEN,
-                            size=ARROW_SIZE,
-                            color=DISABLED_FG
-                            if self.disabled
-                            else ft.Colors.ON_SURFACE_VARIANT,
-                        ),
-                    ),
-                ),
-            ],
         )
 
     @ft.component
@@ -203,14 +156,20 @@ class SelectBox(Label):
         # compact 档自动纵排并铺满；``width=None`` 在宽屏下也是铺满剩余宽度。
         compact = use_compact()
         vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
-        v_ui = self._field(fill=fill, on_select=_on_select)
         label = self.label_control(vertical=vertical)
 
         if label is None:
-            return ft.Row(controls=[ft.Container(expand=True, content=v_ui)]) if fill else v_ui
+            if not fill:
+                return self._field(fill=False, expand=False, on_select=_on_select)
+            return ft.Row(
+                controls=[self._field(fill=True, expand=True, on_select=_on_select)]
+            )
         if vertical:
             return ft.Column(
-                controls=[label, v_ui],
+                controls=[
+                    label,
+                    self._field(fill=fill, expand=False, on_select=_on_select),
+                ],
                 spacing=SPACE["1"],
                 horizontal_alignment=(
                     ft.CrossAxisAlignment.STRETCH
@@ -221,18 +180,13 @@ class SelectBox(Label):
         # 横排：标签在左、框在右，和 Input / FormRow 同一套排版。
         # 不用 Dropdown 自带的浮动 label —— 那个标签会浮到边框上，
         # 和旁边同样"左标签"的输入框排在一起，一个浮一个不浮，像两种控件。
-        if fill:
-            return ft.Row(
-                controls=[label, ft.Container(expand=True, content=v_ui)],
-                spacing=SPACING,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            )
+        v_ui = self._field(fill=fill, expand=fill, on_select=_on_select)
         return ft.Row(
             controls=[label, v_ui],
             spacing=SPACING,
             # 框要和标签中线对齐，否则标签浮在框顶
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            width=self.label_width + SPACING + (self.width or 0),
+            width=None if fill else self.label_width + SPACING + (self.width or 0),
         )
 
 
@@ -434,9 +388,7 @@ SPEC = Spec(
     notes=[
         tip(
             "``editable`` 与筛选必须一起给：只开 editable，输入不会过滤候选；"
-            "只开 enable_filter，框根本没法聚焦输入。底层也从 DropdownM2 换成了"
-            " M3 的 Dropdown —— 旧控件没有筛选能力，``editable`` / ``dense`` 两个"
-            "参数一直是空转的。"
+            "只开 enable_filter，框根本没法聚焦输入。"
         ),
         info(
             "``value`` 从控件属性读、并把空值归一成 ``None``：事件载荷是字符串，"

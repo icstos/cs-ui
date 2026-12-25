@@ -998,7 +998,7 @@ def _tree_row(tree: Tree, row: _Row) -> ft.Control:
 
     悬停若记在 ``Tree`` 上，``notify()`` 会让整棵树重绘 —— 一屏 60 行就是
     60 次行构建 + 一份全新的控件树下发。拆到行上之后，划过一行只重绘那一行。
-    （为什么不"就地改颜色 + update()"：已挂载的控件在 flet 1.1 里是冻结的，
+    （为什么不"就地改颜色 + update()"：已挂载的控件在 flet 里是冻结的，
     改属性与 ``update()`` 都会抛 ``Frozen controls cannot be updated``。）
     """
     hovered, set_hovered = ft.use_state(False)

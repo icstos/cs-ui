@@ -260,15 +260,7 @@ check_true("主题条款讲 build_scheme，而不是 color_scheme_seed", "build_
 check_true("主题条款提醒 dark_theme 也要写", "dark_theme" in theme_body)
 check_true("布局条款记住 STRETCH 的代价", "intrinsic_height" in guidelines.get("layout")["body"])
 check_true("frozen 条款含结构补丁不上屏", "结构补丁" in guidelines.get("frozen")["body"])
-check_true("1.1.3 条款存在", "flet-1.1.3" in topics)
-flet_guide = guidelines.get("flet-1.1.3")["body"]
-check_true("1.1.3 条款讲按需行构建", "build_rows_on_demand" in flet_guide)
-check_true("1.1.3 条款仍守 frozen 边界", "frozen" in flet_guide and "结构补丁" in flet_guide)
-check_true("1.1.4 条款存在", "flet-1.1.4" in topics)
-guide_114 = guidelines.get("flet-1.1.4")["body"]
-check_true("1.1.4 条款讲存储前缀", "storage_prefix" in guide_114)
-check_true("1.1.4 条款讲 Web 链接安全", "javascript:" in guide_114)
-check_true("1.1.4 条款指向能力契约测试", "_flet_compat_logic.py" in guide_114)
+check_true("历史版本条款已并入 1.2.0（不单列 1.1.x）", not ({"flet-1.1.3", "flet-1.1.4"} & topics))
 check_true("1.2.0 条款存在", "flet-1.2.0" in topics)
 guide_120 = guidelines.get("flet-1.2.0")["body"]
 check_true("1.2.0 条款讲客户端回写策略", "ClientPolicy.WRITABLE" in guide_120)
@@ -280,6 +272,10 @@ check_true("1.2.0 条款讲页面尺寸钩子", "use_page_size" in guide_120)
 check_true("1.2.0 条款讲 DataTable 滚动模式", "DataTable 滚动模式" in guide_120)
 check_true("1.2.0 条款讲柱顶数值", "BarChartRod.label" in guide_120)
 check_true("1.2.0 条款讲键盘枚举", "KeyboardKey" in guide_120)
+check_true("1.2.0 条款并入按需行构建", "build_rows_on_demand" in guide_120)
+check_true("1.2.0 条款并入存储前缀", "storage_prefix" in guide_120)
+check_true("1.2.0 条款并入 Web 链接安全", "javascript:" in guide_120)
+check_true("1.2.0 条款并入 frozen 边界", "frozen" in guide_120 and "只在构建期定" in guide_120)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 

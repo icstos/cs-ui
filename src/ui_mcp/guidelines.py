@@ -184,70 +184,6 @@ Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
 - 辅助函数：`pandas_to_datatable(df)` 直接把 DataFrame 转成表。""",
     },
     {
-        "topic": "flet-1.1.3",
-        "title": "flet 1.1.3 适配：版本下限、按需行构建与状态修复",
-        "tags": ["版本", "flet", "DataTable", "build_rows_on_demand", "observable", "省略号"],
-        "body": """\
-从 1.1.3 起（历史基线；cs-ui 当前基线是 1.2.0，见
-`get_guidelines("flet-1.2.0")`），下面几条才成立；低于它**静默退化**（不报异常，
-只是界面不对或卡一下）：
-`from ui import FLET_VERSION, FLET_MIN` 可以自查；升级后要重跑 `ui-mcp build`，
-否则索引的 `meta.flet` 还是旧版，`ui-mcp check` 会报版本漂移。
-
-**一、大表性能交给 Flutter。** 1.1.3 起 `ft.DataTable` 默认
-`build_rows_on_demand=True`：≥100 行只构建可视区附近的行，三千行表从数秒卡顿
-变成一帧内加载。不要随手设 `False`。本项目的 `Table` 用 `use_state` 分页 +
-纯函数派生行，每页默认 10 行，`with_paged=False` 时自动吃到按需构建；
-行里的编号列与斑马纹按**全局行号**算，别把行写回数据源指望原地刷新。
-
-**二、observable / hooks 的两处老坑已填。** `@ft.observable` 列表/字典字段
-原地改动（含 `+=`）现在会通知订阅者，`use_memo` / `use_effect` 的依赖项
-容器里发生原地改动也会重算。旧版为绕开它写的"手动 bump revision"可以删；
-但仍优先用**字段赋值**表达状态变更（`Table` 的 `set_page` 就是），diff 更清楚。
-Plain 函数返回 coroutine 的事件处理器/effect setup 现在也会被 await ——
-这是兜底，不是写法示范，显式 `async def` 更好读。
-
-**三、视觉与属性补丁。** `Text(spans=[...], overflow=TextOverflow.ELLIPSIS)`
-现在会在 `max_lines` 处正确收省略号（旧版按单词硬裁）；控件级
-`theme` / `dark_theme` / `theme_mode` 改动立即生效，不再等父级更新；
-动画属性设 `False` 明确表示关闭；`on_size_change` 同帧多次布局上报最终尺寸。
-
-**边界不能误会：** frozen 树仍然禁止运行期写自身属性，1.1.3 **没有**让
-"换 content / 整列换新列表 / 切 visible"这类结构补丁保证上屏。结构仍只在
-构建期定，跟窗口档位变化靠组件重渲染（`get_guidelines("frozen")`）。""",
-    },
-    {
-        "topic": "flet-1.1.4",
-        "title": "flet 1.1.4 适配：版本对齐、嵌入存储隔离与 Web 链接安全",
-        "tags": ["版本", "flet", "storage_prefix", "FletApp", "Markdown", "链接安全"],
-        "body": """\
-cs-ui 的产品版本自 1.1.4 起**与所适配的 flet 基线对齐**（本版是历史基线，
-当前基线见 `get_guidelines("flet-1.2.0")`）：`pyproject.toml` 的
-`version` / `dependencies` 当时是 `1.1.4` / `flet==1.1.4`，
-`ui.version.FLET_MIN` 同为 `1.1.4`，`scripts/_version_logic.py` 断言三者不漂移。
-`from ui import __version__, FLET_VERSION` 可自查；升级完要重建 `ui-mcp` 索引，
-否则 `meta.flet` 仍是旧版，`ui-mcp check` 会报版本漂移。
-
-**一、嵌入式存储按前缀隔离。** `ft.FletApp` 新增 `storage_prefix`：
-`SharedPreferences` / `flet-secure-storage` 的键按前缀隔离，`get_keys()` /
-`clear()` 只看自己的键；`""` 才回到与宿主共享。默认前缀由 URL 派生。
-cs-ui 本身不嵌宿主，文档示例也不要写"嵌入式应用共享宿主存储键"的假设；
-真要嵌，用 `ft.FletApp(storage_prefix="my-app")`，别自己拼全局键名。
-
-**二、Web 链接协议收紧。** `javascript:` / `blob:` / `filesystem:` 不再能从
-`UrlLauncher.launch_url()` / `open_window()`、控件的 `url` 或 `Markdown` 链接触发，
-前导空格/制表符伪装（`" java\\tscript:"`）也会被识破；`open_window()` 的标题
-以 `_` 开头不再被当成浏览器 target。嵌入式应用点 `_self` / `_parent` / `_top`
-会开新标签，不再顶掉宿主页面。结论：文档与外链组件只放 `http(s:)` 地址；
-不要靠危险协议打开本地资源，也不要给 `open_window()` 传下划线标题。
-
-**三、这些是上游 Dart 侧能力，cs-ui 不需要新开关。** 本次适配没有改组件 API，
-也没有放松 frozen 树约束（`get_guidelines("frozen")`）。想确认环境真的在
-1.1.4 上，跑 `python scripts/_flet_compat_logic.py` —— 它会实测
-`FletApp.storage_prefix`、observable 原地通知、富文本省略号、按需行构建等；
-降级 flet 时它先失败，比界面静默退化好查。""",
-    },
-    {
         "topic": "flet-1.2.0",
         "title": "flet 1.2.0 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
         "tags": [
@@ -278,16 +214,17 @@ cs-ui 当前基线是 **flet 1.2.0 正式版**：`pyproject.toml` 的 `version` 
 Python 里没变」。`ENABLED_ONLY` 让控件禁用时不受理输入，`SERVER_ONLY_EVENT`
 只用于纯 Python 触发的 `on_*`。方案里 cs-ui 的组件没有重声明可写字段。
 
-**二、`SegmentedButton.selected` 是 `set[str]`。** 用列表创建仍兼容，但用户点过
-之后不能按下标读：单选取 `next(iter(selected), None)`，多选要顺序就 `sorted()`；
-事件参数 `e.data` 是列表。`set` / `frozenset` 现在能直接作为控件属性。
+**二、`SegmentedButton.selected` 是 `set[str]`。** 不能按下标读：单选取
+`next(iter(selected), None)`，多选要顺序就 `sorted()`；事件载荷 `e.data` 是列表。
+cs-ui `SegmentedButton` 在 init 里把列表归一成集合。`set` / `frozenset` 可直接
+作为控件属性。
 
 **三、View 与尺寸。** `View` 的 `width` / `height` / `left` / `top` / `align` /
 `margin` / 变换 / `animate_*` 全部**弃用且无效**（1.5.0 删除），要限宽请在
 View 内部用 Container；`View.on_size_change` 现在真的触发（报告 appbar 与底栏
 之间的正文区，含 padding），整页尺寸看 `Page.on_resize`。
 **`ft.use_page_size(select)` 是页面尺寸钩子**：按组件订阅页面宽度、只在跨过断点
-时重渲染，不占 `page.on_resize` 单槽位。cs-ui 的 `use_compact()` 已改走它
+时重渲染，不占 `page.on_resize` 单槽位。cs-ui 的 `use_compact()` 走它
 （无页面环境退回全局状态），表单族不调 `apply_responsive(page)` 也能跟窗口
 跨档；`use_responsive()` 仍靠 `apply_responsive` 驱动全局 `ResponsiveState`。
 
@@ -311,8 +248,8 @@ corner_radius` 与 `segments`；`ChartEventType` 新增右键与长按。新增 
 图表悬停提示字色仍是 flet-charts 写死的系列色，气泡底色必须走
 `ui.chart._data.tooltip_style()`（表面色 + 描边）。
 
-**六、键盘与输入。** `ft.KeyboardKey` / `ft.PhysicalKeyboardKey` 是枚举（与旧
-字符串比较仍然成立）；cs-ui `Code` 的 Escape / Tab 已经改用枚举。
+**六、键盘与输入。** `ft.KeyboardKey` / `ft.PhysicalKeyboardKey` 是枚举（成员与自己的字符串值
+相等，未知键仍是普通字符串）；cs-ui `Code` 的修饰键与 Escape / Tab 都按枚举比较。
 `TextField.clear()` / `blur()`、`SearchBar` / `Dropdown` / `AutoComplete` 的
 `blur()`、`SearchBar` / `Dropdown` / `AutoComplete` 的 `text_input_action`
 可省掉手写焦点与提交；**状态绑在 observable / use_state 的组件仍改状态触发重渲染，
@@ -338,10 +275,30 @@ pango / libwebkit2gtk 要求、Android 需要 JDK 21 / AGP 9.1.1 / Kotlin 2.4.10
 `act()` / `request_host()` / `isolated`、WebView（Windows/Linux + web）、
 `FluentUI` 扩展、移动广告；这些属于应用层与平台能力，组件库不包一层。
 
+**十、一直成立的行为事实（早先版本修好、1.2 仍然如此）。** 这些不是可选建议，
+写错会静默退化：
+
+- **大表按需构建**：`ft.DataTable.build_rows_on_demand` 默认 `True`（≥100 行只
+  构建可视区附近的行），别设 `False`。cs-ui `Table` 每页 10 行、行由页码纯函数
+  派生；`with_paged=False` 时整表交给按需构建，编号列与斑马纹按全局行号算。
+- **observable / hooks**：`@ft.observable` 的列表/字典原地改动（含 `+=`）会通知
+  订阅者，`use_memo` / `use_effect` 依赖容器原地改动也会重算；仍优先用**字段赋值**
+  表达状态变更（`TableState.set_page` 就是）。普通函数返回 coroutine 的事件处理器 /
+  effect setup 会被 await —— 这是兜底，显式 `async def` 更好读。
+- **文字与控件级**：`Text(spans=[...], overflow=TextOverflow.ELLIPSIS)` 在
+  `max_lines` 处正常收省略号；控件级 `theme` / `theme_mode` 改动立即生效；
+  动画属性 `False` 表示关闭；`on_size_change` 同帧多次布局只报最终尺寸。
+- **嵌入与链接安全**：`FletApp.storage_prefix` 给每个嵌入式应用独立的
+  SharedPreferences / SecureStorage 空间（`""` 才与宿主共享）；Web 上
+  `javascript:` / `blob:` / `filesystem:` 不能从 `UrlLauncher.launch_url()` /
+  `open_window()`、控件 `url` 或 `Markdown` 链接触发（前导空白伪装也识破），
+  `open_window()` 标题以 `_` 开头不再当浏览器 target。外链只放 `http(s:)`。
+- **frozen 边界没松**：树仍然只在构建期定，运行期只能改属性（见 `frozen` 条款）。
+
 想确认环境真的在 1.2.0 上，跑 `python scripts/_flet_compat_logic.py`：它实测
 `ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`、
-DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size` 和 1.1.x
-已有的 observable / 省略号 / 按需行构建契约。""",
+DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size`，以及第十节
+那些“一直成立”的行为事实。""",
     },
     {
         "topic": "layout",

@@ -318,6 +318,7 @@ check("禁用开关滑块悬停层交还主题", switch_disabled.hover_color, No
 check("禁用开关滑块叠加层交还主题", switch_disabled.overlay_color, None)
 
 segment = SegmentedButton(options=["A"], selected=["A"])
+check("分段按钮 selected 归一成集合", segment.selected, {"A"})
 check("禁用分段按钮文字", segment.style.color[ft.ControlState.DISABLED], disabled_fg)
 check("禁用分段按钮填充", segment.style.bgcolor[ft.ControlState.DISABLED], disabled_bg)
 check(

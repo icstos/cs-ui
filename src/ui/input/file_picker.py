@@ -21,7 +21,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,7 +41,6 @@ __all__ = [
     "FilePicker",
     "FileSaver",
     "get_human_file_size",
-    "get_size",
 ]
 
 _log = logging.getLogger(__name__)
@@ -74,10 +72,6 @@ def _choose_button(
     直接写 ``Button(...)``，并把意图留在注释里——而不是给三个选择器各开一个口子。
     """
     return Button(label, icon=icon, plain=True, on_click=on_click)
-
-
-def get_size(file_path: str | Path) -> float:
-    return round(os.stat(file_path).st_size, 2)
 
 
 def get_human_file_size(file_size: float) -> str:

@@ -256,7 +256,7 @@ class PanelField:
         """折叠态输入框 = 内容 + 可选 × + 尾图标，整体可点。
 
         关键在 ``text_field`` 的 ``ignore_pointers``：收起时必须让输入框不吃
-        指针事件，否则外层 ``GestureDetector`` 永远收不到点击（flet 1.0 实测）。
+        指针事件，否则外层 ``GestureDetector`` 永远收不到点击（真机实测）。
         ``fill=True`` 时取消固定宽度，由父容器拉伸铺满（compact 档用）。
         """
         controls: list[ft.Control] = [ft.Container(expand=True, content=text_field)]

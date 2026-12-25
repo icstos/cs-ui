@@ -40,7 +40,7 @@
     强制走流内展开。判定见 :func:`ui.core.float_layer.overlay_usable`。
 
 .. note::
-    ``TextField`` 在 flet 1.0.0 里会吞掉所有指针事件 —— 真机实测外层
+    ``TextField`` 在 flet 里会吞掉所有指针事件 —— 真机实测外层
     ``GestureDetector`` 完全收不到点击。因此面板**未展开**时把输入框置为
     ``ignore_pointers``，让整框的点击都归外层；**展开后**再恢复响应，这样点框内
     文字就能落光标、直接键盘输入。

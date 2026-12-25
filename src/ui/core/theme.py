@@ -101,7 +101,7 @@ def _norm_mode(mode: str | None) -> str:
 def _norm_surfaces(name: str | None) -> str:
     """把表面策略归一到 ``neutral`` / ``tonal``（非法值退回中性）。
 
-    与 :func:`_norm_mode` 同理：写错一个枚举名不该让整页起不来，退回 1.1 的
+    与 :func:`_norm_mode` 同理：写错一个枚举名不该让整页起不来，退回中性表面的
     默认观感即可。
     """
     s = str(name if name is not None else "").strip().lower()
@@ -121,7 +121,7 @@ class ThemeState:
 
     mode: str = "system"
     primary: str = PRIMARY_SEEDS["blue"]  # 品牌色（palette 由它算出整套色板）
-    #: 表面策略：``neutral``（Flet 1.1 默认）/ ``tonal``（旧的着色表面）。
+    #: 表面策略：``neutral``（flet 默认）/ ``tonal``（着色表面）。
     #: 放在状态里而不是写成常量，是因为"换一种表面"和"换主色"是同一类决定 ——
     #: 都由主题运行时统一下发，组件不需要知道。
     surfaces: str = "neutral"
@@ -156,8 +156,8 @@ class ThemeState:
     def set_surfaces(self, name: str) -> None:
         """切换表面策略（``neutral`` / ``tonal``）。
 
-        中性表面是 Flet 1.1 的默认：容器是纯中性灰，主色只出现在强调色上。
-        旧项目若依赖"淡主色底的容器"，把这里设成 ``tonal`` 即可整体回退，
+        中性表面是 flet 的默认：容器是纯中性灰，主色只出现在强调色上。
+        需要"淡主色底的容器"时，把这里设成 ``tonal`` 即可整体切过去，
         不用改任何组件。
         """
         self.surfaces = _norm_surfaces(name)
@@ -301,7 +301,7 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
     滚动条与路由动画按**桌面端**调过：Windows 上 4px 细滚动条、隐藏轨道
     （只在滚动时出现），路由切换不做横向滑动（桌面端该做的是淡入）。
 
-    输入类控件的统一外观也在这里（Flet 1.1 的 ``input_decoration_theme`` /
+    输入类控件的统一外观也在这里（``input_decoration_theme`` /
     ``text_field_theme``）：**组件自己传的优先，没传的落在这里**。放在主题层
     而不是每个组件里复制一遍，是因为"输入框长什么样"是全局决定 —— 改一次
     全框架一致，也不会出现某个页面忘了写 ``border`` 就退回 Material 默认。
@@ -331,7 +331,7 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
         # 桌面端用鼠标点，不需要 Material 给每个可点元素强塞 48px 命中区 ——
         # 那会让 32 高的行、图标按钮、紧凑工具栏全部虚胖。
         material_tap_target_size=ft.MaterialTapTargetSize.SHRINK_WRAP,
-        # ---- 下面这一组是 flet 1.1 里"散装"的颜色字段 -------------------
+        # ---- 下面这一组是 flet 里"散装"的颜色字段 -----------------------
         # 它们不属于 ColorScheme，但 Flutter 里确实在用：canvas 是页面底色、
         # divider 是内置分隔线、hint 是占位符、disabled 是禁用文字。不给的话
         # 它们各自取 Flutter 的默认值 —— 于是框架的画布和内置控件的底色不是

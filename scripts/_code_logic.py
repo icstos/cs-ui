@@ -44,7 +44,7 @@ from ui.input.code import (  # noqa: E402
     CODE_PALETTE_DARK,
     _build_header,
     _copy_icon,
-    _key_matches,
+    _key_down_state,
 )
 
 _fails: list[str] = []
@@ -322,11 +322,19 @@ check(
 )
 
 # ---------------------------------------------------------------------------
-section("键盘：键名走 ft.KeyboardKey 枚举（1.2）")
-check("Escape 与枚举等值", _key_matches("Escape", ft.KeyboardKey.ESCAPE), True)
-check("旧客户端的小写键名仍识别", _key_matches("escape", ft.KeyboardKey.ESCAPE), True)
-check("Tab 与枚举等值", _key_matches("Tab", ft.KeyboardKey.TAB), True)
-check("不是同一个键不误判", _key_matches("Enter", ft.KeyboardKey.ESCAPE), False)
+section("键盘：修饰键识别走 ft.KeyboardKey 枚举（1.2）")
+
+
+class _Key:
+    def __init__(self, key: object) -> None:
+        self.key = key
+
+
+check("左 Shift 识别为 shift", _key_down_state(_Key(ft.KeyboardKey.SHIFT_LEFT)), (True, False))
+check("右 Control 识别为 ctrl", _key_down_state(_Key(ft.KeyboardKey.CONTROL_RIGHT)), (False, True))
+check("键名与枚举的字符串值相等（客户端串也可比）", _key_down_state(_Key("Shift")), (True, False))
+check("不是修饰键返回 None", _key_down_state(_Key(ft.KeyboardKey.ESCAPE)), None)
+check("普通字符键返回 None", _key_down_state(_Key("Ü")), None)
 
 # ---------------------------------------------------------------------------
 if _fails:

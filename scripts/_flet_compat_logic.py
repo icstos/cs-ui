@@ -90,7 +90,7 @@ check("图标可按名字索引", ft.Icons["HOME"], ft.Icons.HOME)
 check("图标名可查询", "HOME" in ft.Icons, True)
 
 print()
-print("=== 1.1.4 嵌入式隔离 ===")
+print("=== 嵌入式隔离：storage_prefix ===")
 check(
     "FletApp 支持 storage_prefix",
     ft.FletApp(storage_prefix="app").storage_prefix,

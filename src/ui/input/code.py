@@ -179,7 +179,6 @@ _GAP_SM = 4.0
 _GAP_MD = 6.0
 _GAP_LG = 8.0
 _EDIT_MIN_WIDTH = 420.0
-_PLAIN_SIMPLE_EDIT_LINES = 80
 # 折叠柄列宽：14px 方向盘 + 两侧各 1px，与正文行盒同高居中。
 _FOLD_W = 16.0
 # 短代码块的最小高度：空内容时不能塌成一条线。
@@ -199,13 +198,31 @@ def _is_dark() -> bool:
     return page is not None and page.theme_mode == ft.ThemeMode.DARK
 
 
-def _key_matches(key: str, expected: ft.KeyboardKey) -> bool:
-    """键盘事件键名与 ``ft.KeyboardKey`` 枚举是否指同一个键。
+def _key_down_state(e: ft.KeyboardEvent) -> tuple[bool, bool] | None:
+    """按下的是哪个修饰键：返回 ``(shift, ctrl)``；不是修饰键返回 ``None``。
 
-    flet 1.2 新增了 ``KeyboardKey`` 枚举（如 ``KeyboardKey.ESCAPE`` 就是
-    ``"Escape"``）；这里同时接受大小写差异，兼容旧客户端上报的小写键名。
+    键名统一走 ``ft.KeyboardKey`` 枚举（flet 1.2 起事件里的键就是这个枚举，
+    它与自己的字符串值相等）；没收录的键是普通字符串，这里也不关心。
     """
-    return key.lower() == str(expected).lower()
+    key = e.key
+    if key in _SHIFT_KEYS:
+        return True, False
+    if key in _CTRL_KEYS:
+        return False, True
+    return None
+
+
+#: 左右两个修饰键各是一枚枚举成员，再加无方向的那一枚（键盘事件可以是任意一个）。
+_SHIFT_KEYS: frozenset[ft.KeyboardKey] = frozenset(
+    {ft.KeyboardKey.SHIFT, ft.KeyboardKey.SHIFT_LEFT, ft.KeyboardKey.SHIFT_RIGHT}
+)
+_CTRL_KEYS: frozenset[ft.KeyboardKey] = frozenset(
+    {
+        ft.KeyboardKey.CONTROL,
+        ft.KeyboardKey.CONTROL_LEFT,
+        ft.KeyboardKey.CONTROL_RIGHT,
+    }
+)
 
 
 # 语法高亮的唯一真源：语义类别 → 颜色（亮 / 暗各一套）。
@@ -261,16 +278,6 @@ def _only_border(**sides: ft.BorderSide | None) -> ft.Border:
     """只画指定的边；未指定的填 ``BorderSide.none``，不改变盒子宽度。"""
     keys = ("left", "top", "right", "bottom")
     return ft.Border(**{k: sides.get(k) or ft.BorderSide.none() for k in keys})
-
-
-def uses_simple_edit(is_plain_doc: bool, line_count: int) -> bool:
-    """整篇纯文本大文件在编辑态是否改用「单层可见编辑框」。
-
-    叠层每次击键都要逐行重建高亮（约 0.8ms/行），1000 行就是 ~0.8s/键。
-    超过阈值后让 Flutter 自己排版可见文字，击键成本与行数无关；代价是
-    编辑期间没有语法高亮与行号，退出编辑立即恢复。
-    """
-    return bool(is_plain_doc) and line_count > _PLAIN_SIMPLE_EDIT_LINES
 
 
 # ---------------------------------------------------------------------------
@@ -1246,30 +1253,25 @@ def CodeEditor(
         return text, caret[0], caret[1]
 
     def _on_edit_key_down(e: ft.KeyboardEvent) -> None:
-        key = (getattr(e, "key", "") or "").lower()
-        if key.startswith("shift"):
-            shift_ref.current = True
+        modifier = _key_down_state(e)
+        if modifier is not None:
+            shift_ref.current, ctrl_ref.current = modifier
             return
-        if key.startswith("control"):
-            ctrl_ref.current = True
-            return
-        if _key_matches(key, ft.KeyboardKey.ESCAPE):
+        if e.key == ft.KeyboardKey.ESCAPE:
             if is_editing:
                 _exit_edit()
             return
-        if (
-            not _key_matches(key, ft.KeyboardKey.TAB)
-            or ctrl_ref.current
-            or not is_editing
-        ):
+        if e.key != ft.KeyboardKey.TAB or ctrl_ref.current or not is_editing:
             return
         _apply_indent_edit(-1 if shift_ref.current else 1)
 
     def _on_edit_key_up(e: ft.KeyboardEvent) -> None:
-        key = (getattr(e, "key", "") or "").lower()
-        if key.startswith("shift"):
+        modifier = _key_down_state(e)
+        if modifier is None:
+            return
+        if modifier[0]:
             shift_ref.current = False
-        elif key.startswith("control"):
+        else:
             ctrl_ref.current = False
 
     def _apply_indent_edit(direction: int) -> None:

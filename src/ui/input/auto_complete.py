@@ -627,7 +627,6 @@ SPEC = Spec(
         ),
     ],
     tags=("自动完成", "输入提示", "联想输入", "补全", "autocomplete", "suggest"),
-    since="1.1.4",
 )
 
 

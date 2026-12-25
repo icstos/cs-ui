@@ -50,8 +50,8 @@ class SegmentedButton(ft.SegmentedButton):
     Args:
         options: 简写选项，字符串的值与文案相同。
         segments: 完整选项，需要图标或「值 ≠ 文案」时用它。
-        selected: 已选中的 value 集合；单选时只放一个。传列表也兼容，
-            但客户端回写后一定是 ``set[str]``。
+        selected: 已选中的 value 集合（``set[str]``）；单选时只放一个。
+            传列表 / 元组也收，但总是归一成集合存着。
         allow_multiple_selection: 是否允许多选，默认 False（互斥）。
         allow_empty_selection: 是否允许一个都不选，默认 True。
         disabled: 禁用：整组降灰、不响应点击，``selected`` 仍可读。
@@ -77,6 +77,10 @@ class SegmentedButton(ft.SegmentedButton):
             ]
         if not self.segments:
             raise ValueError("SegmentedButton 需要 options 或 segments 至少一项")
+
+        # selected 是集合：初始化时归一一次，之后不管客户端回写还是自己改都是 set
+        if not isinstance(self.selected, set):
+            self.selected = set(self.selected)
 
         # allow_empty_selection=False 时 selected 不能为空，否则 flet 校验直接报错
         if not self.allow_empty_selection and not self.selected:
@@ -124,16 +128,10 @@ class SegmentedButton(ft.SegmentedButton):
 
 
 def _picked(e: ft.ControlEvent) -> list[str]:
-    """取选中值，统一成列表：``e.data`` 优先，拿不到再读控件自己的 ``selected``。
-
-    两个来源都试一次，是因为 ``e.data`` 是客户端发来的列表、``selected`` 是
-    ``set[str]``；只认其中一个，升级后就会出现「点了没反应」。
-    """
-    data = e.data
-    if isinstance(data, (list, tuple, set, frozenset)):
-        return [str(item) for item in data]
-    selected = getattr(e.control, "selected", None)
-    return [str(item) for item in (selected or ())]
+    """取选中值，统一成列表：优先用事件载荷 ``e.data``（选中值列表），
+    拿不到时退到控件自己的 ``selected``（集合）。"""
+    values = e.data or getattr(e.control, "selected", None) or ()
+    return [str(item) for item in values]
 
 
 @ft.component
@@ -321,7 +319,7 @@ SPEC = Spec(
             "selected",
             "set[str]",
             "set()",
-            "已选中的 value 集合；单选时只放一个，传列表创建也兼容",
+            "已选中的 value 集合；单选时只放一个；传列表也在 init 里归一成集合",
         ),
         Api(
             "allow_multiple_selection",
@@ -366,9 +364,9 @@ SPEC = Spec(
             "组件会在 init 里自动补第一段；自己改 selected 时别把它清空。"
         ),
         info(
-            "flet 1.2 起 selected 是 set[str]：用列表创建仍兼容，但用户点过之后不能按"
-            "下标读，单选取 next(iter(selected), None)，多选要顺序就 sorted(selected)；"
-            "回调里统一读 e.data 更省心。"
+            "flet 1.2 起 selected 就是 set[str]（不能按下标取）：单选取"
+            " next(iter(selected), None)，多选要顺序就 sorted(selected)；回调载荷"
+            " e.data 仍是选中值列表。"
         ),
     ],
     tags=("分段", "segmented", "切换", "互斥", "表单"),

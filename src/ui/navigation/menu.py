@@ -391,7 +391,7 @@ def scroll_key(key: str) -> ft.ScrollKey:
 
         await column.scroll_to(scroll_key=menu.scroll_key(name), duration=0)
 
-    注意类型：Flet 1.1 的 ``Key`` 是**带类型**的，``ScrollKey`` 与普通字符串
+    注意类型：Flet 的 ``Key`` 是**带类型**的，``ScrollKey`` 与普通字符串
     （隐式 ``ValueKey``）在 Flutter 侧走的是两套查找。传字符串不报错、也不滚动，
     是最难查的一种失效。
     """
@@ -875,7 +875,7 @@ class Menu:
             # 只给**选中那一行**挂滚动锚点：菜单比可视区高时，外层可以用
             # ``Column.scroll_to(scroll_key=menu.scroll_key(...))`` 把"我在哪"
             # 滚进视野。只标一行，同页出现多个菜单也不会互相抢。
-            # 必须是 ``ft.ScrollKey`` 而不是普通字符串 —— Key 在 Flet 1.1 里带类型，
+            # 必须是 ``ft.ScrollKey`` 而不是普通字符串 —— Key 在 Flet 里带类型，
             # 字符串会被当成普通 ValueKey，``scroll_to`` 收到后不报错、也不滚动。
             key=scroll_key(item.key) if selected else None,
             on_click=None if item.disabled else self._click,
@@ -1040,13 +1040,13 @@ def _row_view(
 ) -> ft.Control:
     """菜单行 = 一个独立组件，悬停状态挂在它自己身上。
 
-    这是"悬停不要重绘整棵菜单"的唯一干净做法。flet 1.1 里组件重绘的粒度是
+    这是"悬停不要重绘整棵菜单"的唯一干净做法。flet 里组件重绘的粒度是
     **组件**：状态放在 ``Menu`` 上，改一次就要重建上百行；拆到行上，hover 只让
     **这一行**重绘（实测 ``_row`` 的调用次数从 94 次降到 1 次）。
 
     为什么不用"就地改颜色 + update()"这条更省的路
     ------------------------------------------------
-    已挂载的控件在 flet 1.1 里是**冻结**的（``_frozen``），改属性或调 ``update()``
+    已挂载的控件在 flet 里是**冻结**的（``_frozen``），改属性或调 ``update()``
     都会抛 ``Frozen controls cannot be updated``。冻结是框架刻意的设计：渲染后的
     控件树不可变，改 UI 的正确入口是重绘组件。硬解冻等于和框架对着干，跨版本
     必然出问题 —— 所以这里走"缩小重绘范围"，而不是"绕过冻结"。

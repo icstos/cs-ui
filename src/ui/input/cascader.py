@@ -19,9 +19,8 @@
     见 :func:`ui.core.float_layer.overlay_usable`）。
 
 .. note::
-    不做键盘导航，原因与 :class:`~ui.display.tree.Tree` 相同：flet 1.0 的
-    ``KeyboardListener`` 在重绘后会把焦点交给兄弟节点，没有稳定的控件级
-    按键钩子。
+    不做键盘导航，原因与 :class:`~ui.display.tree.Tree` 相同：``KeyboardListener``
+    在重绘后会把焦点交给兄弟节点，没有稳定的控件级按键钩子。
 
 用法::
 
@@ -1326,7 +1325,7 @@ SPEC = Spec(
             "按 ``is not None`` 判断会让 × 一直挂着。"
         ),
         warn(
-            "不做键盘导航：flet 1.0 的 KeyboardListener 在重绘后会把焦点交给兄弟节点，"
+            "不做键盘导航：KeyboardListener 在重绘后会把焦点交给兄弟节点，"
             "没有稳定的控件级按键钩子。"
         ),
     ],

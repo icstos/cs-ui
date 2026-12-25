@@ -1,6 +1,6 @@
 """标签页 (Tabs) —— TabBar 管标签，TabBarView 管内容。
 
-flet 1.1 把「标签」和「内容」拆成了两个控件，``Tabs`` 只负责把它们绑在同一个
+flet 把「标签」和「内容」拆成了两个控件，``Tabs`` 只负责把它们绑在同一个
 选中索引上：``content`` 里放一个 Column，上面 TabBar、下面 TabBarView，两边按
 **下标**对齐，条数由 ``length`` 给出。本模块保留同名的轻包装，只做两件事：
 
@@ -19,8 +19,8 @@ flet 1.1 把「标签」和「内容」拆成了两个控件，``Tabs`` 只负�
     )
 
 .. note::
-    内容不挂在 ``Tab`` 上 —— Material 的 Tab 只是一个标签。``Tab.content`` 只为
-    旧代码保留、不会渲染；内容请放进 ``TabBarView.controls``，与标签按下标一一对应。
+    内容不挂在 ``Tab`` 上 —— Material 的 Tab 只是一个标签，``Tab.content`` 不会被
+    渲染；内容请放进 ``TabBarView.controls``，与标签按下标一一对应。
 """
 
 from __future__ import annotations
@@ -252,7 +252,7 @@ SPEC = Spec(
     summary="同一块区域里并列几组内容，一次只看一组。",
     definition=(
         "页签把几组平级的内容叠在同一处，用一排标签决定看哪一组。它不换路由、不重取数据，"
-        "所以适合「同一份对象的几个视角」：概览与明细、设置与日志。flet 1.1 把标签栏与"
+        "所以适合「同一份对象的几个视角」：概览与明细、设置与日志。flet 把标签栏与"
         "内容区拆成两个控件，Tabs 只负责把两者的选中下标绑在一起 —— 标签和内容按下标对齐。"
     ),
     anatomy=[
@@ -348,11 +348,11 @@ SPEC = Spec(
             "卡片里请按内容传 120 / 200 这类具体值，否则会把整页撑高。"
         ),
         warn(
-            "内容不在 Tab 上：Tab.content 只是为旧代码留着，flet 1.1 不会渲染它。"
-            "内容放 TabBarView.controls，与标签按下标对齐。"
+            "内容不在 Tab 上：Tab.content 不会被渲染。内容放进 TabBarView.controls，"
+            "与标签按下标对齐。"
         ),
         info(
-            "配色从 Tabs 挪到了 TabBar：flet 1.1 的 Tabs 只是 TabController，"
+            "配色从 Tabs 挪到了 TabBar：flet 的 Tabs 只是 TabController，"
             "没有 label_color 这类属性，挂在它上面的同名参数不会传到 Flutter。"
             "现在默认值走 PRIMARY / ON_SURFACE_VARIANT，明暗与主色自动跟随。"
         ),

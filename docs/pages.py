@@ -161,8 +161,6 @@ def ComponentView(meta: PageMeta) -> ft.Control:
                 icon=ft.Icons.PLAY_CIRCLE_OUTLINE,
             )
         )
-    if spec.since:
-        badges.append(kit.badge(f"v{spec.since}", tone="neutral"))
 
     body: list[ft.Control] = [
         ft.Column(

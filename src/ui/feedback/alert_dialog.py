@@ -391,13 +391,11 @@ def _form() -> ft.Control:
                             label="工作邮箱",
                             hint_text="name@company.com",
                             prefix_icon=ft.Icons.MAIL_OUTLINE,
-                            border_radius=RADIUS["md"],
                         ),
                         ft.TextField(
                             label="显示名称",
                             hint_text="例如：林默",
                             prefix_icon=ft.Icons.PERSON_OUTLINE,
-                            border_radius=RADIUS["md"],
                         ),
                     ],
                 ),

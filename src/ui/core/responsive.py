@@ -298,10 +298,10 @@ def use_compact() -> bool:
     ``use_responsive().is_compact`` 的语义糖：表单类组件只需要回答「窄屏吗」，
     在 ``ui()`` 开头调用一次即可，跨档时组件自动重绘到新布局。
 
-    优先走 flet 1.2 的 ``ft.use_page_size(select)``：按组件订阅页面宽度、只在
-    跨过边界时重渲染，不占用 ``page.on_resize`` 这个单槽位，因此**不依赖
-    ``apply_responsive(page)`` 也能响应窗口档位变化**。尚未挂到页面上的环境
-    （单元测试 / 无头构建）里退回全局 :func:`use_responsive`，行为与旧版一致。
+    走 ``ft.use_page_size(select)``：按组件订阅页面宽度、只在跨过边界时重渲染，
+    不占用 ``page.on_resize`` 这个单槽位，因此**不依赖 ``apply_responsive(page)``
+    也能响应窗口档位变化**。尚未挂到页面上的环境（单元测试 / 无头构建）里退回
+    全局 :func:`use_responsive`，与走全局状态时一致。
     """
     try:
         page = ft.context.page
