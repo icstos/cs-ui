@@ -28,6 +28,7 @@ from ui.chart._data import (
     chart_palette,
     DataInput,
     Series,
+    grid_lines,
     parse_data,
     resolve_colors,
     resolve_x_labels,
@@ -212,8 +213,8 @@ class LineChart(ftc.LineChart):
                 show_min=False,
                 show_max=False,
             ),
-            horizontal_grid_lines=self._build_grid_lines(show_grid),
-            vertical_grid_lines=self._build_grid_lines(show_grid),
+            horizontal_grid_lines=grid_lines(show_grid),
+            vertical_grid_lines=grid_lines(show_grid),
             tooltip=self._build_tooltip(tooltip),
             min_x=None,
             max_x=None,
@@ -247,20 +248,6 @@ class LineChart(ftc.LineChart):
             )
             for x_val, y_val in points
         ]
-
-    @staticmethod
-    def _build_grid_lines(show_grid: bool) -> ftc.ChartGridLines | None:
-        """用 ``OUTLINE_VARIANT`` 而不是固定灰：写死的 ``GREY_700`` 在深色主题的
-        深底上几乎看不见，而角色色由 Flutter 按当前色板解析。
-        """
-        return (
-            ftc.ChartGridLines(
-                color=ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE_VARIANT),
-                width=1,
-            )
-            if show_grid
-            else None
-        )
 
     @staticmethod
     def _build_tooltip(tooltip: bool) -> ftc.LineChartTooltip | None:

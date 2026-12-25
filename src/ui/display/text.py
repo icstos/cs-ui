@@ -6,8 +6,8 @@
 * :class:`Quote` 给一段话划出边界，:class:`Link` 让文字可点；
 * :class:`Markdown` 负责「来自别处」的文档文本。
 
-代码展示（``Code`` / ``Json`` / ``CodeEditor`` / ``CodeView``）已拆到独立项目
-``cs-code``：它们需要 ``flet-code-editor`` 内核，本模块只用 flet 本身。
+代码展示（``Code`` / ``Json`` / ``CodeEditor`` / ``CodeView``）在
+:mod:`ui.input.code`：它们需要行号、语法高亮与编辑器内核，本模块只管显示文字。
 
 颜色与字号全部走 :mod:`ui.core.tokens` 和 ``ft.Colors`` 的角色色，明暗主题与
 主色切换时不需要改一行组件代码。

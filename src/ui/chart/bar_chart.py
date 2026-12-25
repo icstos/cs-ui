@@ -30,6 +30,7 @@ from ui.chart._data import (
     DataInput,
     Series,
     format_value,
+    grid_lines,
     parse_data,
     resolve_colors,
     resolve_x_labels,
@@ -184,14 +185,7 @@ class BarChart(ftc.BarChart):
                 show_min=False,
                 show_max=False,
             ),
-            horizontal_grid_lines=(
-                ftc.ChartGridLines(
-                    color=ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE_VARIANT),
-                    width=1,
-                )
-                if show_grid
-                else None
-            ),
+            horizontal_grid_lines=grid_lines(show_grid),
             tooltip=ftc.BarChartTooltip(**tooltip_style()) if tooltip else None,
             **kwargs,
         )

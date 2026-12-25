@@ -29,6 +29,7 @@ import flet as ft
 from ui.core.constants import DEFAULT_FORM_HEIGHT
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.input.button import Button
 from ui.core.styles import outline_input
 from ui.core.tokens import (
@@ -150,13 +151,6 @@ def field_label(
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[_required_mark(), label],
     )
-
-
-def _is_true(payload: object) -> bool:
-    """把 hover / toggle 事件载荷归一成布尔（可能是 ``True``，也可能是 ``"true"``）。"""
-    if isinstance(payload, bool):
-        return payload
-    return str(payload).strip().lower() in {"true", "1", "yes"}
 
 
 @ft.observable
@@ -352,7 +346,7 @@ class Input(Label):
                 # e.data 是 "true"/"false" 字符串，直接塞进 state 会让"离开"也被当成 True
                 on_hover=None
                 if self.disabled
-                else lambda e: set_is_pick(_is_true(e.data)),
+                else lambda e: set_is_pick(truthy(e.data)),
                 border_radius=ft.BorderRadius(
                     top_left=BORDER_RADIUS,
                     top_right=0,

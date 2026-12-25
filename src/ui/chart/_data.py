@@ -20,6 +20,7 @@ from collections.abc import Sequence
 from typing import cast
 
 import flet as ft
+import flet_charts as ftc
 
 from ui.core.color import categorical
 from ui.core.theme import current_mode, theme_state
@@ -61,6 +62,16 @@ def tooltip_style() -> dict[str, object]:
         "fit_inside_horizontally": True,
         "fit_inside_vertically": True,
     }
+
+
+def grid_lines(show_grid: bool) -> ftc.ChartGridLines | None:
+    """四个图表共用的网格线：走 ``OUTLINE_VARIANT`` 角色色，写死的灰在深色主题下看不见。"""
+    if not show_grid:
+        return None
+    return ftc.ChartGridLines(
+        color=ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE_VARIANT),
+        width=1,
+    )
 
 
 def chart_palette(count: int = SERIES_MAX, mode: str | None = None) -> list[str]:

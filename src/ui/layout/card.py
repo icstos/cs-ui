@@ -22,6 +22,7 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.constants import StyleType
 from ui.input.button import Button
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE
@@ -177,7 +178,7 @@ def _wall() -> ft.Control:
         lit = hovered == key
 
         def on_hover(e: ft.ControlEvent, k: str = key) -> None:
-            set_hovered(k if str(e.data).strip().lower() == "true" else "")
+            set_hovered(k if truthy(e.data) else "")
 
         def on_click(_e: ft.ControlEvent, k: str = key) -> None:
             set_picked("" if active else k)

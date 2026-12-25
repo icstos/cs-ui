@@ -38,6 +38,7 @@ from math import ceil
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
+from ui.core.events import truthy
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     DURATION,
@@ -66,13 +67,6 @@ EMPTY = ft.Colors.ON_SURFACE_VARIANT
 DIMMED = disabled_layer()
 
 MUTED = ft.Colors.ON_SURFACE_VARIANT
-
-
-def _is_true(payload: object) -> bool:
-    """hover 载荷归一：可能是 ``True``，也可能是 ``"true"`` 字符串。"""
-    if isinstance(payload, bool):
-        return payload
-    return str(payload).strip().lower() == "true"
 
 
 def _normalize(value: float | None, count: int, step: float) -> float | None:
@@ -239,7 +233,7 @@ class Rating(ft.Row):
             return
         index = int(e.control.data)
         current = self.preview if self.preview is not None else self._local_preview
-        entering = _is_true(e.data)
+        entering = truthy(e.data)
         if entering:
             wanted: float | None = index + 1.0
             preview_changed = True

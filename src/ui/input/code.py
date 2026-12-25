@@ -183,9 +183,8 @@ _EDIT_MIN_WIDTH = 420.0
 _FOLD_W = 16.0
 # 短代码块的最小高度：空内容时不能塌成一条线。
 _MIN_CODE_HEIGHT = 44
-_MIN_EDITOR_HEIGHT = 140
 
-# 语言/主题枚举与文档标签共用一份数据（cs-code 的四份 Spec 搬过来后不重复维护）。
+# 语言 / 主题枚举与文档标签共用一份数据。
 _LANGUAGE_LABELS = dict(COMMON_LANGUAGES)
 
 
@@ -1732,10 +1731,9 @@ def CodeView(
 
 
 # ---------------------------------------------------------------------------
-# 文档：四份 Spec 与可复算示例（cs-code 的四份说明搬到这里，不再有第二副本）
+# 文档：四份 Spec 与可复算示例
 # ---------------------------------------------------------------------------
 _PY = "def offset(page: int, size: int = 20) -> int:\n    return (page - 1) * size\n"
-_SQL = "SELECT id, name FROM users WHERE tenant_id = 'acme' ORDER BY id;"
 # 文档示例的 JSON：一行一个成员，库里那个数组（第 5 行）默认收起。
 _JSON_TEXT = (
     '{\n  "id": "evt_8f2c01",\n  "type": "order.created",\n  "amount": 1280.5,'

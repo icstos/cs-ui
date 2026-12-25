@@ -663,18 +663,6 @@ class DateInput(CalendarPanel, Label):
         if close:
             self.close()
 
-    def _emit(self) -> None:
-        """广播变化。
-
-        ``on_change`` **按值变化去重**：同一个值只回调一次 —— 重复点已选中的
-        那一天、键入与当前值相同的文本都不会重复触发外部回调。
-        """
-        if self.value != self._emitted:
-            self._emitted = self.value
-            if self.on_change:
-                self.on_change(self.value)
-        self.notify()  # type: ignore[attr-defined]
-
     # ------------------------------------------------------------------
     # UI
     # ------------------------------------------------------------------
@@ -764,7 +752,7 @@ class DateInput(CalendarPanel, Label):
             ignore_pointers=self.disabled or not self.is_open or not editable,
             on_change=None if not editable else self._on_text_change,
             on_submit=None if not editable else self._on_text_submit,
-            on_blur=None if not editable else self._on_text_blur,
+            on_blur=None if not editable else self._discard_text_input,
         )
 
     def _parse(self, text: str | None) -> datetime.date | None:
@@ -807,10 +795,6 @@ class DateInput(CalendarPanel, Label):
             return
         self._invalid = True
         self.notify()  # type: ignore[attr-defined]
-
-    def _on_text_blur(self, e: ft.ControlEvent) -> None:
-        """失焦即放弃未提交的键入，并清除非法状态。"""
-        self._discard_text_input()
 
     # ---- 面板 ----
 

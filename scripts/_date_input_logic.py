@@ -10,7 +10,6 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from ui.input.calendar_panel import _get_days_in_month  # noqa: E402
 from ui.input.date_input import DateInput, _parse_date  # noqa: E402
 
 ok = True
@@ -41,13 +40,6 @@ for text, want in [
 ]:
     check(f"parse {text!r}", _parse_date(text), want)
 
-print("\n== _get_days_in_month ==")
-check("2024-02 闰年", _get_days_in_month(2024, 2), 29)
-check("2026-02 平年", _get_days_in_month(2026, 2), 28)
-check("1900-02 整百非闰", _get_days_in_month(1900, 2), 28)
-check("2000-02 整400闰", _get_days_in_month(2000, 2), 29)
-check("2026-04", _get_days_in_month(2026, 4), 30)
-
 print("\n== 键入流程 ==")
 d = DateInput(value=datetime.date(2026, 9, 26))
 d._on_text_change(SimpleNamespace(data="2026-10-01"))
@@ -71,7 +63,7 @@ check("非法回车 → 原文清空（还原格式化值）", d.display_text, "
 
 d._on_text_change(SimpleNamespace(data="2026/11/2"))
 check("再次编辑清掉标红", d._invalid, False)
-d._on_text_blur(SimpleNamespace(data=None))
+d._discard_text_input(SimpleNamespace(data=None))
 check("失焦 → 放弃未提交内容", (d._text, d.value), (None, datetime.date(2026, 11, 2)))
 
 print("\n== 范围约束 ==")

@@ -55,6 +55,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.tokens import (
     DURATION,
     FONT_SIZE,
@@ -450,8 +451,7 @@ class Expander(ft.Container):
         callback = self.on_change
         if callback is None:
             return
-        data = e.data
-        expanded = data if isinstance(data, bool) else str(data).lower() == "true"
+        expanded = truthy(e.data)
         callback(expanded)
 
 

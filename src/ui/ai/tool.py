@@ -37,6 +37,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.fonts import monospace_family, monospace_font_fallback
 from ui.core.tokens import (
     DURATION,
@@ -379,7 +380,7 @@ def Tool(
             set_override(target)
 
     def _hover(event: ft.Event[ft.Container]) -> None:
-        entering = str(getattr(event, "data", "")).lower() == "true"
+        entering = truthy(getattr(event, "data", None))
         if entering != hovered:
             set_hovered(entering)
 

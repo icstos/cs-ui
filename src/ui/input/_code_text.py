@@ -294,9 +294,6 @@ class CodeTheme(StrEnum):
 
     LIGHT = "light"
     DARK = "dark"
-    # cs-code 的枚举名保持可用，迁移时不必改调用点。
-    ATOM_ONE_LIGHT = "light"
-    ATOM_ONE_DARK = "dark"
 
 
 @dataclass(frozen=True, slots=True)

@@ -99,7 +99,7 @@ check("空值 display_text", DateTimeInput(value=datetime.datetime(2026, 1, 1)).
 d._on_text_change(SimpleNamespace(data="不是日期时间"))
 d._on_text_submit(SimpleNamespace(data=None))
 check("非法回车标红", d._invalid, True)
-d._on_text_blur(SimpleNamespace(data=None))
+d._discard_text_input(SimpleNamespace(data=None))
 check("失焦清除非法状态", (d._text, d._invalid), (None, False))
 check("失焦不修改已提交值", d.value, datetime.datetime(2026, 9, 26, 9, 30))
 

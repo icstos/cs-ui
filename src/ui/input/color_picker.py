@@ -50,6 +50,7 @@
 
 from __future__ import annotations
 
+import colorsys
 import math
 import re
 from collections.abc import Callable, Sequence
@@ -136,18 +137,6 @@ _HUE_STOPS = (
     "#0000FF",
     "#FF00FF",
     "#FF0000",
-)
-
-#: 六个色相扇区里 ``(r, g, b)`` 各自取 ``(c, x, 0)`` 中的哪一个：
-#: ``0`` = c、``1`` = x、``2`` = 0。索引 = ``int(h // 60) % 6``。
-#: HSV 与 HSL 的扇区划分完全相同，只是 c / x / m 的算法不同，所以共用这张表。
-_HUE_PLAN = (
-    (0, 1, 2),  #   0°~ 60°  红 → 黄   (c, x, 0)
-    (1, 0, 2),  #  60°~120°  黄 → 绿   (x, c, 0)
-    (2, 0, 1),  # 120°~180°  绿 → 青   (0, c, x)
-    (2, 1, 0),  # 180°~240°  青 → 蓝   (0, x, c)
-    (1, 2, 0),  # 240°~300°  蓝 → 品红 (x, 0, c)
-    (0, 2, 1),  # 300°~360°  品红 → 红 (c, 0, x)
 )
 
 #: 数值三件套的记法顺序（点右上角按钮往后走一格，循环）。
@@ -271,64 +260,28 @@ def _opt(value: object, allowed: Sequence[str], fallback: str) -> str:
     return value if value in allowed else fallback  # type: ignore[return-value]
 
 
-def _hue_paint(h: float, c: float, x: float, m: float) -> tuple[int, int, int]:
-    """按色相所在扇区把 ``(c, x, 0)`` 落到 r / g / b 上（HSV 与 HSL 共用）。"""
-    plan = _HUE_PLAN[int((h % 360) // 60) % 6]
-    vals = (c, x, 0.0)
-    return (
-        round((vals[plan[0]] + m) * 255),
-        round((vals[plan[1]] + m) * 255),
-        round((vals[plan[2]] + m) * 255),
-    )
-
-
 def rgb_to_hsv(r: int, g: int, b: int) -> tuple[float, float, float]:
     """``(r, g, b)`` 0~255 → ``(h 0~360, s 0~1, v 0~1)``。"""
-    rf, gf, bf = r / 255, g / 255, b / 255
-    mx, mn = max(rf, gf, bf), min(rf, gf, bf)
-    d = mx - mn
-    if d == 0:
-        h = 0.0
-    elif mx == rf:
-        h = 60 * (((gf - bf) / d) % 6)
-    elif mx == gf:
-        h = 60 * ((bf - rf) / d + 2)
-    else:
-        h = 60 * ((rf - gf) / d + 4)
-    return h % 360, (0.0 if mx == 0 else d / mx), mx
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+    return h * 360, s, v
 
 
 def hsv_to_rgb(h: float, s: float, v: float) -> tuple[int, int, int]:
     """``(h 0~360, s 0~1, v 0~1)`` → ``(r, g, b)`` 0~255。"""
-    c = v * s
-    x = c * (1 - abs((h % 360) / 60 % 2 - 1))
-    return _hue_paint(h, c, x, v - c)
+    r, g, b = colorsys.hsv_to_rgb((h % 360) / 360, s, v)
+    return round(r * 255), round(g * 255), round(b * 255)
 
 
 def rgb_to_hsl(r: int, g: int, b: int) -> tuple[float, float, float]:
     """``(r, g, b)`` 0~255 → ``(h 0~360, s 0~1, l 0~1)``。"""
-    rf, gf, bf = r / 255, g / 255, b / 255
-    mx, mn = max(rf, gf, bf), min(rf, gf, bf)
-    d = mx - mn
-    light = (mx + mn) / 2
-    if d == 0:
-        h = s = 0.0
-    else:
-        s = d / (2 - mx - mn) if light > 0.5 else d / (mx + mn)
-        if mx == rf:
-            h = 60 * (((gf - bf) / d) % 6)
-        elif mx == gf:
-            h = 60 * ((bf - rf) / d + 2)
-        else:
-            h = 60 * ((rf - gf) / d + 4)
-    return h % 360, s, light
+    h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+    return h * 360, s, l
 
 
 def hsl_to_rgb(h: float, s: float, l: float) -> tuple[int, int, int]:
     """``(h 0~360, s 0~1, l 0~1)`` → ``(r, g, b)`` 0~255。"""
-    c = (1 - abs(2 * l - 1)) * s
-    x = c * (1 - abs((h % 360) / 60 % 2 - 1))
-    return _hue_paint(h, c, x, l - c / 2)
+    r, g, b = colorsys.hls_to_rgb((h % 360) / 360, l, s)
+    return round(r * 255), round(g * 255), round(b * 255)
 
 
 def hex6(r: int, g: int, b: int) -> str:

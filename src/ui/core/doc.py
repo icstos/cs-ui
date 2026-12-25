@@ -806,7 +806,7 @@ def plain_code(
     行号用另一个同样式的 Text —— 行高一致，行号天然对齐，节点数恒为 2。
 
     横向滚动交给内层 Row、纵向交给外层 Column；``selectable=True`` 让整段
-    仍可选中复制。没有语法高亮：高亮需要编辑器内核，那是 ``cs-code`` 的事。
+    仍可选中复制。没有语法高亮：高亮需要编辑器内核，那是 :func:`ui.input.code.CodeEditor` 的事。
 
     Args:
         source: 源码文本。

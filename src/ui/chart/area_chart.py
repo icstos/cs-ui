@@ -26,6 +26,7 @@ import flet_charts as ftc
 from ui.chart._data import (
     chart_palette,
     DataInput,
+    grid_lines,
     parse_data,
     resolve_colors,
     resolve_x_labels,
@@ -158,22 +159,10 @@ class AreaChart(ftc.LineChart):
                 show_min=False,
                 show_max=False,
             ),
-            horizontal_grid_lines=self._grid_lines(show_grid),
-            vertical_grid_lines=self._grid_lines(show_grid),
+            horizontal_grid_lines=grid_lines(show_grid),
+            vertical_grid_lines=grid_lines(show_grid),
             tooltip=ftc.LineChartTooltip(**tooltip_style()) if tooltip else None,
             **kwargs,
-        )
-
-    @staticmethod
-    def _grid_lines(show_grid: bool) -> ftc.ChartGridLines | None:
-        """网格线走角色色：写死的灰在深色主题下看不见。"""
-        return (
-            ftc.ChartGridLines(
-                color=ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE_VARIANT),
-                width=1,
-            )
-            if show_grid
-            else None
         )
 
 

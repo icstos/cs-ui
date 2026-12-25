@@ -1,31 +1,20 @@
-"""
-日志器组件: copyed from cs-utils
+"""ui 的全局日志器。
 
-**惰性初始化**：``Logger`` 对象本身在导入时只记下参数，真正的 handler（以及
-"创建日志目录 / 打开文件"这两步 I/O）推迟到**第一条日志**才发生。
+**惰性建链**：``Logger`` 对象在导入时只记下路径与级别，真正的 handler（建日志目录 /
+开文件这两步 I/O）推迟到**第一条日志**才发生。``import ui`` 会顺着组件模块走到
+这里 —— 构造即建目录的话，「装到只读的 site-packages 里」或「冻结成单文件 exe」时
+任何一次 import 都会因为 ``mkdir`` 失败而炸掉，而调用方根本没打算写日志。
 
-这不只是省几毫秒。``import ui`` 会顺着组件模块走到这里 —— 如果构造即建目录，
-那么「装到只读的 site-packages 里」或「冻结成单文件 exe」时，任何一次 import
-都会因为 ``mkdir`` 失败而炸掉，而调用方根本没打算写日志。日志是**旁路能力**，
-它坏了不该拖垮主流程：文件 sink 失败时降级成控制台并警告一次，不留异常。
+日志是**旁路能力**：文件 sink 失败就降级成只走控制台并警告一次，不留异常。
 """
+
+from __future__ import annotations
 
 import logging
-import time
-from enum import Enum
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-
-class LogType(Enum):
-    FILE_SIZE = "filesize"
-    TIMED = "timed"
-
-
-class RunMode(Enum):
-    DEV = "dev"
-    TEST = "test"
-    RELEASE = "release"
-
+__all__ = ["Logger"]
 
 _LOG_FORMAT = (
     "%(asctime)s.%(msecs)03d | %(levelname)s | %(filename)s:%(lineno)d | %(message)s"
@@ -34,109 +23,56 @@ _DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 class Logger:
-    """统一的日志器封装，支持按大小/按时间轮转，以及开发/测试/发布三种运行模式。
-
-    第一次调用 :meth:`debug` / :meth:`info` 等方法时才真正建立 handler；
-    在此之前只有几个字段，构造是常数时间、且不碰磁盘。
-    """
+    """控制台 + 按大小轮转的单文件日志器；首次写日志时才建 handler。"""
 
     def __init__(
         self,
         file: str | Path,
-        name: str = "logger",
-        log_type: LogType = LogType.FILE_SIZE,
-        run_mode: RunMode = RunMode.TEST,
+        name: str = "ui",
+        level: int = logging.INFO,
+        max_bytes: int = 10 * 1024 * 1024,
+        backup_count: int = 10,
     ) -> None:
         self.file = Path(file)
         self.name = name
-        self.log_type = log_type
-        self.run_mode = run_mode
+        self.level = level
+        self.max_bytes = max_bytes
+        self.backup_count = backup_count
         self._logger: logging.Logger | None = None
 
-    # ---- 惰性建链 ----
     @property
     def logger(self) -> logging.Logger:
         """底层 :class:`logging.Logger`（首次访问时完成配置）。"""
         if self._logger is None:
-            self._logger = self._build_logger()
+            self._logger = self._build()
         return self._logger
 
-    def _build_logger(self) -> logging.Logger:
+    def _build(self) -> logging.Logger:
         logger = logging.getLogger(self.name)
         if logger.handlers:
             return logger
-
-        logger.setLevel(self._get_log_level())
+        logger.setLevel(self.level)
         formatter = logging.Formatter(fmt=_LOG_FORMAT, datefmt=_DATE_FORMAT)
-
-        if self.run_mode in (RunMode.DEV, RunMode.TEST):
-            stream_handler = logging.StreamHandler()
-            stream_handler.setFormatter(formatter)
-            logger.addHandler(stream_handler)
-
-        # 文件 handler：建目录 / 开文件都在这一步，失败就降级为「只走控制台」
+        stream = logging.StreamHandler()
+        stream.setFormatter(formatter)
+        logger.addHandler(stream)
         try:
-            self.file.parent.mkdir(exist_ok=True, parents=True)
-            if self.log_type == LogType.FILE_SIZE:
-                file_handler = self._build_filesize_handler(formatter)
-            else:
-                file_handler = self._build_timed_handler(formatter)
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            file_handler = RotatingFileHandler(
+                self.file,
+                mode="a",
+                maxBytes=self.max_bytes,
+                backupCount=self.backup_count,
+                encoding="utf-8",
+            )
+            file_handler.setFormatter(formatter)
             logger.addHandler(file_handler)
         except OSError as exc:  # 只读安装、权限不足、磁盘满……
             logger.warning("日志文件不可写（%s），本次仅输出到控制台", exc)
-
         return logger
 
-    def _get_log_level(self) -> int:
-        if self.run_mode == RunMode.DEV:
-            return logging.DEBUG
-        return logging.INFO
-
-    def _build_filesize_handler(
-        self,
-        formatter: logging.Formatter,
-        max_bytes: int = 10 * 1024 * 1024,
-        backup_count: int = 10,
-    ) -> logging.Handler:
-        from logging.handlers import RotatingFileHandler  # 6ms，只有真写文件才需要
-
-        handler = RotatingFileHandler(
-            filename=self.file,
-            mode="a",
-            maxBytes=max_bytes,
-            backupCount=backup_count,
-            encoding="utf-8",
-        )
-        handler.setFormatter(formatter)
-        return handler
-
-    def _build_timed_handler(
-        self,
-        formatter: logging.Formatter,
-        when: str = "midnight",
-        interval: int = 4,
-        backup_count: int = 10,
-    ) -> logging.Handler:
-        from logging.handlers import TimedRotatingFileHandler
-
-        # 微秒级时间戳后缀，避免多进程写同一文件冲突，年份取后两位
-        timestamp = time.strftime("%y%m%d%H%M%S", time.localtime())
-        microsecond = f"{time.time() % 1:.6f}"[2:]
-        log_file = f"{self.file}_{timestamp}{microsecond}"
-
-        handler = TimedRotatingFileHandler(
-            filename=log_file,
-            when=when,
-            interval=interval,
-            backupCount=backup_count,
-            encoding="utf-8",
-        )
-        handler.suffix = "%Y-%m-%d.log"
-        handler.setFormatter(formatter)
-        return handler
-
     # ---- 代理方法 ----
-    # 签名故意与 ``logging.Logger`` 一致（``msg, *args, **kwargs``）。收窄成
+    # 签名与 ``logging.Logger`` 一致（``msg, *args, **kwargs``）：收窄成
     # ``debug(self, msg)`` 会让 ``logger.debug("...", exc_info=True)`` 抛 TypeError
     # —— 而那正是"已经在处理异常"的分支，报错会顶掉原始异常，现场全丢。
     def debug(self, msg: str, *args: object, **kwargs: object) -> None:
@@ -153,11 +89,3 @@ class Logger:
 
     def critical(self, msg: str, *args: object, **kwargs: object) -> None:
         self.logger.critical(msg, *args, **kwargs)
-
-
-if __name__ == "__main__":
-    logger = Logger(file="test.log", run_mode=RunMode.DEV)
-    logger.debug("这是一条 debug 日志")
-    logger.info("这是一条 info 日志")
-    logger.warning("这是一条 warning 日志")
-    logger.error("这是一条 error 日志")

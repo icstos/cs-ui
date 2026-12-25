@@ -47,6 +47,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.tokens import (
     DURATION,
     FONT_SIZE,
@@ -487,7 +488,7 @@ def Tasks(
         def _hover(
             event: ft.Event[ft.Container], task_id: str = task.id
         ) -> None:
-            entering = str(getattr(event, "data", "")).lower() == "true"
+            entering = truthy(getattr(event, "data", None))
             if entering:
                 if hovered != task_id:
                     set_hovered(task_id)

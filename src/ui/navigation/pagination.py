@@ -25,6 +25,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.events import truthy
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
@@ -103,7 +104,7 @@ def _hover_handler(
 ) -> Callable[[ft.ControlEvent], None]:
     """把"悬停开 / 关"折成一次 ``use_state`` 写入。
 
-    ``e.data`` 是 ``"true"`` / ``"false"`` 字符串（不是 bool）。
+    ``e.data`` 可能是 bool 也可能是 ``"true"`` 字符串，统一交给 :func:`ui.core.events.truthy`。
 
     为什么不用"改控件属性 + ``control.update()``"这条更省的路：
     ``@ft.component`` 渲染出来的控件是**冻结**的，回调和进去赋值会抛
@@ -116,8 +117,7 @@ def _hover_handler(
         _key: str = key,
         _set: Callable[[str], None] = set_hovered,
     ) -> None:
-        on = str(e.data).strip().lower() == "true"
-        _set(_key if on else "")
+        _set(_key if truthy(e.data) else "")
 
     return handler
 

@@ -60,6 +60,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Example, Spec, run
+from ui.core.events import truthy
 from ui.core.i18n import t, use_t
 from ui.core.tokens import (
     DURATION,
@@ -1054,7 +1055,7 @@ def _row_view(
     hovered, set_hovered = ft.use_state(False)
 
     def on_hover(e: ft.ControlEvent) -> None:
-        on = str(e.data).strip().lower() == "true"
+        on = truthy(e.data)
         if on != hovered:
             set_hovered(on)
 
@@ -1075,7 +1076,7 @@ def _tab_view(menu: Menu, item: MenuItem, selected: bool) -> ft.Control:
     hovered, set_hovered = ft.use_state(False)
 
     def on_hover(e: ft.ControlEvent) -> None:
-        on = str(e.data).strip().lower() == "true"
+        on = truthy(e.data)
         if on != hovered:
             set_hovered(on)
 

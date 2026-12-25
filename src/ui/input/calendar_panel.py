@@ -31,6 +31,7 @@
 
 from __future__ import annotations
 
+import calendar
 import datetime
 from collections.abc import Callable
 from typing import NamedTuple
@@ -95,18 +96,6 @@ WEEKDAYS = ("一", "二", "三", "四", "五", "六", "日")
 # ---------------------------------------------------------------------------
 # 纯函数工具
 # ---------------------------------------------------------------------------
-def _is_leap_year(year: int) -> bool:
-    return (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
-
-
-def _get_days_in_month(year: int, month: int) -> int:
-    if month == 2:
-        return 29 if _is_leap_year(year) else 28
-    if month in (4, 6, 9, 11):
-        return 30
-    return 31
-
-
 def _norm_ym(year: int, month: int) -> tuple[int, int]:
     """把任意月偏移归一到 ``(年, 1..12)``。"""
     year += (month - 1) // 12
@@ -141,13 +130,26 @@ class CalendarPanel(PanelField):
     """月历 / 月网格 / 年网格三种视图的渲染层。见模块 docstring 的宿主契约。"""
 
     # ---- 宿主契约（由宿主类提供；这里列出便于对照） ----
-    #   _views / _mode / _hover / _hover_day / notify()
+    #   value / on_change / _emitted / _views / _mode / _hover / _hover_day / notify()
+
+    def _emit(self) -> None:
+        """广播变化：``on_change`` 按值去重，再通知订阅者。
+
+        ``DateInput`` 与 ``DateTimeInput`` 共用这一条 —— 重复点已选中的那一天、
+        键入与当前值相同的文本都不会重复触发外部回调。
+        """
+        if self.value != self._emitted:  # type: ignore[attr-defined]
+            self._emitted = self.value  # type: ignore[attr-defined]
+            on_change = getattr(self, "on_change", None)
+            if on_change is not None:
+                on_change(self.value)
+        self.notify()
 
     # ------------------------------------------------------------------
     # 钩子：宿主覆写
     # ------------------------------------------------------------------
-    def _discard_text_input(self) -> None:
-        """日期 / 时间输入框失焦时放弃键入，并清除非法状态。"""
+    def _discard_text_input(self, _event: object = None) -> None:
+        """日期 / 时间输入框失焦时放弃键入，并清除非法状态（直接挂 ``on_blur``）。"""
         if self._text is None and not self._invalid:
             return
         self._text = None
@@ -738,7 +740,7 @@ class CalendarPanel(PanelField):
         year = self._cal_views()[0][0] if year is None else year
         lo, hi = self._cal_bounds()
         first = datetime.date(year, month, 1)
-        last = datetime.date(year, month, _get_days_in_month(year, month))
+        last = datetime.date(year, month, calendar.monthrange(year, month)[1])
         return last >= lo and first <= hi
 
     def _cal_year_enabled(self, year: int) -> bool:
