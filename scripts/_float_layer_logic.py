@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import dataclasses
 import sys
+import weakref
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -273,6 +274,71 @@ check("反例：added 的输入框全是新 ID（与旧树无交集）",
       set(ra).isdisjoint(raw_old_ids), True)
 check("反例：removed 的输入框正是旧树的 ID", sorted(rr), sorted(raw_old_ids))
 check("反例：不迁移时确实有输入框被 added", len(ra) > 0, True)
+
+
+# ---------------------------------------------------------------------------
+section("复用分支：新子树重绑父子链并登记 session 索引（事件不再静默丢失）")
+
+
+class FakeSession:
+    """只提供 flet Session 的控件索引（WeakValueDictionary）这一项。"""
+
+    def __init__(self) -> None:
+        self._Session__index: weakref.WeakValueDictionary[int, ft.Control] = (
+            weakref.WeakValueDictionary()
+        )
+
+
+class IndexedPage(FakePage):
+    """带 session 索引的页面桩：模拟事件护栏判定控件是否在索引里的那一份。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.session = FakeSession()
+
+
+def _click_row(tag: str) -> ft.Container:
+    return ft.Container(on_click=lambda e: None, content=ft.Text(tag))
+
+
+def _panel_with(tags: tuple[str, ...]) -> ft.Container:
+    return ft.Container(
+        content=ft.Column(controls=[_click_row(t) for t in tags])
+    )
+
+
+ipage = IndexedPage()
+ilayer = _FloatLayer(ipage)
+first_panel = _panel_with(("A", "B"))
+ilayer.sync(
+    visible=True, left=10, top=10, bottom=None,
+    content=first_panel, hole=None, on_dismiss=dismiss,
+)
+first_rows = first_panel.content.controls  # type: ignore[union-attr]
+first_id = first_rows[0]._i
+index = ipage.session._Session__index
+# 首帧由真实 session.patch_control 登记索引；FakePage 手动补上同一步
+for c in [first_panel, first_panel.content, *first_rows]:
+    index[c._i] = c
+
+second_panel = _panel_with(("A2", "B2"))
+ilayer.sync(
+    visible=True, left=10, top=10, bottom=None,
+    content=second_panel, hole=None, on_dismiss=dismiss,
+)
+second_rows = second_panel.content.controls  # type: ignore[union-attr]
+check("复用后新行沿用旧控件 ID", second_rows[0]._i, first_id)
+check(
+    "复用后新行已登记进 session 索引（点击事件可解析）",
+    index.get(first_id) is second_rows[0],
+    True,
+)
+check(
+    "复用后父子链已重新绑定",
+    second_rows[0]._parent is not None
+    and second_rows[0]._parent() is second_panel.content,
+    True,
+)
 
 
 # ---------------------------------------------------------------------------

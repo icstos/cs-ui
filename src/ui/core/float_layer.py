@@ -39,7 +39,9 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
-from collections.abc import Callable
+import weakref
+from collections.abc import Callable, MutableMapping
+from typing import Any
 
 import flet as ft
 
@@ -96,6 +98,45 @@ def carry_identities(old: object, new: object) -> None:
                     carry_identities(ov[i], item)
         elif dataclasses.is_dataclass(nv) and not isinstance(nv, ft.Control):
             carry_identities(ov, nv)
+
+
+def bind_subtree_controls(
+    value: object,
+    parent: ft.Control | None,
+    index: MutableMapping[int, Any] | None = None,
+) -> None:
+    """把新子树里每个控件的 ``_parent`` 链重新绑定到宿主，并（可选）登记进 session 索引。
+
+    浮层复用节点时新子树是本次渲染新造的控件：``carry_identities`` 只迁移 ``_i``，
+    不会补父子链；而 ``page.update()`` 的非冻结 diff 见到相同 ``_i`` 会当成同一个
+    控件、不把新对象当「新增」来 index —— 结果新控件既没有 ``_parent``（事件解析
+    ``control.page`` 抛 "must be added to the page first"），也不在 session 索引里
+    （事件护栏把点击直接判为已卸载丢弃，界面表现为「点了菜单没反应、也没报错」）。
+    本函数按树逐层重绑 ``_parent`` 并把控件按当前 ``_i`` 写回索引。
+    """
+    if dataclasses.is_dataclass(value):
+        if isinstance(value, ft.Control):
+            if parent is not None and parent is not value:
+                value._parent = weakref.ref(parent)
+            if index is not None:
+                index[value._i] = value
+            parent = value
+        for field in dataclasses.fields(value):
+            if field.metadata.get("skip", False) or field.name == "_parent":
+                continue
+            child = getattr(value, field.name, None)
+            if (
+                isinstance(child, ft.Control)
+                or dataclasses.is_dataclass(child)
+                or isinstance(child, (list, tuple, dict))
+            ):
+                bind_subtree_controls(child, parent, index)
+    elif isinstance(value, dict):
+        for item in value.values():
+            bind_subtree_controls(item, parent, index)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            bind_subtree_controls(item, parent, index)
 
 
 def overlay_usable(page: ft.Page) -> bool:
@@ -185,6 +226,15 @@ class _FloatLayer:
                 carry_identities(box.content, content)
             box.content = content
             self.page.update()
+            # 复用分支：新子树沿用旧 _i 走非冻结 diff，不会被当成「新增」重新挂载；
+            # 必须显式补回父子链与 session 索引，否则浮层内控件点击会被事件护栏丢弃。
+            session = getattr(self.page, "session", None)
+            index = (
+                getattr(session, "_Session__index", None)
+                if session is not None
+                else None
+            )
+            bind_subtree_controls(content, box, index)
             return
 
         # 结构变了（首次挂载、遮罩孔洞、锚定方式）只能整块重建。
