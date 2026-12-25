@@ -297,8 +297,35 @@ def use_compact() -> bool:
 
     ``use_responsive().is_compact`` 的语义糖：表单类组件只需要回答「窄屏吗」，
     在 ``ui()`` 开头调用一次即可，跨档时组件自动重绘到新布局。
+
+    优先走 flet 1.2 的 ``ft.use_page_size(select)``：按组件订阅页面宽度、只在
+    跨过边界时重渲染，不占用 ``page.on_resize`` 这个单槽位，因此**不依赖
+    ``apply_responsive(page)`` 也能响应窗口档位变化**。尚未挂到页面上的环境
+    （单元测试 / 无头构建）里退回全局 :func:`use_responsive`，行为与旧版一致。
     """
-    return use_responsive().is_compact
+    try:
+        page = ft.context.page
+    except RuntimeError:
+        page = None
+    if page is None:
+        return use_responsive().is_compact
+    return bool(ft.use_page_size(_page_is_compact))
+
+
+def _page_width(size: object) -> float:
+    """从页面尺寸上报里取宽度；尚未布局（``<= 0`` / 缺失）时退回默认假设。
+
+    ``ft.use_page_size`` 首帧读的是 ``page.width``，客户端还没布局时它是 0。
+    0 在断点表里是合法值（``xs``），直接拿去分档会把整页判成 compact 再跳回宽屏，
+    所以这里与 :func:`_coerce` 的「宁宽勿窄」策略保持同一条线。
+    """
+    width = getattr(size, "width", None)
+    return _DEFAULT_WIDTH if not width or width <= 0 else float(width)
+
+
+def _page_is_compact(size: object) -> bool:
+    """页面尺寸上报 → 是否 compact（``use_page_size`` 的 select 纯函数）。"""
+    return size_class(_page_width(size)) == "compact"
 
 
 # ---------------------------------------------------------------------------

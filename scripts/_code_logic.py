@@ -44,6 +44,7 @@ from ui.input.code import (  # noqa: E402
     CODE_PALETTE_DARK,
     _build_header,
     _copy_icon,
+    _key_matches,
 )
 
 _fails: list[str] = []
@@ -319,6 +320,13 @@ check(
     all(c.font_family_fallback == font_fallback(c.font_family) for c in _header_texts),
     True,
 )
+
+# ---------------------------------------------------------------------------
+section("键盘：键名走 ft.KeyboardKey 枚举（1.2）")
+check("Escape 与枚举等值", _key_matches("Escape", ft.KeyboardKey.ESCAPE), True)
+check("旧客户端的小写键名仍识别", _key_matches("escape", ft.KeyboardKey.ESCAPE), True)
+check("Tab 与枚举等值", _key_matches("Tab", ft.KeyboardKey.TAB), True)
+check("不是同一个键不误判", _key_matches("Enter", ft.KeyboardKey.ESCAPE), False)
 
 # ---------------------------------------------------------------------------
 if _fails:

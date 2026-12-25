@@ -142,6 +142,45 @@ ok("is_compact() 读当前 viewport（1400）不误报", not r.is_compact())
 ok("is_compact(width) 显式宽度优先", r.is_compact(600) and not r.is_compact(900))
 r.reset()
 
+print()
+print("-- use_page_size：页面尺寸上报 → 档位 --")
+
+
+class _PageSize:
+    """假的 ``ft.Size``（``ft.use_page_size`` 的 select 只读 width）。"""
+
+    def __init__(self, width: float | None) -> None:
+        self.width = width
+
+
+check("页面未布局（0）退回默认宽屏假设", r._page_width(_PageSize(0)), r._DEFAULT_WIDTH)
+check("页面未布局（None）不误报 compact", r._page_is_compact(_PageSize(None)), False)
+check("700 → compact", r._page_is_compact(_PageSize(700)), True)
+check("900 → 非 compact", r._page_is_compact(_PageSize(900)), False)
+check("1400 → 非 compact", r._page_is_compact(_PageSize(1400)), False)
+
+from _harness import build  # noqa: E402 - 无页面构建工具（scripts 在 sys.path）
+
+
+@ft.component
+def _compact_probe() -> ft.Text:
+    return ft.Text(value="c" if r.use_compact() else "e")
+
+
+r.update(700, 900)
+check(
+    "无页面环境下 use_compact 退回全局状态（compact）",
+    build(_compact_probe).value,
+    "c",
+)
+r.update(1400, 900)
+check(
+    "无页面环境下 use_compact 退回全局状态（expanded）",
+    build(_compact_probe).value,
+    "e",
+)
+r.reset()
+
 
 # ---------------------------------------------------------------------------
 print()

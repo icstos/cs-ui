@@ -199,6 +199,15 @@ def _is_dark() -> bool:
     return page is not None and page.theme_mode == ft.ThemeMode.DARK
 
 
+def _key_matches(key: str, expected: ft.KeyboardKey) -> bool:
+    """键盘事件键名与 ``ft.KeyboardKey`` 枚举是否指同一个键。
+
+    flet 1.2 新增了 ``KeyboardKey`` 枚举（如 ``KeyboardKey.ESCAPE`` 就是
+    ``"Escape"``）；这里同时接受大小写差异，兼容旧客户端上报的小写键名。
+    """
+    return key.lower() == str(expected).lower()
+
+
 # 语法高亮的唯一真源：语义类别 → 颜色（亮 / 暗各一套）。
 # Pygments 负责切 token，这一层负责上色；宿主传 palette.syntax 时可整体覆盖。
 # 色值沿用 GitHub Light / One Dark 色阶，主题切换只需换一套色板。
@@ -1244,11 +1253,15 @@ def CodeEditor(
         if key.startswith("control"):
             ctrl_ref.current = True
             return
-        if key == "escape":
+        if _key_matches(key, ft.KeyboardKey.ESCAPE):
             if is_editing:
                 _exit_edit()
             return
-        if key != "tab" or ctrl_ref.current or not is_editing:
+        if (
+            not _key_matches(key, ft.KeyboardKey.TAB)
+            or ctrl_ref.current
+            or not is_editing
+        ):
             return
         _apply_indent_edit(-1 if shift_ref.current else 1)
 

@@ -1,6 +1,6 @@
 # CS-UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.2.0.dev0-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.2.0-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -35,8 +35,8 @@
 ## 环境要求
 
 - Python >= 3.12
-- flet[all] >= 1.2.0.dev0, < 1.3
-- flet-charts == 1.2.0.dev0
+- flet[all] >= 1.2.0, < 1.3
+- flet-charts >= 1.2.0, < 1.3
 
 > 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）已拆到独立项目
 > [`cs-code`](../cs-code)：它基于 cs-ui + flet-code-editor，cs-ui 本体不再依赖编辑器内核。

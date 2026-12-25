@@ -30,6 +30,7 @@ from ui.chart._data import (  # noqa: E402
     TOOLTIP_BG,
     TOOLTIP_BORDER,
     TOOLTIP_PAD,
+    format_value,
     tooltip_style,
 )
 from ui.chart.area_chart import AreaChart  # noqa: E402
@@ -139,6 +140,40 @@ check(
         )
     ],
     [None, None, None, None],
+)
+
+# ---------------------------------------------------------------------------
+section("1.2 柱顶数值标注")
+check("format_value 整数不带小数点", format_value(172.0), "172")
+check("format_value 小数去掉尾零", format_value(12.4), "12.4")
+check("format_value 负数保留符号", format_value(-3.2), "-3.2")
+_plain_rods = [rod for group in BarChart(data=_DATA).groups for rod in group.rods]
+check(
+    "默认不标数值（保持原外观）",
+    [rod.label for rod in _plain_rods],
+    [None] * len(_plain_rods),
+)
+_labeled = BarChart(data=_DATA, show_values=True)
+_labeled_rods = [rod for group in _labeled.groups for rod in group.rods]
+check(
+    "show_values 把值标在柱顶",
+    [rod.label.text for rod in _labeled_rods],
+    ["4", "6", "5"],
+)
+check(
+    "数值标注样式走角色色",
+    _labeled_rods[0].label.text_style.color,
+    ft.Colors.ON_SURFACE_VARIANT,
+)
+check("悬停提示值写法与标注同一份", _labeled_rods[0].tooltip, "4")
+_stacked_values = BarChart(
+    data={"x": [1, 2], "a": [1, 2], "b": [3, 4]}, show_values=True, stacked=True
+)
+_stacked_rods = [rod for group in _stacked_values.groups for rod in group.rods]
+check(
+    "堆叠时每段柱子各标一个值",
+    [rod.label.text for rod in _stacked_rods],
+    ["1", "3", "2", "4"],
 )
 
 # ---------------------------------------------------------------------------

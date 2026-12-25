@@ -29,6 +29,7 @@ from ui.chart._data import (
     chart_palette,
     DataInput,
     Series,
+    format_value,
     parse_data,
     resolve_colors,
     resolve_x_labels,
@@ -39,6 +40,9 @@ from ui.chart._data import (
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 
 __all__ = ["BarChart"]
+
+#: 柱顶数值标注的文字样式：走角色色，明暗主题都能读。
+VALUE_LABEL_STYLE = ft.TextStyle(size=10, color=ft.Colors.ON_SURFACE_VARIANT)
 
 
 def _bar_labels(
@@ -84,6 +88,8 @@ class BarChart(ftc.BarChart):
         tooltip: 是否显示悬停提示（多系列时带系列名），默认 True。
         border_radius: 柱体顶端圆角，默认 4。
         show_x_labels: 是否显示 x 轴标签，默认 True。
+        show_values: 是否把数值标在柱顶（堆叠时每段各标一个），默认 False；
+            出门看板的读数场景打开后不用悬停也能看到具体值。
         **kwargs: 其他传递给 :class:`flet_charts.BarChart` 的参数。
     """
 
@@ -103,6 +109,7 @@ class BarChart(ftc.BarChart):
         tooltip: bool = True,
         border_radius: float = 4,
         show_x_labels: bool = True,
+        show_values: bool = False,
         **kwargs: Any,
     ) -> None:
         series, names = parse_data(data, x, y) if data is not None else ([], [])
@@ -133,7 +140,8 @@ class BarChart(ftc.BarChart):
                         # 分组时每根柱子都露在外侧；堆叠时只有最上面一段露出来
                         rounded=(not stacked) or s_index == last,
                         # 多系列时把系列名写进提示框，否则一排柱子分不清谁是谁
-                        label=name if multi else "",
+                        series_name=name if multi else "",
+                        show_values=show_values,
                     )
                     for s_index, (name, points) in enumerate(series)
                 ],
@@ -217,7 +225,8 @@ class BarChart(ftc.BarChart):
         stacked: bool,
         border_radius: float,
         rounded: bool,
-        label: str,
+        series_name: str,
+        show_values: bool,
     ) -> ftc.BarChartRod:
         """圆角加在「看得见的那一端」：正值柱在顶部、负值柱在底部；堆叠时只有最外层
         那段露出来，中间段保持直角。
@@ -232,12 +241,18 @@ class BarChart(ftc.BarChart):
             )
         else:
             radius = ft.BorderRadius.only(top_left=0, top_right=0)
+        value_text = format_value(value)
         return ftc.BarChartRod(
             to_y=value,
             width=width_value,
             color=color,
             border_radius=radius,
-            tooltip=f"{label} {value:g}".strip(),
+            tooltip=f"{series_name} {value_text}".strip(),
+            label=(
+                ftc.BarChartRodLabel(text=value_text, text_style=VALUE_LABEL_STYLE)
+                if show_values
+                else None
+            ),
         )
 
 
@@ -289,6 +304,29 @@ def _negative() -> ft.Control:
         height=260,
         color=chart_palette()[1],
     )
+
+
+def _values() -> ft.Control:
+    """柱顶数值：1.2 BarChartRod.label 把具体值直接标在柱上，不用悬停也能读数。"""
+    return BarChart(
+        data={
+            "月份": ["1月", "2月", "3月", "4月", "5月", "6月"],
+            "新增用户": [128, 164, 149, 203, 221, 198],
+        },
+        x="月份",
+        y="新增用户",
+        height=260,
+        show_values=True,
+        group_spacing=22,
+    )
+
+
+_VALUES_CODE = """BarChart(
+    data={"月份": ["1月", "2月", "3月"], "新增用户": [128, 164, 149]},
+    x="月份",
+    y="新增用户",
+    show_values=True,     # 柱顶标注数值（1.2 BarChartRod.label）
+)"""
 
 
 _BASIC_CODE = """BarChart(
@@ -360,6 +398,12 @@ SPEC = Spec(
             _negative,
             hint="净现金流有正有负：柱子从 0 轴向下长，圆角跟着落在柱子的外端。",
         ),
+        Example(
+            "柱顶数值",
+            _values,
+            hint="show_values=True：数值直接标在柱顶（堆叠时每段各标一个），不用悬停也能读数。",
+            code=_VALUES_CODE,
+        ),
     ],
     api=[
         Api("data", "DataInput | None", "None", "数据源，格式与 LineChart 相同"),
@@ -371,6 +415,7 @@ SPEC = Spec(
         Api("group_spacing", "float", "16", "组与组之间的间距"),
         Api("border_radius", "float", "4", "柱体外端圆角"),
         Api("show_grid", "bool", "True", "横向网格线"),
+        Api("show_values", "bool", "False", "柱顶标数值（堆叠时每段各一个）"),
         Api("height", "float", "400", "图表高度"),
     ],
     notes=[
@@ -385,6 +430,11 @@ SPEC = Spec(
         warn(
             "flet_charts 的 BarChart 只有纵向柱，没有横向模式。不要用 rotate 把整张图"
             "转 90° —— 坐标轴文字会跟着躺下；横向排名场景用表格或自绘条形。"
+        ),
+        info(
+            "flet-charts 1.2 给 BarChartRod 加了 label：show_values=True 把数值标在柱顶"
+            "（堆叠时每段柱子各标一个），样式走 ON_SURFACE_VARIANT，明暗主题都可读；"
+            "与悬停提示共用 format_value 的数值写法。"
         ),
     ],
     tags=("柱状图", "bar", "堆叠", "分组"),

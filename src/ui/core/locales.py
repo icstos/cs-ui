@@ -77,7 +77,7 @@ _ZH_CN: dict[str, object] = {
             "per_page": "每页",
             "unit": "项",
         },
-        "table": {"number": "编号"},
+        "table": {"number": "编号", "empty": "暂无数据"},
         "tabs": {
             "new": "新建标签页",
             "close": "关闭当前标签页",
@@ -274,7 +274,7 @@ _ZH_TW: dict[str, object] = {
             "per_page": "每頁",
             "unit": "項",
         },
-        "table": {"number": "編號"},
+        "table": {"number": "編號", "empty": "暫無資料"},
         "tabs": {
             "new": "新建分頁",
             "close": "關閉目前分頁",
@@ -471,7 +471,7 @@ _EN_US: dict[str, object] = {
             "per_page": "Rows per page",
             "unit": "items",
         },
-        "table": {"number": "#"},
+        "table": {"number": "#", "empty": "No data"},
         "tabs": {
             "new": "New tab",
             "close": "Close tab",

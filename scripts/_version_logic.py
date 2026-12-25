@@ -100,14 +100,39 @@ check(
 check("包版本非空", bool(v.__version__), True)
 check("运行时 flet 版本被识别", v._parse(v.FLET_VERSION) is not None, True)
 _pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+_deps = [
+    d.replace(" ", "")
+    for d in _pyproject["project"]["dependencies"]
+    if isinstance(d, str)
+]
+
+
+def _dep_at_least(deps: list[str], name: str) -> str | None:
+    """取依赖声明里的 ``name>=x[,<y]`` 原文；没声明返回 ``None``。"""
+    for item in deps:
+        if item.startswith(f"{name}>=") or item.startswith(f"{name}=="):
+            return item
+    return None
+
+
+_flet_dep = _dep_at_least(_deps, "flet")
+_charts_dep = _dep_at_least(_deps, "flet-charts")
+check("pyproject 声明了 flet 依赖", _flet_dep is not None, True)
 check(
-    "pyproject 的固定版本 = 守卫下限",
-    f"flet=={v.FLET_MIN}" in _pyproject["project"]["dependencies"],
+    "pyproject 的 flet 下限 = 守卫下限",
+    bool(_flet_dep) and f"flet>={v.FLET_MIN}" in (_flet_dep or ""),
+    True,
+)
+check(
+    "pyproject 的 flet 上界与系列一致",
+    bool(_flet_dep) and f"<{v._next_minor(v.FLET_SERIES)}" in (_flet_dep or ""),
     True,
 )
 check(
     "pyproject 的 charts 与 flet 同基线",
-    f"flet-charts=={v.FLET_MIN}" in _pyproject["project"]["dependencies"],
+    bool(_charts_dep)
+    and f"flet-charts>={v.FLET_MIN}" in (_charts_dep or "")
+    and f"<{v._next_minor(v.FLET_SERIES)}" in (_charts_dep or ""),
     True,
 )
 check(

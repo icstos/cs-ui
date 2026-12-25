@@ -249,46 +249,99 @@ cs-ui 本身不嵌宿主，文档示例也不要写"嵌入式应用共享宿主�
     },
     {
         "topic": "flet-1.2.0",
-        "title": "flet 1.2.0 适配：客户端回写白名单、set 字段与 View 尺寸",
-        "tags": ["版本", "flet", "ClientPolicy", "SegmentedButton", "set", "View", "KeyboardKey"],
+        "title": "flet 1.2.0 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
+        "tags": [
+            "版本",
+            "flet",
+            "ClientPolicy",
+            "SegmentedButton",
+            "set",
+            "View",
+            "KeyboardKey",
+            "use_page_size",
+            "DataTable",
+            "滚动模式",
+            "use_compact",
+            "BarChart",
+        ],
         "body": """\
-cs-ui 当前基线是 **flet 1.2.0.dev0**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.0.dev0` / `flet==1.2.0.dev0` / `flet-charts==1.2.0.dev0`
-（图表包与 flet 同基线，避免漂移），`ui.version.FLET_MIN` 同为 `1.2.0.dev0`，
-`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+cs-ui 当前基线是 **flet 1.2.0 正式版**：`pyproject.toml` 的 `version` /
+`dependencies` 是 `1.2.0` / `flet>=1.2.0,<1.3.0` / `flet-charts>=1.2.0,<1.3.0`
+（图表包与 flet 同基线、上界与 `FLET_SERIES` 一致），`ui.version.FLET_MIN` 为
+`1.2.0`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
 
 **一、客户端只能回写白名单字段。** 1.2 用 `Annotated[..., ft.ClientPolicy.WRITABLE]`
 标记 Flutter 能改的 Python 字段；**子类重声明字段时，以自己的注解为准**。
 自己写 `@ft.control` 子类时，凡是用户操作会改变的值（选中项、输入值、开关）
 不要重复声明；确需重声明就带上 `ft.ClientPolicy.WRITABLE`，否则「客户端改了、
-Python 里没变」。`ft.ClientPolicy.ENABLED_ONLY` 让控件禁用时不受理输入，
-`SERVER_ONLY_EVENT` 只用于纯 Python 触发的 `on_*`。
+Python 里没变」。`ENABLED_ONLY` 让控件禁用时不受理输入，`SERVER_ONLY_EVENT`
+只用于纯 Python 触发的 `on_*`。方案里 cs-ui 的组件没有重声明可写字段。
 
 **二、`SegmentedButton.selected` 是 `set[str]`。** 用列表创建仍兼容，但用户点过
 之后不能按下标读：单选取 `next(iter(selected), None)`，多选要顺序就 `sorted()`；
-事件参数 `e.data` 是列表。其它「本质是集合」的字段也可能跟着改成 set。
-`set` / `frozenset` 现在能直接作为控件属性，按值比较、整体替换。
+事件参数 `e.data` 是列表。`set` / `frozenset` 现在能直接作为控件属性。
 
-**三、View 与尺寸。** `View` 不再继承 `LayoutControl`：`width` / `height` /
-`left` / `top` / `align` / `margin` / 变换 / `animate_*` 全部**弃用且无效**
-（1.5.0 删除），要限宽请在 View 内部用 Container；`View.on_size_change`
-现在真的触发，上报的是 appbar 与底栏之间的正文区尺寸（含 padding，键盘弹出会变），
-整页尺寸仍看 `Page.on_resize`。
+**三、View 与尺寸。** `View` 的 `width` / `height` / `left` / `top` / `align` /
+`margin` / 变换 / `animate_*` 全部**弃用且无效**（1.5.0 删除），要限宽请在
+View 内部用 Container；`View.on_size_change` 现在真的触发（报告 appbar 与底栏
+之间的正文区，含 padding），整页尺寸看 `Page.on_resize`。
+**`ft.use_page_size(select)` 是页面尺寸钩子**：按组件订阅页面宽度、只在跨过断点
+时重渲染，不占 `page.on_resize` 单槽位。cs-ui 的 `use_compact()` 已改走它
+（无页面环境退回全局状态），表单族不调 `apply_responsive(page)` 也能跟窗口
+跨档；`use_responsive()` 仍靠 `apply_responsive` 驱动全局 `ResponsiveState`。
 
-**四、可以直接用的新能力。** `ft.KeyboardKey` / `ft.PhysicalKeyboardKey` 给键盘
-事件提供枚举键名；`ft.use_page_size()` 是页面尺寸钩子；`FileStorage` 让应用跨运行
-存文件；`TextField.clear()` / `TextField.blur()`、`SearchBar` / `Dropdown` /
-`AutoComplete` 的 `text_input_action` 省掉手写焦点与提交逻辑。`Dropdown` 在
-拉伸父容器里会填满宽度；`DataTable` 有滚动模式（原 `DataTable2` 并入）。
+**四、DataTable 滚动模式（原 DataTable2 并入）。** `ft.DataTable(scroll=...)`
+让表格自己纵横滚动、固定表头（`fixed_top_rows=1`）、冻结左侧列
+（`fixed_left_columns` + `fixed_columns_color`）、用 `min_content_width`
+控制横向滚动阈值、用 `empty` 放空态；`DataColumn.size` 可按比例分宽，
+`DataRow` 可设 `height` / `decoration` / 点击回调。需要**有界高度**（表格的
+`height` 或父级 expand）。cs-ui `Table(scroll=True, fixed_left_columns=None,
+min_content_width=..., height=...)` 包了这套，默认自动冻结编号列、空态默认文案
+走 `ui.table.empty`（三语）；`scroll=False`（默认）保持原来的内容宽 + 外层横向
+滚动。原 `DataTable2.min_width` / `bottom_margin` 改名为
+`DataTable.min_content_width` / `bottom_padding`。
 
-**五、页面方法与弹层。** `page.show_dialog()` / `page.add()` 等页面方法现在会
-顺带下发同一轮 handler 的改动；控件被隐藏、移除或移到别的 View 时，对话框不会
-再卡在屏幕上。frozen 树**没有解冻**，结构仍只在构建期定。
+**五、flet-charts 1.2。** `BarChartRod.label` 支持柱顶数值（cs-ui `BarChart
+show_values=True`，与 tooltip 共用 `format_value`）；`BarChartRodStackItem.label` /
+`label_style`、`BarChartRodStackItem.gradient`；`LineChartData.gradient_area` /
+`gradient`；`ChartAxis.label_alignment`；`PieChartSection.
+corner_radius` 与 `segments`；`ChartEventType` 新增右键与长按。新增 **`GaugeChart`**
+（活动环 / 进度 / 速度表，来自 `flet_charts`，cs-ui 未另外封装，可直接用）。
+图表悬停提示字色仍是 flet-charts 写死的系列色，气泡底色必须走
+`ui.chart._data.tooltip_style()`（表面色 + 描边）。
 
-想确认环境真的在 1.2 上，跑 `python scripts/_flet_compat_logic.py`：它实测
-`ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`
-和 1.1.x 已有的 observable / 省略号 / 按需行构建契约。""",
+**六、键盘与输入。** `ft.KeyboardKey` / `ft.PhysicalKeyboardKey` 是枚举（与旧
+字符串比较仍然成立）；cs-ui `Code` 的 Escape / Tab 已经改用枚举。
+`TextField.clear()` / `blur()`、`SearchBar` / `Dropdown` / `AutoComplete` 的
+`blur()`、`SearchBar` / `Dropdown` / `AutoComplete` 的 `text_input_action`
+可省掉手写焦点与提交；**状态绑在 observable / use_state 的组件仍改状态触发重渲染，
+不直接调控件方法**。`Dropdown` 1.2 修了 `height` / `dense` / `menu_width` /
+`menu_height` 与无宽度时填满拉伸父容器（建议不要再手写菜单宽补偿）；
+`Chip` 无回调不再看起来像禁用态。
+
+**七、页面方法与弹层。** `page.show_dialog()` / `page.add()` 等页面方法现在会
+顺带下发同一轮 handler 的改动；控件被隐藏、移除或移到别的 View 时，对话框 /
+选择器不再卡在屏幕上；`page.pop_views_until()` 不再重置调用方 auto-update。
+frozen 树**没有解冻**，结构仍只在构建期定。
+
+**八、破坏性变更 / 弃用速查。** `View` 布局属性无效（见三）；`DataTable2`
+弃用（见四）；`DropdownM2` 不再接受 `fit_parent_size` / `text_vertical_align`
+（改到 TextField 上）；`ReorderableListView.semantic_child_count` 移除；
+`CupertinoBottomSheet` 里的 picker 需要 `height=220` 才保持旧尺寸；
+扩展作者需给回写字段标注 `ClientPolicy.WRITABLE`；Linux 客户端 glibc /
+pango / libwebkit2gtk 要求、Android 需要 JDK 21 / AGP 9.1.1 / Kotlin 2.4.10；
+`flet-ads` 的 `PaidAdEvent.value` 从微单位改为货币单位。
+
+**九、平台/嵌入式能力（cs-ui 不封装，可直接用 ft）。** `FileStorage` 跨运行
+存文件（web 走 OPFS）、`WebAuth` / `OIDCProvider`、`FletApp.describe()` /
+`act()` / `request_host()` / `isolated`、WebView（Windows/Linux + web）、
+`FluentUI` 扩展、移动广告；这些属于应用层与平台能力，组件库不包一层。
+
+想确认环境真的在 1.2.0 上，跑 `python scripts/_flet_compat_logic.py`：它实测
+`ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`、
+DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size` 和 1.1.x
+已有的 observable / 省略号 / 按需行构建契约。""",
     },
     {
         "topic": "layout",

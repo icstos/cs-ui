@@ -275,6 +275,11 @@ check_true("1.2.0 条款讲客户端回写策略", "ClientPolicy.WRITABLE" in gu
 check_true("1.2.0 条款讲 set 选中值", "selected" in guide_120 and "set[str]" in guide_120)
 check_true("1.2.0 条款讲 View 尺寸", "on_size_change" in guide_120)
 check_true("1.2.0 条款仍守 frozen 边界", "没有解冻" in guide_120)
+check_true("1.2.0 条款对齐正式版基线", "1.2.0 正式版" in guide_120 and "flet>=1.2.0" in guide_120)
+check_true("1.2.0 条款讲页面尺寸钩子", "use_page_size" in guide_120)
+check_true("1.2.0 条款讲 DataTable 滚动模式", "DataTable 滚动模式" in guide_120)
+check_true("1.2.0 条款讲柱顶数值", "BarChartRod.label" in guide_120)
+check_true("1.2.0 条款讲键盘枚举", "KeyboardKey" in guide_120)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 

@@ -41,8 +41,8 @@ def check(name: str, got: object, want: object) -> None:
 
 
 print("=== 版本 ===")
-check("运行时不低于 1.2.0.dev0 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
-check("下限就是 1.2.0.dev0", FLET_MIN, "1.2.0.dev0")
+check("运行时不低于 1.2.0 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是正式版 1.2.0", FLET_MIN, "1.2.0")
 
 print()
 print("=== observable 原地改动 ===")
@@ -115,12 +115,70 @@ check("selected 仍是内置 set", isinstance(segmented.selected, set), True)
 print()
 print("=== 1.2 其它适配点 ===")
 check("KeyboardKey 枚举存在", hasattr(ft, "KeyboardKey"), True)
+check("KeyboardKey 能与字符串等值比较", ft.KeyboardKey.ESCAPE == "Escape", True)
 check("use_page_size 钩子存在", hasattr(ft, "use_page_size"), True)
 check(
     "View 声明 on_size_change",
     "on_size_change" in {f.name for f in dataclasses.fields(ft.View)},
     True,
 )
+
+print()
+print("=== 1.2.0 正式版：组件库直接相关 ===")
+check(
+    "TextField 支持 clear / blur",
+    all(hasattr(ft.TextField, m) for m in ("clear", "blur")),
+    True,
+)
+check(
+    "SearchBar / Dropdown 支持 blur",
+    all(hasattr(cls, "blur") for cls in (ft.SearchBar, ft.Dropdown)),
+    True,
+)
+scrolling = ft.DataTable(
+    columns=[ft.DataColumn(ft.Text("列"))],
+    scroll=ft.ScrollMode.AUTO,
+    fixed_left_columns=1,
+    min_content_width=800,
+    fixed_columns_color=ft.Colors.SURFACE_CONTAINER_LOW,
+)
+check(
+    "DataTable 滚动模式字段齐",
+    (scrolling.scroll, scrolling.fixed_left_columns, scrolling.min_content_width),
+    (ft.ScrollMode.AUTO, 1, 800),
+)
+dt_fields = {f.name for f in dataclasses.fields(ft.DataTable)}
+row_fields = {f.name for f in dataclasses.fields(ft.DataRow)}
+check(
+    "DataTable 支持 empty / 冻结表头",
+    {"empty", "fixed_top_rows", "scroll"} <= dt_fields,
+    True,
+)
+check(
+    "DataRow 支持行高 / 装饰 / 点击",
+    {"height", "decoration", "on_tap"} <= row_fields,
+    True,
+)
+check("DataColumn.size 枚举可用", hasattr(ft, "DataColumnSize"), True)
+
+import flet_charts as fch  # noqa: E402 - 仅在图表兼容项里懒导入
+
+check(
+    "BarChartRod.label 存在（柱顶数值）",
+    "label" in {f.name for f in dataclasses.fields(fch.BarChartRod)},
+    True,
+)
+check(
+    "BarChartRodStackItem.label 存在",
+    "label" in {f.name for f in dataclasses.fields(fch.BarChartRodStackItem)},
+    True,
+)
+check(
+    "LineChartData.gradient_area 存在",
+    "gradient_area" in {f.name for f in dataclasses.fields(fch.LineChartData)},
+    True,
+)
+check("GaugeChart 可用", hasattr(fch, "GaugeChart"), True)
 
 print()
 print("==============================================")

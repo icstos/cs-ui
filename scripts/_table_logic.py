@@ -138,6 +138,119 @@ b = [c.content.value for c in s.build_rows(2)[0].cells]
 check("两次调用结果一致", a, b)
 
 print()
+print("=== 1.2 滚动模式：冻结列与界高 ===")
+check("默认不启用滚动模式", TableState(data_table=make_dt(5)).scroll, False)
+check(
+    "非滚动模式不冻结列",
+    TableState(data_table=make_dt(5), with_number=True).fixed_columns(),
+    0,
+)
+check(
+    "滚动模式默认冻结编号列",
+    TableState(data_table=make_dt(25), scroll=True, with_number=True).fixed_columns(),
+    1,
+)
+check(
+    "滚动模式 with_number=False 默认不冻结",
+    TableState(data_table=make_dt(25), scroll=True, with_number=False).fixed_columns(),
+    0,
+)
+check(
+    "显式冻结列数生效",
+    TableState(
+        data_table=make_dt(25), scroll=True, fixed_left_columns=2
+    ).fixed_columns(),
+    2,
+)
+check(
+    "显式 0 表示不冻结",
+    TableState(
+        data_table=make_dt(25), scroll=True, fixed_left_columns=0
+    ).fixed_columns(),
+    0,
+)
+check(
+    "负值归 0 不抛错",
+    TableState(
+        data_table=make_dt(25), scroll=True, fixed_left_columns=-3
+    ).fixed_columns(),
+    0,
+)
+check(
+    "滚动模式默认界高 360",
+    TableState(data_table=make_dt(5), scroll=True).scroll_height(),
+    360.0,
+)
+check(
+    "显式界高优先",
+    TableState(data_table=make_dt(5), scroll=True, height=220).scroll_height(),
+    220.0,
+)
+check(
+    "非滚动模式 min_content_width 返回 None",
+    TableState(data_table=make_dt(5), scroll=False).scroll_min_content_width(),
+    None,
+)
+check(
+    "滚动模式按列数估下限（4 列 -> 576）",
+    TableState(data_table=make_dt(5, n_cols=3), scroll=True).scroll_min_content_width(),
+    576.0,
+)
+check(
+    "列数少时不会低于 480 下限",
+    TableState(
+        data_table=make_dt(5, n_cols=1), scroll=True, with_number=False
+    ).scroll_min_content_width(),
+    480.0,
+)
+check(
+    "滚动模式按列数估下限（11 列 -> 1584）",
+    TableState(
+        data_table=make_dt(5, n_cols=10), scroll=True
+    ).scroll_min_content_width(),
+    144.0 * 11,
+)
+check(
+    "with_number=False 时不把编号列算进去",
+    TableState(
+        data_table=make_dt(5, n_cols=10), scroll=True, with_number=False
+    ).scroll_min_content_width(),
+    144.0 * 10,
+)
+check(
+    "显式 min_content_width 优先",
+    TableState(
+        data_table=make_dt(5), scroll=True, min_content_width=900
+    ).scroll_min_content_width(),
+    900.0,
+)
+
+print()
+print("=== 行级属性保留（1.2 DataRow 高度 / 装饰 / 点击） ===")
+
+
+def _tap(_e: ft.ControlEvent) -> None:
+    pass
+
+
+_tall_dt = ft.DataTable(
+    columns=[ft.DataColumn(ft.Text("c"))],
+    rows=[
+        ft.DataRow(
+            cells=[ft.DataCell(ft.Text("v"))],
+            height=48,
+            decoration=ft.BoxDecoration(bgcolor=ft.Colors.SURFACE_CONTAINER_LOW),
+            on_tap=_tap,
+        )
+    ],
+)
+_s_tall = TableState(data_table=_tall_dt, rows_per_page=5, with_number=False)
+_r0 = _s_tall.build_rows(1)[0]
+check("保留行高", _r0.height, 48)
+check("保留行装饰", _r0.decoration is not None, True)
+check("保留 on_tap", callable(_r0.on_tap), True)
+
+print()
 print("=== PaginationState 能吃下 TableState 的派生值 ===")
 from ui.navigation.pagination import PaginationState
 

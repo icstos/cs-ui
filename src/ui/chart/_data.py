@@ -306,6 +306,14 @@ def data_bounds(
     )
 
 
+def format_value(value: Number) -> str:
+    """图表里的数值文本：整数不带小数点、小数去掉尾零（``172`` / ``12.4``）。
+
+    悬停提示与柱顶数值标注共用这一条规则，同一根柱子上不会两处写法不一样。
+    """
+    return f"{float(value):g}"
+
+
 def nice_ticks(
     start: float | None, end: float | None, count: int = 5
 ) -> list[float]:

@@ -44,19 +44,21 @@ __all__ = [
 #: 同一版还把 ``SegmentedButton.selected`` 改回 ``set[str]``、``View`` 的布局属性
 #: 标为弃用并修复 ``View.on_size_change``、新增 ``ft.KeyboardKey`` /
 #: ``ft.use_page_size()`` / ``FileStorage``，以及 ``page.show_dialog()`` 等页面方法
-#: 会顺带下发同一轮 handler 改动。1.1.x 已有的 observable 原地通知、富文本
-#: 省略号、``DataTable.build_rows_on_demand`` 等仍然成立。
-FLET_MIN: str = "1.2.0.dev0"
+#: 会顺带下发同一轮 handler 改动。1.2.0 正式版中与组件库直接相关的变化还有
+#: ``DataTable`` 滚动模式（固定表头 / 冻结首列 / 空态）、``flet-charts`` 的柱顶
+#: 标签、``TextField.clear()`` / ``blur()`` 等。1.1.x 已有的 observable 原地通知、
+#: 富文本省略号、``DataTable.build_rows_on_demand`` 等仍然成立。
+FLET_MIN: str = "1.2.0"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
-#: 只锁到次版本而不是 ``==1.2.0.dev0``：同一系列内的补丁版/正式版只修 bug、
+#: 只锁到次版本而不是 ``==1.2.0``：同一系列内的补丁版只修 bug、
 #: 不加破坏性 API，允许自动前进；跨系列（1.3 / 2.0）必须回来重新验证一遍再放行。
 FLET_SERIES: str = "1.2"
 
 #: 源码目录直接运行（尚未 ``pip install``）时的兜底版本，与 pyproject 保持一致。
 #: cs-ui 的版本号自 1.1.4 起与所适配的 flet 基线对齐，便于一眼看出兼容性。
-_FALLBACK_UI_VERSION: str = "1.2.0.dev0"
+_FALLBACK_UI_VERSION: str = "1.2.0"
 
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -142,7 +144,7 @@ def require_flet() -> None:
     """校验 flet 版本，不合格就抛出**能照着做**的错误。
 
     Raises:
-        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.1.x 且 >= 1.1.4 范围内。
+        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.2.x 且 >= 1.2.0 范围内。
     """
     found = _parse(FLET_VERSION)
     if found is None:

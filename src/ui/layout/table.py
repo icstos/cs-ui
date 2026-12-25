@@ -60,6 +60,33 @@ _ROW_COLOR_STRIPE: dict[ft.ControlState, ft.ColorValue] = {
     ft.ControlState.HOVERED: ROW_HOVER,
 }
 
+#: 滚动模式下未显式给 height 时的默认高度：DataTable 滚动模式需要父级有界，
+#: 而 Table 常直接放进可滚动页面 / 文档舞台，自带高度才不依赖调用方。
+DEFAULT_SCROLL_HEIGHT: float = 360.0
+
+#: 重建行时要原样带过去的行级属性（高度、装饰与行点击）；不搬就把调用方的设置
+#: 静默丢了 —— 1.2 的 DataTable 滚动模式专门为行提供了这些口子。
+_ROW_ATTRS: tuple[str, ...] = (
+    "height",
+    "decoration",
+    "selected",
+    "on_tap",
+    "on_double_tap",
+    "on_long_press",
+    "on_secondary_tap",
+    "on_secondary_tap_down",
+    "on_select_change",
+)
+
+
+def _row_extras(row: ft.DataRow) -> dict[str, Any]:
+    """从源行取出需要保留的行级属性（None 的字段交给 flet 默认值）。"""
+    return {
+        name: value
+        for name in _ROW_ATTRS
+        if (value := getattr(row, name, None)) is not None
+    }
+
 
 @ft.observable
 @dataclass
@@ -79,6 +106,14 @@ class TableState:
         with_paged: 是否启用分页，默认 True。
         current_page: 初始页码，默认 1。
         zebra: 是否给奇数行铺一层淡底，默认 False。
+        scroll: 是否启用 DataTable 1.2 滚动模式（固定表头、冻结首列、自身滚动），
+            默认 False（保持原来的内容宽度 + 外层横向滚动）。
+        fixed_left_columns: 冻结左侧几列；``None`` 为自动（滚动模式且有编号列时
+            冻结编号列 1 列，否则 0 列）。
+        min_content_width: 滚动模式下列宽的最小内容宽度，窄于此值时自身横向滚动；
+            留空按列数估算（每列 144px，下限 480）。
+        empty_text: 无数据时的占位文案；滚动模式留空时用界面语言的默认文案。
+        height: 滚动模式的表格高度；留空取 :data:`DEFAULT_SCROLL_HEIGHT`。
     """
 
     data_table: ft.DataTable
@@ -87,6 +122,11 @@ class TableState:
     with_paged: bool = True
     current_page: int = 1
     zebra: bool = False
+    scroll: bool = False
+    fixed_left_columns: int | None = None
+    min_content_width: float | None = None
+    empty_text: str | None = None
+    height: float | None = None
 
     #: 数据源引用。``init=False`` 因为它由 ``data_table`` 推导，不该被外部传。
     _source: ft.DataTable = field(init=False, repr=False)
@@ -112,6 +152,38 @@ class TableState:
 
     def clamp_page(self, page: int) -> int:
         return page if 1 <= page <= self.num_pages else 1
+
+    def scroll_height(self) -> float:
+        """滚动模式的表格高度：显式 ``height`` 优先，否则用默认值（纯函数）。"""
+        return float(self.height) if self.height is not None else DEFAULT_SCROLL_HEIGHT
+
+    def fixed_columns(self) -> int:
+        """实际冻结的左侧列数（纯函数）。
+
+        * 非滚动模式：0（DataTable 的 fixed_left_columns 只在滚动模式生效）。
+        * 滚动模式且显式给了值：采用它（负数归 0）。
+        * 自动：有编号列时冻结它（它在最左且跨页连续），否则 0。
+        """
+        if not self.scroll:
+            return 0
+        if self.fixed_left_columns is not None:
+            return max(0, int(self.fixed_left_columns))
+        return 1 if self.with_number else 0
+
+    def scroll_min_content_width(self) -> float | None:
+        """滚动模式的 ``min_content_width``（纯函数）。
+
+        非滚动模式返回 ``None``（只读不生效）。滚动模式不给值时按列数估算：
+        滚动模式把列按比例分在可用宽度里，窄窗口下没下限就会把「订单号」
+        挤成逐字换行；下限 144px/列 让常见短文本不折行，窗口比它窄时换成
+        横向滚动，而不是把内容压碎。
+        """
+        if not self.scroll:
+            return None
+        if self.min_content_width is not None:
+            return float(self.min_content_width)
+        columns = len(self.columns())
+        return max(480.0, 144.0 * columns)
 
     def page_slice(self, page: int) -> tuple[list[ft.DataRow], int]:
         """返回 (本页行, 本页首行的全局下标)。下标用于编号。"""
@@ -152,6 +224,7 @@ class TableState:
                 ft.DataRow(
                     cells=cells,
                     color=_ROW_COLOR_STRIPE if striped else _ROW_COLOR,
+                    **_row_extras(row),
                 )
             )
         return rows
@@ -163,6 +236,11 @@ def _default_state(
     with_number: bool,
     with_paged: bool,
     zebra: bool,
+    scroll: bool = False,
+    fixed_left_columns: int | None = None,
+    min_content_width: float | None = None,
+    empty_text: str | None = None,
+    height: float | None = None,
 ) -> TableState:
     # ft.DataTable 的 columns 是必填位置参数，空表才需要补一列占位 ——
     # 有数据源时别再白造一张占位表（每次重绘都会来这一趟）。
@@ -176,6 +254,11 @@ def _default_state(
         with_number=with_number,
         with_paged=with_paged,
         zebra=zebra,
+        scroll=scroll,
+        fixed_left_columns=fixed_left_columns,
+        min_content_width=min_content_width,
+        empty_text=empty_text,
+        height=height,
     )
 
 
@@ -189,6 +272,11 @@ def Table(
     *,
     state: TableState | None = None,
     expand: bool = True,
+    scroll: bool = False,
+    fixed_left_columns: int | None = None,
+    min_content_width: float | None = None,
+    empty_text: str | None = None,
+    height: float | None = None,
 ) -> ft.Control:
     """数据表格。
 
@@ -200,6 +288,13 @@ def Table(
         zebra: 奇数行是否铺淡底，默认 False。
         state: 外部持有的状态句柄。需要「在组件外读页码 / 主动翻页」时用它。
         expand: 表格是否纵向撑满剩余空间，默认 True。
+        scroll: 启用 DataTable 1.2 滚动模式：固定表头、表格自身纵向滚动；
+            默认 False 保持原有布局。
+        fixed_left_columns: 滚动模式冻结左侧几列；``None`` 自动（有编号列时冻结
+            编号列）。
+        min_content_width: 滚动模式的最小内容宽度，窗口窄于此值时自身横向滚动。
+        empty_text: 无数据时的占位文案；非滚动模式留空则保持原样（不显示占位）。
+        height: 滚动模式的表格高度；留空取 ``360``。
 
     Example:
         >>> Table(data_table=dt, rows_per_page=10)  # doctest: +SKIP
@@ -207,7 +302,16 @@ def Table(
     # 订阅语言：表头「编号 / #」与分页器文案都要跟着切
     use_t()
     table_state = state or _default_state(
-        data_table, rows_per_page, with_number, with_paged, zebra
+        data_table,
+        rows_per_page,
+        with_number,
+        with_paged,
+        zebra,
+        scroll,
+        fixed_left_columns,
+        min_content_width,
+        empty_text,
+        height,
     )
     # 页码的真源是内部 state。`use_state` 的初值参数**每次渲染都会被求值**，
     # 所以绝不能让它跟着 external 漂移 —— 用 use_ref 把首次的值锁死。
@@ -229,24 +333,64 @@ def Table(
         if target != page:
             set_page(target)
 
-    data_table_ctl = ft.DataTable(
-        columns=table_state.columns(),
-        rows=table_state.build_rows(page),
-        heading_row_color=HEADING_ROW_COLOR,
-        horizontal_lines=HORIZONTAL_LINE,
-        border=TABLE_BORDER,
-        expand=expand,
+    empty_control = (
+        ft.Container(
+            padding=ft.Padding.symmetric(vertical=SPACE["6"]),
+            alignment=ft.Alignment.CENTER,
+            content=ft.Text(
+                table_state.empty_text or t("ui.table.empty"),
+                size=FONT_SIZE["small"],
+                color=_MUTED,
+            ),
+        )
+        if table_state.scroll or table_state.empty_text is not None
+        else None
     )
 
-    # 横向滚动：宽度交给内容算，列一多就横向滚，而不是撑破卡片被裁掉。
+    if table_state.scroll:
+        # 1.2 的 DataTable 滚动模式：表格自己纵向滚，表头始终固定；
+        # ``height`` 给它一个有界高度，``expand`` 在滚动模式下不参与。
+        data_table_ctl = ft.DataTable(
+            columns=table_state.columns(),
+            rows=table_state.build_rows(page),
+            heading_row_color=HEADING_ROW_COLOR,
+            horizontal_lines=HORIZONTAL_LINE,
+            border=TABLE_BORDER,
+            scroll=ft.ScrollMode.AUTO,
+            height=table_state.scroll_height(),
+            fixed_top_rows=1,
+            fixed_left_columns=table_state.fixed_columns(),
+            fixed_columns_color=HEADING_ROW_COLOR,
+            fixed_corner_color=HEADING_ROW_COLOR,
+            min_content_width=table_state.scroll_min_content_width(),
+            empty=empty_control,
+        )
+    else:
+        data_table_ctl = ft.DataTable(
+            columns=table_state.columns(),
+            rows=table_state.build_rows(page),
+            heading_row_color=HEADING_ROW_COLOR,
+            horizontal_lines=HORIZONTAL_LINE,
+            border=TABLE_BORDER,
+            expand=expand,
+            empty=empty_control,
+        )
+
+    # 默认模式横向滚动：宽度交给内容算，列一多就横向滚，而不是撑破卡片被裁掉。
     # 外面包一层 Container 是必要的 —— DataTable 若直接挂在滚动 Row 下，
     # `expand` 会被当成 Expanded 塞进无界宽度，布局直接失败。
+    # 滚动模式由 DataTable 自己管纵横滚动，不能再套一层横向滚动 Row（宽度会无界）。
+    table_content = (
+        ft.Container(content=data_table_ctl)
+        if table_state.scroll
+        else ft.Row(
+            scroll=ft.ScrollMode.AUTO,
+            controls=[ft.Container(content=data_table_ctl)],
+        )
+    )
     table_card = ft.Card(
         ft.Container(
-            content=ft.Row(
-                scroll=ft.ScrollMode.AUTO,
-                controls=[ft.Container(content=data_table_ctl)],
-            ),
+            content=table_content,
             bgcolor=ft.Colors.SURFACE,
             border=ft.Border.all(1, ft.Colors.OUTLINE),
         )
@@ -582,6 +726,41 @@ def _empty() -> ft.Control:
     )
 
 
+@ft.component
+def _empty() -> ft.Control:
+    """0 行：表头与「共 0 项」照常出现，空态文案由调用方补。"""
+    return ft.Column(
+        spacing=SPACE["2"],
+        controls=[
+            Table(data_table=_table(_ORDER_HEADERS, ()), rows_per_page=5),
+            ft.Text(
+                "还没有订单，新的订单会出现在这里。",
+                size=FONT_SIZE["small"],
+                color=_MUTED,
+            ),
+        ],
+    )
+
+
+@ft.component
+def _scrollable() -> ft.Control:
+    """1.2 DataTable 滚动模式：固定表头 + 冻结编号列，内容区自己纵横滚动。"""
+    return Table(
+        data_table=_table(_WIDE_HEADERS, _WIDE_ROWS, numeric=(4, 5, 6)),
+        with_paged=False,
+        scroll=True,
+        height=260,
+    )
+
+
+_SCROLL_CODE = """Table(
+    data_table=dt,
+    with_paged=False,
+    scroll=True,               # 1.2 DataTable 滚动模式
+    height=260,                # 滚动模式需要界高
+    # min_content_width 留空：按列数估算（144px/列），窄于它时自身横向滚动
+)"""
+
 _BASIC_CODE = """dt = DataTable(
     columns=[
         DataColumn(Text("订单号")),
@@ -604,7 +783,9 @@ SPEC = Spec(
         "Table 是「逐行逐列比对」的默认选择：它把 flet 的 DataTable 按页切开，"
         "补上连号的「编号」列和底部分页器，并给每一行加悬停底色。数据仍然是调用方"
         "手里的 DataTable —— 列宽、排序、数字对齐、单元格里放什么，全由那份定义决定；"
-        "Table 只保证「这一页该显示哪几行」，不碰业务数据。"
+        "Table 只保证「这一页该显示哪几行」，不碰业务数据。默认按内容宽度排布并"
+        "整张横向滚动；``scroll=True`` 切到 1.2 的 DataTable 滚动模式，行数多时"
+        "表头固定、首列可冻结，不需要调用方再包一层滚动容器。"
     ),
     anatomy=[
         (
@@ -622,8 +803,9 @@ SPEC = Spec(
         (
             "横向滚动",
             (
-                "列宽取表头与单元格里较宽的那个（DataTable 没有固定列宽参数），列多时横向滚动；"
-                "表头与数据在同一个滚动区，不会错位。"
+                "默认（scroll=False）按内容宽度排布，列多时整张横向滚动、表头跟着走；"
+                "scroll=True 走 1.2 原生滚动模式，表头固定、编号列默认可冻结、"
+                "min_content_width 以下自身横向滚动。"
             ),
         ),
         (
@@ -639,7 +821,10 @@ SPEC = Spec(
     avoid=[
         "只有一两列的简单列表：ListTile / ListView 更轻，也不会有横向滚动",
         "每项形态差异很大（大图、长文、整块操作区）：用卡片流，DataTable 会强行对齐网格",
-        "需要就地编辑、列冻结、分组折叠：DataTable 不支持，换 flet-datatable2 或自绘",
+        (
+            "需要就地编辑、分组折叠：表格不支持；列冻结 / 固定表头是 1.2 DataTable "
+            "滚动模式的内置能力，用 scroll=True，不必再换 flet-datatable2"
+        ),
     ],
     examples=[
         Example(
@@ -671,6 +856,14 @@ SPEC = Spec(
             padded=False,
             height=240,
         ),
+        Example(
+            "固定表头与冻结首列",
+            _scrollable,
+            hint="scroll=True：12 行 × 10 列，表头固定、编号列冻结在左；列宽下限按列数估算，窗口不够宽就横向滚。",
+            code=_SCROLL_CODE,
+            padded=False,
+            height=320,
+        ),
     ],
     api=[
         Api("data_table", "DataTable", "", "数据源；与 state 二选一，都不给则渲染空表"),
@@ -691,6 +884,36 @@ SPEC = Spec(
             "1",
             "TableState 的初始页码，1 起；越界会被夹回第 1 页",
         ),
+        Api(
+            "scroll",
+            "bool",
+            "False",
+            "启用 1.2 DataTable 滚动模式：固定表头、自身滚动；默认关闭保持原布局",
+        ),
+        Api(
+            "fixed_left_columns",
+            "int | None",
+            "None",
+            "冻结左侧几列；None 自动（有编号列时冻结编号列），仅滚动模式生效",
+        ),
+        Api(
+            "min_content_width",
+            "float | None",
+            "None",
+            "滚动模式的最小内容宽度；留空按列数估算（144px/列，下限 480），窄于它时横向滚动",
+        ),
+        Api(
+            "empty_text",
+            "str | None",
+            "None",
+            "无数据占位文案；滚动模式留空用界面语言默认文案，非滚动模式留空不显示",
+        ),
+        Api(
+            "height",
+            "float | None",
+            "None",
+            "滚动模式的表格高度；留空取 360（DataTable 滚动模式需要界高）",
+        ),
     ],
     notes=[
         info(
@@ -702,8 +925,15 @@ SPEC = Spec(
             "有底、翻到第 2 页就没了。颜色走 3% 的 on_surface 叠加，明暗主题都成立。"
         ),
         warn(
-            "空表只保留表头与「共 0 项」，组件不猜业务文案。要插画或「暂无订单」提示，"
-            "在 Table 外面自己加一段 —— 见「空表」示例。"
+            "非滚动模式下空表只保留表头与「共 0 项」，组件不猜业务文案，要插画或"
+            "「暂无订单」提示在 Table 外自己加 —— 见「空表」示例；滚动模式无数据时"
+            "会显示内置占位（可按界面语言切换，或用 empty_text 覆盖）。"
+        ),
+        info(
+            "flet 1.2 把 DataTable2 的滚动引擎并入 DataTable：scroll=True 时表头固定"
+            "（fixed_top_rows=1）、fixed_left_columns 冻结左侧列、min_content_width "
+            "控制横向滚动阈值。Table 自动把编号列设为冻结首列（fixed_left_columns=None），"
+            "并保留源 DataRow 的 height / decoration / 各点击回调。"
         ),
     ],
     tags=("表格", "table", "datatable", "斑马纹", "分页", "数据"),
