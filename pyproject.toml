@@ -3,6 +3,8 @@ name = "cs-ui"
 version = "1.2.0"
 description = "A Python UI framework inspired by Flet"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "Shawn Chen", email = "cs@cstos.com" }]
 dependencies = [
@@ -24,7 +26,7 @@ Documentation = "https://www.github.com/icstos/cs-ui"
 Issues = "https://www.github.com/icstos/cs-ui/issues"
 
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
