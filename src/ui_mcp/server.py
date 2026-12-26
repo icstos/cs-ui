@@ -63,19 +63,20 @@ mcp = FastMCP(
     "ui-mcp",
     version=__version__,
     instructions=(
-        "cs-ui（包名 `ui`，基于 flet 1.x）的组件库 API 服务："
+        "cs-ui（包名 `ui`，基于 flet 1.2.x）的组件库 API 服务："
         f"{_COUNTS.get('components', 0)} 个组件 / {_COUNTS.get('functions', 0)} 个函数 / "
         f"{_COUNTS.get('constants', 0)} 个令牌常量，索引 ui {_META.get('version', '?')} / "
         f"flet {_META.get('flet', '?')}；本次启用：{', '.join(_GROUPS)}。\n"
         "工作方式：\n"
         "1. 心里有名字就先 get_api(name)（支持 'A,B' 逗号批量）—— 最便宜的验证，"
-        "not found 会附 did_you_mean 候选；\n"
+        "not found 会附 did_you_mean 候选；返回里带 `docs:` 官网路由与 `real usage`；\n"
         "2. `pattern:` 决定写法：static 直接构造；observable 必须调 .ui()，"
-        "且用 state()/use_ref 固定实例；function 直接当控件用；\n"
+        "且用 ft.use_ref（或 demo 里的 state() 辅助函数）固定实例；function 直接当控件用；\n"
         "3. 继承成员用 get_api(name, query='on_')；令牌取值用 get_api('SPACE')；\n"
         "4. 写代码前读 get_guidelines('overview') —— frozen 树、page.render、"
-        "响应式、颜色串这些坑查 API 查不出来；\n"
-        "5. 真实写法：search_examples(query) → get_example(id)。\n"
+        "响应式、颜色串、TextField 高度陷阱这些坑查 API 查不出来；\n"
+        "5. 真实写法：search_examples(query) → get_example(id)，含 examples/ 宿主与"
+        "组件页同源的 SPEC 演示。\n"
         "所有公开符号都能 `from ui import X` 导入。"
     ),
 )

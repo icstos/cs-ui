@@ -485,27 +485,28 @@ model's memory of cs-ui is necessarily stale and partly invented, so let it **lo
 of guess.
 
 The index is **built by runtime introspection** (`@ft.control` flattens the constructor,
-`@ft.observable` generates a proxy class — static scanning cannot see the real signature). Three JSON
-files ship with the package; the server never imports `ui`:
+`@ft.observable` generates a proxy class — static scanning cannot see the real signature),
+enriched with `ui.core.catalog` (Chinese names, SPEC tags, official examples and doc routes).
+Three JSON files ship with the package; the server never imports `ui`:
 
 | Artifact | Contents |
 |---|---|
-| `data/api.json` | 95 components, 45 data classes, 211 functions, 7 enums, 52 token constants, plus member tables for 46 inherited external classes |
-| `data/examples.json` | `examples/` split by page + a real call snippet for every component |
+| `data/api.json` | 96 components, 57 data classes, 262 functions, 7 enums, 53 token constants, plus member tables for 49 inherited external classes |
+| `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 112 components |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 
-12 tools; `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` disables a whole group:
+10 tools; `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` disables a whole group:
 
 | Tool | Purpose |
 |---|---|
-| `get_api(name, member=, query=, format=)` | Primary verifier. Components / data classes / functions / enums / token constants / external base classes |
+| `get_api(name, member=, query=, format=)` | Primary verifier. Components / data classes / functions / enums / token constants / external base classes; includes `docs:` route and `real usage` |
 | `list_components(category=, pattern=, kind=)` | Browse by category or paradigm (static / observable / function); compact one-line text |
 | `search_components(query)` | Bilingual semantic search ("paging table" → Table, "spacing" → SPACE); returns compact lines with Chinese aliases |
-| `get_enum` / `search_enum_members` / `enum_has_member` | Enum verification |
+| `get_enum(name, query=, limit=)` | Enum definition and member values (`query` filters members) |
 | `find_icon(query, family=)` | Find icons by concept (Material + Cupertino, Chinese mapping included) |
 | `search_examples` / `get_example` | Find example pages, read real source |
 | `search_docs` / `get_doc` | Search documentation sections |
-| `get_guidelines(topic)` | **Hard-won rules**: frozen trees, the STRETCH trap, responsive, palette, tokens, verification scripts |
+| `get_guidelines(topic)` | **Hard-won rules**: flet 1.2.0 baseline, frozen trees, the STRETCH trap, responsive, palette, tokens, verification scripts |
 
 ```bash
 pip install -e ".[mcp]"      # fastmcp dependency
@@ -523,7 +524,9 @@ ui-mcp guide responsive       # print the guidelines in a terminal
 }
 ```
 
-A new component needs a line in `src/ui_mcp/aliases.py`, otherwise Chinese search will not find it.
+Components registered in `ui.core.catalog` automatically gain Chinese aliases, official SPEC
+examples and a `docs:` route; add a line in `src/ui_mcp/aliases.py` for extra synonyms and for
+non-component symbols (functions / constants / enums).
 
 ## References
 

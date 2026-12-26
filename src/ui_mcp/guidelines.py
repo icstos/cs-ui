@@ -20,7 +20,7 @@ GUIDELINES: list[dict[str, Any]] = [
         "title": "cs-ui 是什么 / 怎么导入",
         "tags": ["入门", "导入", "结构", "范式"],
         "body": """\
-cs-ui 是 flet 1.x 的组件库（产品名 cs-ui，Python 包名 `ui`），95 个组件，
+cs-ui 是 flet 1.2.x 的组件库（产品名 cs-ui，Python 包名 `ui`），90+ 个组件，
 按 `ai / input / layout / display / feedback / navigation / chart / core` 分目录，
 另有三层框架能力：**设计令牌**（tokens）、**主题与色板**（theme / palette）、
 **响应式**（responsive）。
@@ -39,10 +39,11 @@ cs-ui 是 flet 1.x 的组件库（产品名 cs-ui，Python 包名 `ui`），95 �
        Column(controls=[input_.ui()])
    漏掉 `.ui()` 会渲染成空白/灰块，且**不报错**。
 
-浏览清单：`list_components(category="input")`；查具体符号：`get_api("SelectBox")`；
+浏览清单：`list_components(category="input")`；查具体符号：`get_api("SelectBox")`
+（返回里带 `docs:` 官网路由与 `real usage` 真实调用）；
 查令牌取值：`get_api("SPACE")` / `get_api("BREAKPOINT")`（常量也在索引里）。
 改代码前先读 `get_guidelines("frozen")` 与 `get_guidelines("layout")` 两条。
-示例页：`search_examples("表单")`。""",
+示例：`search_examples("表单")` 既搜 `examples/` 宿主，也搜组件页同源的 `SPEC` 演示。""",
     },
     {
         "topic": "rendering",
@@ -106,10 +107,11 @@ width / 文本 / 颜色）一定生效。所以：
         "tags": ["Input", "Checkbox", "SelectBox", ".ui()", "state", "use_ref"],
         "body": """\
 走「数据对象 + `ui()`」范式的组件（`list_components(pattern="observable")` 可查全，
-28 个：Input / Checkbox / Switch / Radio / SelectBox / MultiSelect / Chip / Slider /
-RangeSlider / ColorPicker / DateInput / DateTimeInput / NumberInput / Cascader /
-Transfer / Tree / FilePicker / DirPicker / FileSaver / ImagePicker / ImageGridView /
-Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
+含 Input / Checkbox / CheckboxGroup / Switch / Radio / SelectBox / MultiSelect /
+Chip / Slider / RangeSlider / ColorPicker / DateInput / DateTimeInput / NumberInput /
+Cascader / Transfer / Tree / FilePicker / DirPicker / FileSaver / ImagePicker /
+ImageGridView / Calendar / Carousel / Heatmap / LogContainer / NumberAnimation /
+AdvancedTabs / Tour / Menu …）
 
 正确写法（必须在 `@ft.component` 里）：
 
@@ -154,6 +156,11 @@ Calendar / Carousel / Heatmap / LogContainer / NumberAnimation / Menu …）
 
 它们依赖 `page.overlay`，所以又回到 `rendering` 那条：必须
 `page.render` + `Router(manage_views=False)`，否则面板一片空白。
+
+浮层节点由 `use_float_layer` / `_FloatLayer` 统一托管：**同一页同位置复用一个
+overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities` 迁移控件 ID
+（否则面板里的 `TextField` 会 remount、光标与焦点立刻丢）。只在锚定方向 /
+遮罩孔洞这类结构变化时才重建节点。别自己往 `page.overlay.append` 堆节点。
 
 已知限制（flet 1.x，非本项目 bug）：`Pagination` 的"前往 __ 页"输入框、
 `ImageGridView` 的下拉在 frozen 树里点不开。""",
@@ -256,6 +263,14 @@ corner_radius` 与 `segments`；`ChartEventType` 新增右键与长按。新增 
 不直接调控件方法**。`Dropdown` 1.2 修了 `height` / `dense` / `menu_width` /
 `menu_height` 与无宽度时填满拉伸父容器（建议不要再手写菜单宽补偿）；
 `Chip` 无回调不再看起来像禁用态。
+
+**输入框高度的实测陷阱**：1.2 客户端**不应用** `TextField.height`——只传
+`height=36` 仍会得到约 23px 的扁框。真实高度由 `dense` + `content_padding`
++ `size_constraints` 决定：cs-ui `Input` 用 `outline_input_padding_y()` 按
+`INPUT_HEIGHT`（36）反推纵向内边距，单行另给 `BoxConstraints(min_height=36,
+max_height=36)` 防前后缀顶高；但带 `helper_text` / `error_text` 时**不能**下
+发紧高度约束（Flutter 会把副文本翻到框上方并压扁输入框）。自定义输入框别只调
+`height`，照 `get_api("input_content_padding")` 的思路走。
 
 **七、页面方法与弹层。** `page.show_dialog()` / `page.add()` 等页面方法现在会
 顺带下发同一轮 handler 的改动；控件被隐藏、移除或移到别的 View 时，对话框 /
@@ -533,6 +548,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/check_all.py                 # 唯一入口，分钟级（项数随逻辑测试增长）
     python scripts/check_all.py --stage fast    # 改样式时够用
     python scripts/check_all.py --stage visual  # 才开窗口截图
+    ui-mcp check                                # 索引是否落后源码 / ui / flet 版本
 
 分项（多数是纯逻辑断言，不开窗）：
 
@@ -542,6 +558,10 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_responsive_logic.py         # 响应式契约（100 条）
     python scripts/_text_logic.py               # Quote/Heading 结构不变量
     python scripts/_table_logic.py              # Table 分页纯函数
+    python scripts/_input_logic.py              # Input 补高公式与前后缀内边距
+    python scripts/_float_layer_logic.py        # 浮层节点复用 / 焦点保持
+    python scripts/_flet_compat_logic.py        # flet 1.2.0 基线行为实测
+    python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶
     python scripts/_feedback_logic.py           # Message / Notification 栈
     python scripts/_calendar_logic.py           # Calendar 网格 / 状态机

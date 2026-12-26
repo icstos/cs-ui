@@ -455,26 +455,27 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 模型对 cs-ui 的记忆必然是过期的、而且是编造的，与其让它猜，不如让它**查**。
 
 索引是**运行时内省**出来的（`@ft.control` 把构造器拍平、`@ft.observable` 造代理类，静态扫描
-看不到真实签名），随包分发三份 JSON，服务期不 import `ui`：
+看不到真实签名），并由 `ui.core.catalog` 补齐中文名、SPEC 标签、官方示例与官网路由；随包分发
+三份 JSON，服务期不 import `ui`：
 
 | 产物 | 内容 |
 |---|---|
-| `data/api.json` | 95 个组件、45 个数据类、211 个函数、7 个枚举、52 个令牌常量，外加组件继承到的 46 个外部类成员表 |
-| `data/examples.json` | `examples/` 拆页 + 每个组件的真实调用片段 |
+| `data/api.json` | 96 个组件、57 个数据类、262 个函数、7 个枚举、53 个令牌常量，外加组件继承到的 49 个外部类成员表 |
+| `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 112 个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 
-12 个工具，可用 `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` 关掉整组：
+10 个工具，可用 `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` 关掉整组：
 
 | 工具 | 用途 |
 |---|---|
-| `get_api(name, member=, query=, format=)` | 主验证器。查组件 / 数据类 / 函数 / 枚举 / 令牌常量 / 外部基类 |
+| `get_api(name, member=, query=, format=)` | 主验证器。查组件 / 数据类 / 函数 / 枚举 / 令牌常量 / 外部基类，附 `docs:` 路由与 `real usage` |
 | `list_components(category=, pattern=, kind=)` | 按分类 / 范式（static / observable / function）浏览，紧凑文本一行一条 |
 | `search_components(query)` | 中英文语义检索（"翻页表格" → Table，"间距" → SPACE），返回带中文别名的紧凑文本 |
-| `get_enum` / `search_enum_members` / `enum_has_member` | 枚举查证 |
+| `get_enum(name, query=, limit=)` | 枚举定义与成员取值（`query` 直接筛成员） |
 | `find_icon(query, family=)` | 按概念找图标（Material + Cupertino，内置中文映射） |
 | `search_examples` / `get_example` | 找示例页、读真实源码 |
 | `search_docs` / `get_doc` | 搜文档段落 |
-| `get_guidelines(topic)` | **经验条款**：frozen 树、STRETCH 陷阱、响应式、色板、令牌、验证脚本 |
+| `get_guidelines(topic)` | **经验条款**：flet 1.2.0 基线、frozen 树、STRETCH 陷阱、响应式、色板、令牌、验证脚本 |
 
 ```bash
 pip install -e ".[mcp]"      # 装 fastmcp 依赖
@@ -492,7 +493,8 @@ ui-mcp guide responsive       # 终端里直接看经验条款
 }
 ```
 
-新增组件要往 `src/ui_mcp/aliases.py` 补一行中文别名，否则中文搜不到它。
+登记进 `ui.core.catalog` 的组件会自动获得中文名 / SPEC 标签别名、官方示例与 `docs:` 路由；
+额外近义词与非组件符号（函数 / 常量 / 枚举）再往 `src/ui_mcp/aliases.py` 补一行。
 
 ## 参考
 

@@ -162,6 +162,8 @@ def render_text(hit: dict[str, Any]) -> str:
             lines.append(f"import: from ui import {name}")
         else:
             lines.append(f"import: from {module} import {name}")
+    if hit.get("doc_route"):
+        lines.append(f"docs: {hit['doc_route']}")
     if hit.get("internal"):
         lines.append("note: 内部符号（私有模块里的实现细节），一般不该直接用。")
 
@@ -199,7 +201,10 @@ def render_text(hit: dict[str, Any]) -> str:
     if sites:
         site = sites[0]
         snippet = (site.get("snippet") or "").strip()
-        lines.append(f"real usage — {site['example']} ({site['file']}:{site['line']}):")
+        where = site["file"]
+        if not str(site["example"]).startswith("spec/"):
+            where += f":{site['line']}"
+        lines.append(f"real usage — {site['example']} ({where}):")
         lines.extend("  " + line for line in snippet.splitlines())
         if len(sites) > 1:
             others = ", ".join(s["example"] for s in sites[1:])
@@ -356,6 +361,7 @@ class ApiStore:
                             "demo_sections": " ".join(entry.get("demo_sections") or []),
                             # 别名既参与打分（拼成串），又留原件供精确命中加分
                             "raw_aliases": aliases,
+                            "raw_primary_aliases": entry.get("primary_aliases") or [],
                             "aliases": " ".join(aliases),
                             "snippets": " ".join(
                                 site.get("snippet", "")
@@ -370,10 +376,19 @@ class ApiStore:
         wanted = query.strip().lower()
 
         def boost(entry: dict[str, Any]) -> float:
-            names = [entry["name"].lower()] + [a.lower() for a in entry["raw_aliases"]]
-            if wanted in names:
+            primary = [entry["name"].lower()] + [
+                a.lower() for a in entry["raw_primary_aliases"]
+            ]
+            all_names = [entry["name"].lower()] + [
+                a.lower() for a in entry["raw_aliases"]
+            ]
+            if wanted in primary:
+                return 40.0
+            if wanted in all_names:
                 return 20.0
-            if any(name.startswith(wanted) for name in names):
+            if any(name.startswith(wanted) for name in primary):
+                return 12.0
+            if any(name.startswith(wanted) for name in all_names):
                 return 6.0
             return 0.0
 

@@ -4,11 +4,12 @@
 本包把**当前安装版本**的 cs-ui API 索引成数据文件，通过 MCP 工具喂给
 AI agent，把"猜 API"变成"查 API"。
 
-对外只导出两样东西：
+对外导出：
 
 - :data:`mcp` —— FastMCP 实例，可被 ``fastmcp.Client`` 或
   ``pydantic_ai.MCPToolset`` 进程内直接消费；
-- :func:`main` —— 命令行入口（``ui-mcp`` / ``python -m ui_mcp``）。
+- :func:`main` —— 命令行入口（``ui-mcp`` / ``python -m ui_mcp``）；
+- :data:`__pkg_name__` / :data:`__version__` —— 与 ``cs-ui`` 同源的包元信息。
 
 注意：包名 ``ui_mcp`` 与产品名 "ui-mcp" 分开写，理由同 ``ui/__init__.py``
 里那条注释 —— 别把产品名塞进 ``__name__``，否则 import 报错会误导人。
@@ -17,7 +18,7 @@ AI agent，把"猜 API"变成"查 API"。
 from ui_mcp.__about__ import __pkg_name__, __version__
 from ui_mcp.server import mcp
 
-__all__ = ["mcp", "main", "__pkg_name__", "__version__"]
+__all__ = ["__pkg_name__", "__version__", "main", "mcp"]
 
 
 def main(argv: list[str] | None = None) -> int:

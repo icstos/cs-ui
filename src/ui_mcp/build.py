@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ui_mcp import aliases, docs, examples, introspect, paths
+from ui_mcp import aliases, docs, examples, introspect, paths, specs
 
 #: 索引的输入：任一文件比 ``api.json`` 新，索引就算过期。
 #: ``examples/**`` 必须整目录盯住，新增或删除示例都要让索引失效。
@@ -57,19 +57,48 @@ def build(
         for entry in api[bucket]
     }
 
-    # 中文别名：手写表 + 源码里的别名
+    # 中文别名：手写表 + 源码里的别名 + 组件目录的中文名 / SPEC.tags
+    catalog_aliases = specs.aliases()
+    catalog_primary = specs.primary_aliases()
+    routes = specs.doc_routes()
     for bucket in ("components", "types", "functions", "enums", "constants"):
         for entry in api[bucket]:
-            extra = aliases.for_name(entry["name"])
+            primary = [
+                *aliases.for_name(entry["name"]),
+                *catalog_primary.get(entry["name"], []),
+            ]
+            if primary:
+                entry["primary_aliases"] = list(dict.fromkeys(primary))
+            extra = [*primary, *catalog_aliases.get(entry["name"], [])]
             if extra:
                 merged = list(dict.fromkeys([*(entry.get("aliases") or []), *extra]))
                 entry["aliases"] = merged
+            for entry in api[bucket]:
+                route = routes.get(entry["name"])
+                if route:
+                    entry["doc_route"] = route
 
     summary: dict[str, Any] = {"root": str(project), "files": {}}
 
     if with_examples:
         example_data = examples.build(project, known)
+        spec_data = specs.build_examples(known)
+        example_data["examples"].extend(spec_data["examples"])
         usage = example_data["usage"]
+        for name, spec_sites in spec_data["usage"].items():
+            sites = usage.setdefault(name, [])
+            for site in spec_sites:
+                if len(sites) >= specs.MAX_USAGE_SITES:
+                    break
+                if not any(s["example"] == site["example"] for s in sites):
+                    sites.append(site)
+        example_data["meta"].update(
+            {
+                "examples": len(example_data["examples"]),
+                "usage_components": len(usage),
+                "spec_examples": len(spec_data["examples"]),
+            }
+        )
         for bucket in ("components", "types", "functions", "enums"):
             for entry in api[bucket]:
                 sites = usage.get(entry["name"])

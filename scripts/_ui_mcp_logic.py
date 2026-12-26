@@ -9,8 +9,10 @@
 3. **查询层** —— 名称/别名/继承链/枚举/常量/不存在符号的行为，含**只差大小写**
    的同名符号（`Viewport` 类 vs `viewport()` 函数）；
 4. **中文检索** —— "按钮"必须命中 Button、"间距"必须命中 SPACE（依赖手写别名表）；
-5. **条款与新鲜度** —— 经验条款要跟着框架更新（响应式 / 色板），`staleness()`
-   要同时盯源码 mtime 与 ui/flet 版本漂移。
+5. **项目目录回流** —— `ui.core.catalog` 的中文名、SPEC 示例与官网路由都进索引，
+   中文检索与 `get_api` 的真实用法覆盖全部文档组件；
+6. **条款与新鲜度** —— 经验条款要跟着框架更新（1.2.0 基线 / 响应式 / 色板 /
+   TextField 高度陷阱），`staleness()` 同时盯源码 mtime 与 ui/flet 版本漂移。
 
 跑法：``python scripts/_ui_mcp_logic.py``
 """
@@ -27,6 +29,7 @@ import inspect
 
 import flet as ft
 
+from ui.core import catalog
 from ui_mcp import aliases, guidelines, paths
 from ui_mcp.build import WATCHED_GLOBS, staleness
 from ui_mcp.docs import DocsIndex
@@ -225,6 +228,30 @@ indexed = {
     for e in api_store.entries(bucket)
 }
 check("别名表没有指向不存在的符号", sorted(k for k in aliases.ALIASES if k not in indexed), [])
+check("中文别名可解析到新组件", api_store.get("状态栏")["name"], "StatusBar")
+check("中文别名可解析到版本常量", api_store.get("flet 最低版本")["name"], "FLET_MIN")
+
+# ---------------------------------------------------------------- 目录回流
+print()
+print("=== ui.core.catalog 回流（中文名 / SPEC 示例 / 文档路由）===")
+check_true("目录条目已入索引", len(catalog.ENTRIES) > 70)
+missing_zh = [
+    item.attr
+    for item in catalog.ENTRIES.values()
+    if item.attr in indexed
+    and item.name.partition(" ")[2].strip()
+    and item.name.partition(" ")[2].strip() not in (api_store.get(item.attr) or {}).get("aliases", [])
+]
+check("已索引组件的目录中文名全部回填为别名", missing_zh, [])
+check("Input 带官网路由", api_store.get("Input")["doc_route"], "/components/form/input")
+check("Table 带官网路由", api_store.get("Table")["doc_route"], "/components/layout/table")
+check("主别名精确命中 Input（不被 SPEC.tags 抢排）", api_store.search("输入框", limit=1)[0]["name"], "Input")
+check("目录中文名能搜到新组件", api_store.search("漫游指引", limit=1)[0]["name"], "Tour")
+spec_index = ExamplesIndex()
+check_true("SPEC 官方示例进了 examples.json", any(e["id"].startswith("spec/") for e in spec_index.all()))
+check_true("SPEC 示例可按 id 读取", "Input(" in spec_index.get("spec/input/1")["code"])
+check_true("真实用法覆盖 80+ 个组件", len(spec_index.usage) > 80)
+check_true("AdvancedTabs 的 get_api 带官方用法", "real usage — spec/advanced_tabs/" in render_text(api_store.get("AdvancedTabs")))
 
 # ---------------------------------------------------------------- 示例 / 文档
 print()
@@ -278,9 +305,18 @@ check_true("1.2.0 条款并入 Web 链接安全", "javascript:" in guide_120)
 check_true("1.2.0 条款并入 frozen 边界", "frozen" in guide_120 and "只在构建期定" in guide_120)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
+check_true("概览不写死会漂移的组件数量", "95 个组件" not in guidelines.get("overview")["body"])
+check_true("概览说明 docs 路由与官方示例", "docs:" in guidelines.get("overview")["body"])
+check_true("1.2.0 条款讲 TextField 高度陷阱", "TextField.height" in guide_120)
+check_true("1.2.0 条款讲 helper/error 不能下发紧约束", "紧高度约束" in guide_120)
+check_true("选择器条款讲浮层节点复用", "carry_identities" in guidelines.get("selectors")["body"])
+verify_body = guidelines.get("verify")["body"]
+for script in ("_input_logic.py", "_float_layer_logic.py", "_flet_compat_logic.py", "_ui_mcp_logic.py"):
+    check_true(f"验证清单含 {script}", script in verify_body)
 
 print()
 print("=== 索引新鲜度 ===")
+check("索引版本与 1.2.0 正式版基线一致", (meta["version"], meta["flet"]), ("1.2.0", "1.2.0"))
 check_true("staleness 盯 examples 整目录", "examples/**/*.py" in WATCHED_GLOBS)
 status = staleness()
 check_true("staleness 同时报索引/运行版本", {"index", "runtime"} <= set(status["versions"]))
