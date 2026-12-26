@@ -45,10 +45,12 @@ import flet as ft
 from ui.core.tokens import CONTROL_HEIGHT, RADIUS, SPACE
 
 __all__ = [
+    "INPUT_BASE_HEIGHT",
     "INPUT_HEIGHT",
     "INPUT_RADIUS",
     "menu_surface",
     "outline_input",
+    "outline_input_padding_y",
     "underline_input",
 ]
 
@@ -58,6 +60,29 @@ INPUT_RADIUS = RADIUS["md"]
 
 #: 输入类控件的默认高度（= 令牌 ``CONTROL_HEIGHT["md"]``）。
 INPUT_HEIGHT = CONTROL_HEIGHT["md"]
+
+#: 描边 ``ft.TextField`` 在 dense + body(14) 下、垂直内边距为 0 时的实际行盒高度。
+#: Flet 1.2 的客户端**不应用** ``TextField.height``（实测 36 与 48 渲染同高），
+#: 真机截图量得 pad_y=0 → 22.86px、pad_y=10 → 35.43px，斜率恰为 2.0px/px，
+#: 故零内边距截距为 15.43px。保留实测来源，让每一行补高都可复算。
+INPUT_BASE_HEIGHT = 15.4
+
+
+def outline_input_padding_y(height: float = INPUT_HEIGHT) -> float:
+    """让描边 ``ft.TextField`` 落到 ``height`` 基线所需的上下内边距。
+
+    ``TextField.height`` 在 Flet 1.2 下不生效，高度由 ``InputDecorator`` 的
+    行盒加 ``content_padding`` 撑出。用 :data:`INPUT_BASE_HEIGHT` 反推竖直
+    内边距，输入框才能与同档按钮 / 下拉框 / 数字框严格等高，而不是矮一截。
+
+    Args:
+        height: 目标总高度（逻辑像素），默认 :data:`INPUT_HEIGHT`（36px）。
+
+    Returns:
+        上下各应补的逻辑像素数；目标高度不超过基础行盒时返回 0。
+    """
+    return max(0.0, (height - INPUT_BASE_HEIGHT) / 2)
+
 
 DEFAULT_FOCUSED_COLOR = ft.Colors.PRIMARY
 

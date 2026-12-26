@@ -23,15 +23,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
-from ui.core.responsive import adaptive_field, use_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
-from ui.input.button import Button
-from ui.core.styles import outline_input
+from ui.core.responsive import adaptive_field, use_compact
+from ui.core.styles import outline_input, outline_input_padding_y
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -41,8 +41,25 @@ from ui.core.tokens import (
     disabled_layer,
     state_layer,
 )
+from ui.input.button import Button
 
 __all__ = ["Input", "Label", "field_label"]
+
+if TYPE_CHECKING:
+    from ui.input.number_input import NumberInput
+
+#: 单行输入框的上下内边距。Flet 1.2 的 ``TextField.height`` 不生效，
+#: 实际高度由行盒 + ``content_padding`` 撑出；按 :func:`~ui.core.styles.outline_input_padding_y`
+#: 反推，让输入框精确落在 36px 基线上，与按钮 / 下拉 / 数字框等高。
+INPUT_PADDING_Y = outline_input_padding_y(DEFAULT_FORM_HEIGHT)
+#: 装饰高度锁死在 36px：``prefix_icon`` / ``suffix`` 里较高的控件
+#: （例如清除按钮、文件图标容器）不会把输入框顶成 40px。
+#: 注意：带 helper / error 时不能下发给 ``size_constraints`` —— Flutter 在
+#: 「紧高度 + 副文本」下会把 helper 翻到框上方并把框压扁，此时只靠
+#: :data:`INPUT_PADDING_Y` 撑高。
+INPUT_CONSTRAINTS = ft.BoxConstraints(
+    min_height=DEFAULT_FORM_HEIGHT, max_height=DEFAULT_FORM_HEIGHT
+)
 
 #: 字段前缀图标（文件选择那类）：与 body 文字（14）同行，取 md 档 16。
 FIELD_ICON_SIZE = ICON_SIZE["md"]
@@ -64,6 +81,40 @@ LABEL_WIDTH = 150
 #: 墨迹仍偏上几像素。按 AlibabaPuHuiTi 实测，下移自身高度的 15% 后，星号墨迹的
 #: 视觉中心才落在汉字墨迹的中线上。
 REQUIRED_MARK_OFFSET = 0.15
+
+def input_content_padding(
+    *,
+    multiline: bool = False,
+    prefix: bool = False,
+    suffix: bool = False,
+    file_picker: bool = False,
+) -> ft.Padding:
+    """按前后缀与行数构造 ``TextField`` 的内边距。
+
+    横向给前后缀让位（图标 / 协议 / 清除键贴边，正文保持舒适留白）；
+    纵向统一补到 :data:`INPUT_PADDING_Y`，让单行输入框落在 36px 基线上。
+    多行由内容撑高，不再补垂直内边距。
+
+    Args:
+        multiline: 是否多行输入。
+        prefix: 是否带前缀控件。
+        suffix: 是否带后缀控件。
+        file_picker: 是否为文件 / 目录选择（左侧是固定图标按钮）。
+
+    Returns:
+        可直接赋给 ``ft.TextField.content_padding`` 的 :class:`ft.Padding`。
+    """
+    pad_y = 0 if multiline else INPUT_PADDING_Y
+    if file_picker:
+        return ft.Padding.only(left=5, right=10, top=pad_y, bottom=pad_y)
+    if prefix and not suffix:
+        return ft.Padding.only(left=10, right=5, top=pad_y, bottom=pad_y)
+    if suffix and not prefix:
+        return ft.Padding.only(left=5, right=10, top=pad_y, bottom=pad_y)
+    if prefix and suffix:
+        return ft.Padding.symmetric(horizontal=10, vertical=pad_y)
+    return ft.Padding.symmetric(horizontal=SPACE["3"], vertical=pad_y)
+
 
 _ALIGN_TO_MAIN: dict[ft.TextAlign, ft.MainAxisAlignment] = {
     ft.TextAlign.START: ft.MainAxisAlignment.START,
@@ -227,7 +278,7 @@ class Input(Label):
     def __post_init__(self) -> None:
         self.last_value = self.value
         # 数字类型（int / float）的实现在 NumberInput 里，这里只持有实例并桥接取值。
-        self._num = None
+        self._num: NumberInput | None = None
 
     # min_value: ft.Number = -math.inf
     # max_value: ft.Number = math.inf
@@ -306,11 +357,14 @@ class Input(Label):
             return self._number_ui()
 
         keyboard_type: ft.KeyboardType = ft.KeyboardType.TEXT
+        content_padding = input_content_padding(
+            multiline=self.multiline,
+            prefix=prefix is not None,
+            suffix=suffix is not None,
+            file_picker=self.data_type in ("file", "dir"),
+        )
         if self.data_type == "file" or self.data_type == "dir":
             is_pick, set_is_pick = ft.use_state(False)
-            content_padding: ft.Padding = ft.Padding.only(
-                left=5, right=10, top=0, bottom=0
-            )
 
             async def handle_file_picker(e: ft.ControlEvent) -> None:
                 selected_files = await v_file_picker.pick_files(allow_multiple=False)
@@ -355,16 +409,6 @@ class Input(Label):
                 ),
             )
 
-        else:
-            if prefix and not suffix:
-                content_padding = ft.Padding.only(left=10, right=5)
-            elif suffix and not prefix:
-                content_padding = ft.Padding.only(left=5, right=10)
-            elif prefix and suffix:
-                content_padding = ft.Padding.symmetric(horizontal=10)
-            else:
-                content_padding = ft.Padding.all(1)
-
         def _on_change(e: ft.ControlEvent) -> None:
             self.on_change(e)
             self.notify()
@@ -378,7 +422,6 @@ class Input(Label):
                 self.on_blur(self._text())
 
         vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
-        # 有 helper / error 时不能再锁 36 高：第二行会顶出框外被裁掉
         has_message = bool(self.helper_text or self.error_text)
         v_ui = ft.TextField(
             value=self._text(),
@@ -398,10 +441,16 @@ class Input(Label):
             # 里最重的一档容器色，在中性表面下就成了一块灰 —— 和卡片底、
             # 和旁边的只读框全糊在一起，边界只剩一圈比它更淡的线。
             filled=False,
-            height=None if self.multiline or has_message else DEFAULT_FORM_HEIGHT,
+            # 显式 dense + 内边距 + 装饰约束：Flet 1.2 忽略 TextField.height，
+            # 这三者一起把单行框稳定钉在 DEFAULT_FORM_HEIGHT，不随前后缀漂移。
+            # 带 helper / error 时放弃紧约束（见 INPUT_CONSTRAINTS 注释）。
+            dense=True,
+            content_padding=content_padding,
+            size_constraints=(
+                None if self.multiline or has_message else INPUT_CONSTRAINTS
+            ),
             text_align=ft.TextAlign.START,
             keyboard_type=keyboard_type,
-            content_padding=content_padding,
             suffix=suffix,
             prefix=prefix,
             prefix_icon=prefix_icon,
@@ -732,8 +781,8 @@ SPEC = Spec(
     ],
     notes=[
         info(
-            "有 helper / error 时组件不再锁 36px 高：固定高度会把第二行裁掉，"
-            "错误文案等于没显示。没有消息时仍回到 36px，和按钮、下拉框对齐。"
+            "输入框本体始终锁定 36px 高，和按钮、下拉框、数字框对齐；"
+            "helper / error 排在框体下方，不会把输入框顶高，也不会被裁掉。"
         ),
         tip(
             "校验挂在 on_blur / on_submit，而不是 on_change。边敲边报错会让用户"
