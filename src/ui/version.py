@@ -48,7 +48,10 @@ __all__ = [
 #: ``DataTable`` 滚动模式（固定表头 / 冻结首列 / 空态）、``flet-charts`` 的柱顶
 #: 标签、``TextField.clear()`` / ``blur()`` 等。1.1.x 已有的 observable 原地通知、
 #: 富文本省略号、``DataTable.build_rows_on_demand`` 等仍然成立。
-FLET_MIN: str = "1.2.0"
+#: 1.2.1 修了声明式应用的一个静默故障：组件重渲染抛异常不再冻结整页，而是记录
+#: 并展示错误、其余组件继续更新；同一轮待更新控件按父先于子的顺序执行，父组件
+#: 即将移除的子树不会再用失效状态渲染。
+FLET_MIN: str = "1.2.1"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
@@ -58,7 +61,7 @@ FLET_SERIES: str = "1.2"
 
 #: 源码目录直接运行（尚未 ``pip install``）时的兜底版本，与 pyproject 保持一致。
 #: cs-ui 的版本号自 1.1.4 起与所适配的 flet 基线对齐，便于一眼看出兼容性。
-_FALLBACK_UI_VERSION: str = "1.2.0"
+_FALLBACK_UI_VERSION: str = "1.2.1"
 
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -144,7 +147,7 @@ def require_flet() -> None:
     """校验 flet 版本，不合格就抛出**能照着做**的错误。
 
     Raises:
-        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.2.x 且 >= 1.2.0 范围内。
+        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.2.x 且 >= 1.2.1 范围内。
     """
     found = _parse(FLET_VERSION)
     if found is None:

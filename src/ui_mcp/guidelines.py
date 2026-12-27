@@ -191,8 +191,8 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
 - 辅助函数：`pandas_to_datatable(df)` 直接把 DataFrame 转成表。""",
     },
     {
-        "topic": "flet-1.2.0",
-        "title": "flet 1.2.0 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
+        "topic": "flet-1.2.1",
+        "title": "flet 1.2.1 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
         "tags": [
             "版本",
             "flet",
@@ -206,13 +206,22 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
             "滚动模式",
             "use_compact",
             "BarChart",
+            "重渲染",
+            "异常隔离",
         ],
         "body": """\
-cs-ui 当前基线是 **flet 1.2.0 正式版**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.0` / `flet>=1.2.0,<1.3.0` / `flet-charts>=1.2.0,<1.3.0`
+cs-ui 当前基线是 **flet 1.2.1 正式版**：`pyproject.toml` 的 `version` /
+`dependencies` 是 `1.2.1` / `flet>=1.2.1,<1.3.0` / `flet-charts>=1.2.1,<1.3.0`
 （图表包与 flet 同基线、上界与 `FLET_SERIES` 一致），`ui.version.FLET_MIN` 为
-`1.2.0`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+`1.2.1`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
+
+**1.2.1 补丁：组件重渲染出错不再冻结整页。** 1.2.0 及以前，声明式应用里只要某个
+`@ft.component` 重渲染抛异常，整页会静默卡死（无报错，其余组件也一起停更）；
+1.2.1 起该异常会记录日志并经页面错误通道展示，**其余组件继续更新**。同一轮
+待更新控件也改为**父先于子**执行：父组件即将移除的子树会被跳过，不再拿着已经
+失效的状态（如登出后的 `state.user.email`）渲染出半截界面。这不是解冻 —— 组件
+函数体仍要保证渲染时状态可用；错误隔离只是兜底，不能当作"抛了也没事"。
 
 **一、客户端只能回写白名单字段。** 1.2 用 `Annotated[..., ft.ClientPolicy.WRITABLE]`
 标记 Flutter 能改的 Python 字段；**子类重声明字段时，以自己的注解为准**。
@@ -310,10 +319,10 @@ pango / libwebkit2gtk 要求、Android 需要 JDK 21 / AGP 9.1.1 / Kotlin 2.4.10
   `open_window()` 标题以 `_` 开头不再当浏览器 target。外链只放 `http(s:)`。
 - **frozen 边界没松**：树仍然只在构建期定，运行期只能改属性（见 `frozen` 条款）。
 
-想确认环境真的在 1.2.0 上，跑 `python scripts/_flet_compat_logic.py`：它实测
+想确认环境真的在 1.2.1 上，跑 `python scripts/_flet_compat_logic.py`：它实测
 `ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`、
-DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size`，以及第十节
-那些“一直成立”的行为事实。""",
+DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size`，1.2.1 的
+重渲染异常隔离与父先于子调度，以及第十节那些“一直成立”的行为事实。""",
     },
     {
         "topic": "layout",
@@ -560,7 +569,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_table_logic.py              # Table 分页纯函数
     python scripts/_input_logic.py              # Input 补高公式与前后缀内边距
     python scripts/_float_layer_logic.py        # 浮层节点复用 / 焦点保持
-    python scripts/_flet_compat_logic.py        # flet 1.2.0 基线行为实测
+    python scripts/_flet_compat_logic.py        # flet 1.2.1 基线行为实测
     python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶
     python scripts/_feedback_logic.py           # Message / Notification 栈

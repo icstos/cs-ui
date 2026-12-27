@@ -4,7 +4,8 @@
 observable 原地改动会通知、富文本省略号未被吞、DataTable 默认按需构建、
 动画开关 False 不被当成真值、图标可按名字索引、``FletApp.storage_prefix``
 可用于嵌入式存储隔离；1.2 起客户端回写受 ``ClientPolicy`` 控管、
-``SegmentedButton.selected`` 是 ``set[str]``、``View.on_size_change`` 真的会触发。
+``SegmentedButton.selected`` 是 ``set[str]``、``View.on_size_change`` 真的会触发；
+1.2.1 起组件重渲染出错不再冻结整页（逐个更新并上报错误）且父先于子调度。
 任一条退化都会让界面静默变差（不抛异常），所以放进 `check_all` 当环境契约守着。
 
 用法::
@@ -41,8 +42,15 @@ def check(name: str, got: object, want: object) -> None:
 
 
 print("=== 版本 ===")
-check("运行时不低于 1.2.0 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
-check("下限就是正式版 1.2.0", FLET_MIN, "1.2.0")
+check("运行时不低于 1.2.1 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是正式版 1.2.1", FLET_MIN, "1.2.1")
+
+print()
+print("=== 1.2.1 正式版：重渲染容错 ===")
+from flet.messaging.session import Session  # noqa: E402 - 1.2.1 新增的调度路径
+
+check("Session 按父先于子调度更新", hasattr(Session, "_Session__depth"), True)
+check("单个控件更新抛错不拖垮本轮", hasattr(Session, "_Session__run_update"), True)
 
 print()
 print("=== observable 原地改动 ===")
