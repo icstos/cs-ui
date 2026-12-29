@@ -45,6 +45,7 @@ from ui.core.tokens import (  # noqa: E402
     FONT_WEIGHT,
     PRIMARY_SEEDS,
     disabled_layer,
+    overlay,
     scrim,
 )
 from ui.display.calendar import Calendar  # noqa: E402
@@ -407,8 +408,11 @@ cross_month = (
     if hasattr(_cross.content, "controls")
     else _cross.content
 )
-check("跨月日期使用次要前景而非描边色", cross_month.content.color,
-      ft.Colors.ON_SURFACE_VARIANT)
+check(
+    "跨月日期比次要前景更淡、且不用描边色",
+    cross_month.content.color,
+    overlay(0.7, role=ft.Colors.ON_SURFACE_VARIANT),
+)
 
 print("\n== 语义实底与反色前景 ==")
 step = Step(steps=[StepItem("失败", status="fail")], active=0)

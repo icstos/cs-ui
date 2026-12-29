@@ -43,7 +43,7 @@ from ui.core.events import truthy
 from ui.core.focus import focus_indicator
 from ui.core.format import calendar_title, first_weekday, format_date, month_cell, weekday_names
 from ui.core.i18n import t
-from ui.core.tokens import accent_soft
+from ui.core.tokens import accent_soft, overlay
 
 # 通用外壳（尺寸 / 配色 / 混入）来自 panel_field，只取本模块真正用到的。
 from ui.input.panel_field import (
@@ -88,6 +88,9 @@ PANEL_H = PANEL_PAD * 2 + 2 + HEADER_H + CAL_GRID_H + 1 + FOOTER_H  # 面板高
 # ---------------------------------------------------------------------------
 SELECTED_BG = ft.Colors.PRIMARY  # 选中填色
 BAND_BG = accent_soft("primary")  # 区间 / 整周连条
+#: 非本月日期字色：在次要前景（ON_SURFACE_VARIANT）上再淡一档（≈ 描边档明度），
+#: 与本月日期一眼可分；仍比禁用档（DISABLED_FG）更实，不会读成「不可点」。
+OUT_MONTH_FG = overlay(0.7, role=ft.Colors.ON_SURFACE_VARIANT)
 
 #: 星期标签的**中文字形兜底**，索引与 ``datetime.date.weekday()`` 一致：
 #: 0 = 周一 … 6 = 周日。真正的标签来自语言包（``ui.calendar.weekdays``），
@@ -511,7 +514,7 @@ class CalendarPanel(PanelField):
         elif in_month:
             color = ft.Colors.ON_SURFACE
         else:
-            color = ft.Colors.ON_SURFACE_VARIANT
+            color = OUT_MONTH_FG
 
         text = ft.Text(
             str(day.day),

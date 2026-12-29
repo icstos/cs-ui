@@ -94,6 +94,9 @@ TITLE_PAD_V = 4
 # 热路径上反复出现的值对象：42 个日期格 × 每次重绘都新建一份是白花钱，
 # 且全是只读的值（角色色由 Flutter 按当前主题解析），可以安全共享。
 _HOVER_BG = state_layer("hover")
+#: 跨月日期字色：在次要前景（ON_SURFACE_VARIANT）上再淡一档，和本月日期拉开层次；
+#: 仍比禁用档（DISABLED_FG）更实，保持「可点、会翻到那个月」的暗示。
+_OUT_MONTH_FG = overlay(0.7, role=ft.Colors.ON_SURFACE_VARIANT)
 _TODAY_BORDER = ft.Border.all(1, ft.Colors.PRIMARY)
 _DAY_CELL_PAD = ft.Padding.symmetric(vertical=SPACE["1"], horizontal=2)
 _HEADER_PAD = ft.Padding.only(bottom=SPACE["2"])
@@ -502,8 +505,8 @@ class Calendar:
         elif in_month:
             color = ft.Colors.ON_SURFACE
         else:
-            # 跨月的日子要明显比本月淡一档，但仍保持可读的前景层级。
-            color = ft.Colors.ON_SURFACE_VARIANT
+            # 跨月的日子要明显比本月淡，但仍保持可读的前景层级。
+            color = _OUT_MONTH_FG
 
         if not enabled:
             bg: ft.ColorValue | None = (
