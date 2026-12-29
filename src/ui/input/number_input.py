@@ -63,6 +63,7 @@ __all__ = ["NumberInput"]
 # ---------------------------------------------------------------------------
 FIELD_WIDTH = 160  # 默认宽度
 FIELD_RADIUS = RADIUS["md"]  # 6，与 Input / SelectBox 的输入框同圆角
+FIELD_BORDER_WIDTH = 1  # 外框 / 分隔线共用描边宽度，内高由此推导
 
 #: 每档尺寸的像素栅格：外框高度 / 字号 / 按钮宽度 / 图标大小。
 #: 高度直接取 CONTROL_HEIGHT 的 24 / 32 / 40；按钮宽略小于外框高，扣掉 1px
@@ -422,7 +423,7 @@ class NumberInput(Label):
             # 用 container 档而非 surface：明暗主题下都比页面底色差一档，
             # 框体才立得起来（深色下 surface 与页面同色，字段会"陷"进背景）。
             bgcolor=ft.Colors.SURFACE_CONTAINER,
-            border=ft.Border.all(1, self._border_color),
+            border=ft.Border.all(FIELD_BORDER_WIDTH, self._border_color),
             border_radius=ft.BorderRadius.all(FIELD_RADIUS),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.Row(
@@ -455,7 +456,11 @@ class NumberInput(Label):
                 border=ft.NoInputBorder(),
                 filled=False,
                 dense=True,
-                height=spec["height"] - 8,
+                # TextField 必须占满外框的内高（总高 - 上下 1px 描边）：
+                # 之前只给总高减 8，Flutter dense 装饰器会把文字基线压向下方
+                # （实测 32px 框里数字中心低约 3px）。占满后 text_vertical_align
+                # 的 CENTER 才有完整内高可用，文字中心与按钮 / 单位落在同一中线。
+                height=spec["height"] - 2 * FIELD_BORDER_WIDTH,
                 text_size=spec["text"],
                 text_align=ft.TextAlign.CENTER,
                 text_vertical_align=ft.VerticalAlignment.CENTER,
@@ -518,9 +523,13 @@ class NumberInput(Label):
         """左右平铺的方形步进按钮。``side`` 决定分隔线画在哪条内边。"""
         enabled = self._can_step(sign)
         border = (
-            ft.Border.only(right=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+            ft.Border.only(
+                right=ft.BorderSide(FIELD_BORDER_WIDTH, ft.Colors.OUTLINE_VARIANT)
+            )
             if side == "left"
-            else ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+            else ft.Border.only(
+                left=ft.BorderSide(FIELD_BORDER_WIDTH, ft.Colors.OUTLINE_VARIANT)
+            )
         )
         return ft.Container(
             width=spec["button"],
@@ -543,12 +552,16 @@ class NumberInput(Label):
         """右侧上下堆叠的步进器：上箭头负责加、下箭头负责减。"""
         return ft.Container(
             width=spec["button"],
-            border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
+            border=ft.Border.only(
+                left=ft.BorderSide(FIELD_BORDER_WIDTH, ft.Colors.OUTLINE_VARIANT)
+            ),
             content=ft.Column(
                 spacing=0,
                 controls=[
                     self._mini_button("inc", STEP_UP, 1, spec),
-                    ft.Container(height=1, bgcolor=ft.Colors.OUTLINE_VARIANT),
+                    ft.Container(
+                        height=FIELD_BORDER_WIDTH, bgcolor=ft.Colors.OUTLINE_VARIANT
+                    ),
                     self._mini_button("dec", STEP_DOWN, -1, spec),
                 ],
             ),

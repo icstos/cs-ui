@@ -1424,6 +1424,10 @@ def CodeEditor(
             if header_cfg.language or not lang_key
             else replace(header_cfg, language=lang_key)
         )
+        # CodeEditor.collapsed 是折叠状态的事实源：宿主只传它时，顶部行图标与
+        # tooltip 也必须同步，否则收起后仍画「收起」箭头，像是点不动。
+        if cfg.collapsed != collapsed:
+            cfg = replace(cfg, collapsed=collapsed)
         copied = cfg.copied or header_copied
         header_control = _build_header(
             cfg,
@@ -1779,24 +1783,58 @@ def _json_controlled_demo() -> ft.Control:
     )
 
 
+#: CodeEditor 文档示例：3 个逻辑行，第二行故意放长注释 —— 打开折行时自动换行，
+#: 关闭折行时切为横向滚动，让「折行」按钮的效果一眼可见且不改变逻辑行数。
+_EDITOR_SAMPLE = (
+    "def offset(page: int, size: int = 20) -> int:\n"
+    "    # 长行用于验证折行：关闭折行后横向滚动，行号与复制内容保持完整。"
+    "https://api.example.com/v2/orders?tenant=acme&include=items,shipping,billing\n"
+    "    return (page - 1) * size"
+)
+
+
 @ft.component
 def _editor_demo() -> ft.Control:
-    # 顶部行演示：语言 / 行数 / 折行 / 复制 / 折叠五件事一次给齐。回调在此仅为
-    # 展示布局；真实应用里 on_change_language 写回文档、on_copy 接自己的剪贴板服务。
-    def _noop() -> None:
-        return None
+    """基础编辑：顶部行全部接线到本地状态，编辑 / 语言 / 折行 / 复制 / 折叠均可验证。
 
+    - ``code`` 由编辑回调持续回写，行数随内容实时更新（不是写死的 3 行）；
+    - 语言菜单写回 ``language``，高亮与顶部行同步；
+    - 折行开关由 CodeEditor 内置状态控制，长行样本让切换有可见效果；
+    - 复制交给 CodeEditor 内置剪贴板兜底（成功显示对勾），不覆盖成空回调；
+    - 折叠按钮维护 ``collapsed``，收起重开都生效。
+    """
+    code, set_code = ft.use_state(_EDITOR_SAMPLE)
+    language, set_language = ft.use_state("python")
+    collapsed, set_collapsed = ft.use_state(False)
+
+    def _toggle_collapse() -> None:
+        set_collapsed(not collapsed)
+
+    line_count = code.count("\n") + 1
     return CodeEditor(
-        value=_PY,
+        value=code,
+        language=language,
         height=170,
         key="spec-code-editor",
-        header=CodeHeader(
-            language="python",
-            line_count=_PY.count("\n") + 1,
-            on_change_language=lambda _key: None,
-            on_copy=_noop,
-            on_toggle_collapse=_noop,
+        collapsed=collapsed,
+        collapsed_content=ft.Container(
+            padding=ft.Padding.symmetric(
+                horizontal=SPACE["3"], vertical=SPACE["2"]
+            ),
+            content=ft.Text(
+                f"已折叠 · {line_count} 行代码",
+                size=FONT_SIZE["small"],
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
         ),
+        header=CodeHeader(
+            language=language,
+            line_count=line_count,
+            collapsed=collapsed,
+            on_change_language=set_language,
+            on_toggle_collapse=_toggle_collapse,
+        ),
+        on_change=set_code,
     )
 
 

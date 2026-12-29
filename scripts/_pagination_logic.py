@@ -1,9 +1,9 @@
 """Pagination 纯逻辑断言（不启窗口）。
 
 覆盖：页码折叠的四种形态、总页数派生（含除零与负数兜底）、页码宽度、
-跳页/点页的边界与回调语义、切每页条数回首页。
+跳页/点页的边界与回调语义、切每页条数回首页、跳页与条数控件同基线排版。
 
-颜色与布局属于渲染期，交给 smoke_test 与真机探针。
+颜色与交互截图属于渲染期，交给 smoke_test 与真机探针。
 
 用法::
 
@@ -20,10 +20,20 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
+import flet as ft
+
+from _harness import build
+from ui.core.styles import outline_input_padding_y
 from ui.navigation.pagination import (
     BTN,
+    JUMP_W,
+    SIZE_OPTIONS,
+    SIZE_W,
     PaginationState,
+    _jumper,
     _page_width,
+    _size_picker,
+    _size_width,
     get_center_pages,
 )
 
@@ -191,6 +201,50 @@ def test_no_callback() -> None:
     check("无回调：状态照常推进", (s.current_page, s.data_per_page_nums), (1, 15))
 
 
+def test_size_width() -> None:
+    """默认两位条数用紧凑 76，自定义三位及以上按位数加宽，数字不被裁切。"""
+    check("默认选项取紧凑基准 76", _size_width(SIZE_OPTIONS), SIZE_W)
+    check("一位数也不小于基准", _size_width([5]), SIZE_W)
+    check("三位数加宽 8", _size_width([100]), SIZE_W + 8)
+    check("四位数再加宽 8", _size_width([1000]), SIZE_W + 16)
+    check("空序列退回基准", _size_width([]), SIZE_W)
+
+
+def test_jumper_size_alignment() -> None:
+    """跳页输入框与每页条数下拉共用 32px 基线和同一组垂直补高。"""
+    state = PaginationState(sum_data_nums=100)
+    jump_row = build(lambda: _jumper(state))
+    size_row = build(lambda: _size_picker(state, "项"))
+    jump = next(c for c in jump_row.controls if isinstance(c, ft.TextField))
+    size = next(c for c in size_row.controls if isinstance(c, ft.Dropdown))
+    want_pad_y = outline_input_padding_y(BTN)
+
+    check("跳页框宽 48", jump.width, JUMP_W)
+    check("条数下拉默认宽 = 紧凑基准 76", size.width, _size_width(SIZE_OPTIONS))
+    check(
+        "跳页框垂直补高与表单输入框同源",
+        (jump.content_padding.top, jump.content_padding.bottom),
+        (want_pad_y, want_pad_y),
+    )
+    check(
+        "条数下拉垂直补高与表单输入框同源",
+        (size.content_padding.top, size.content_padding.bottom),
+        (want_pad_y, want_pad_y),
+    )
+    check("两者垂直补高完全一致", jump.content_padding.top, size.content_padding.top)
+    check(
+        "跳页框约束锁在 32",
+        (jump.size_constraints.min_height, jump.size_constraints.max_height),
+        (BTN, BTN),
+    )
+    check("条数下拉高度锁在 32", size.height, BTN)
+    check(
+        "两条 Row 都按中线对齐",
+        (jump_row.vertical_alignment, size_row.vertical_alignment),
+        (ft.CrossAxisAlignment.CENTER, ft.CrossAxisAlignment.CENTER),
+    )
+
+
 # ---------------------------------------------------------------------------
 def main() -> int:
     for fn in (
@@ -202,6 +256,8 @@ def main() -> int:
         test_goto,
         test_per_page,
         test_no_callback,
+        test_size_width,
+        test_jumper_size_alignment,
     ):
         print(f"\n=== {fn.__name__} ===")
         fn()

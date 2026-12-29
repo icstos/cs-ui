@@ -171,17 +171,26 @@ class Switch(Label):
             thumb_bg = THUMB_OFF
             border = ft.Border.all(1, TRACK_OFF_BORDER)
 
+        # 轨道 = 固定 40×24 的几何容器 + 两层：底色/描边层负责视觉与焦点环，
+        # 滑块层负责位移动画。描边单独放在背景层，不会像写在父容器上那样
+        # 吃掉 1px 内容区，关闭态滑块仍严格按 TRACK_INSET 四边对称内缩。
         thumb_left = TRACK_INSET if not self.value else TRACK_W - THUMB - TRACK_INSET
         track = ft.Container(
             width=TRACK_W,
             height=TRACK_H,
-            border_radius=RADIUS["full"],
-            bgcolor=track_bg,
-            border=border,
-            animate=_SWITCH_ANIM,
-            shadow=focus_indicator(focused),
             content=ft.Stack(
                 controls=[
+                    ft.Container(
+                        left=0,
+                        top=0,
+                        right=0,
+                        bottom=0,
+                        border_radius=RADIUS["full"],
+                        bgcolor=track_bg,
+                        border=border,
+                        shadow=focus_indicator(focused),
+                        animate=_SWITCH_ANIM,
+                    ),
                     ft.Container(
                         width=THUMB,
                         height=THUMB,
@@ -190,7 +199,7 @@ class Switch(Label):
                         border_radius=RADIUS["full"],
                         bgcolor=thumb_bg,
                         animate_position=_SWITCH_ANIM,
-                    )
+                    ),
                 ]
             ),
         )

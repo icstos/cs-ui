@@ -402,7 +402,9 @@ class PanelField:
     ) -> ft.Control:
         """把标签摆到内容旁；compact 档传 ``vertical=True, fill=True``。"""
         stacked = self.is_vertical if vertical is None else bool(vertical)  # type: ignore[attr-defined]
-        label = self.label_control(vertical=stacked)  # type: ignore[attr-defined]
+        label = self.label_slot(  # type: ignore[attr-defined]
+            vertical=stacked, height=float(self.height)  # type: ignore[attr-defined]
+        )
         if label is None:
             return body
         if stacked:

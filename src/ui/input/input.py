@@ -34,6 +34,7 @@ from ui.core.i18n import t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.styles import outline_input, outline_input_padding_y
 from ui.core.tokens import (
+    CONTROL_HEIGHT,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -234,6 +235,31 @@ class Label:
             disabled=getattr(self, "disabled", False),
         )
 
+    def label_slot(
+        self,
+        *,
+        vertical: bool | None = None,
+        height: float = CONTROL_HEIGHT["md"],
+    ) -> ft.Control | None:
+        """横向排版时把标签放进至少一整个控件高的垂直居中槽。
+
+        纵向排版原样返回标签；横向用 ``min_height`` 而不是固定高度 —— 单行
+        标签精确落在控件中线，多行长标签仍可向下撑开而不被裁切。外层 Row 保持
+        START，这样流内展开面板把主体拉高时，标签仍对齐字段本体的首行中线。
+        """
+        stacked = self.is_vertical if vertical is None else bool(vertical)
+        label = self.label_control(vertical=stacked)
+        if label is None or stacked:
+            return label
+        return ft.Container(
+            min_height=height,
+            content=ft.Row(
+                tight=True,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[label],
+            ),
+        )
+
     @property
     def v_label(self) -> ft.Control | None:
         """默认排版下的标签控件（``vertical`` 沿用 ``is_vertical``）。"""
@@ -353,6 +379,48 @@ class Input(Label):
         if self.data_type == "int" or self.data_type == "float":
             return self._number_ui()
 
+        # 前后缀统一进装饰器的 icon 槽位（prefix_icon / suffix_icon）：
+        # 1. inline prefix / suffix 在 Flutter 里跟随聚焦态显隐，未聚焦时整段消失；
+        #    icon 槽位始终可见；
+        # 2. inline 前缀按文字基线对齐，16px 图标会被顶到行盒上方约 4px；icon 槽位
+        #    由 InputDecorator 垂直居中；
+        # 3. 去掉 icon 槽位默认 48px 最小宽，按内容宽度收紧，不挤占 32px 控件空间。
+        slot_constraints = ft.BoxConstraints(
+            min_width=0,
+            min_height=0,
+            max_height=CONTROL_HEIGHT["md"],
+        )
+        prefix_icon_size_constraints: ft.BoxConstraints | None = None
+        suffix_icon_size_constraints: ft.BoxConstraints | None = None
+        suffix_icon: ft.Control | None = None
+        def centering_slot(control: ft.Control, pad: ft.Padding) -> ft.Container:
+            """把前后缀装进 32px 高的居中槽：宽度按内容收紧，高度占满以垂直居中。"""
+            return ft.Container(
+                height=CONTROL_HEIGHT["md"],
+                padding=pad,
+                content=ft.Row(
+                    tight=True,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    controls=[control],
+                ),
+            )
+
+        if prefix is not None and prefix_icon is None:
+            prefix_icon = centering_slot(
+                prefix,
+                ft.Padding.only(left=SPACE["3"], right=SPACE["2"]),
+            )
+            prefix = None
+            prefix_icon_size_constraints = slot_constraints
+        suffix_icon: ft.Control | None = None
+        if suffix is not None:
+            suffix_icon = centering_slot(
+                suffix,
+                ft.Padding.only(left=SPACE["2"], right=SPACE["3"]),
+            )
+            suffix = None
+            suffix_icon_size_constraints = slot_constraints
+
         keyboard_type: ft.KeyboardType = ft.KeyboardType.TEXT
         content_padding = input_content_padding(
             multiline=self.multiline,
@@ -454,8 +522,11 @@ class Input(Label):
             text_align=ft.TextAlign.START,
             keyboard_type=keyboard_type,
             suffix=suffix,
+            suffix_icon=suffix_icon,
+            suffix_icon_size_constraints=suffix_icon_size_constraints,
             prefix=prefix,
             prefix_icon=prefix_icon,
+            prefix_icon_size_constraints=prefix_icon_size_constraints,
             password=self.password,
             can_reveal_password=self.password,
             disabled=self.disabled,

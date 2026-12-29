@@ -295,33 +295,39 @@ from ui.input.switch import (  # noqa: E402
 
 switch_off = build(lambda: Switch(value=False))
 off_track = switch_off.content.content
-off_thumb = off_track.content.controls[0]
+off_bg, off_thumb = off_track.content.controls
 check("开关命中区 40×32", (switch_off.content.width, switch_off.content.height), (HIT_W, HIT_H))
 check("关闭开关轨道尺寸 40×24", (off_track.width, off_track.height), (TRACK_W, TRACK_H))
 check(
     "关闭开关轨道使用容器表面色",
-    off_track.bgcolor,
+    off_bg.bgcolor,
     ft.Colors.SURFACE_CONTAINER_HIGHEST,
 )
-check("关闭开关描边走 OUTLINE 角色", off_track.border.top.color, ft.Colors.OUTLINE)
+check("关闭开关描边走 OUTLINE 角色", off_bg.border.top.color, ft.Colors.OUTLINE)
 check("关闭开关滑块与描边同色", off_thumb.bgcolor, ft.Colors.OUTLINE)
 check("关闭滑块贴左内缩 3", off_thumb.left, TRACK_INSET)
+check("关闭滑块贴顶内缩 3（描边在独立背景层，不挤占几何）", off_thumb.top, TRACK_INSET)
+check(
+    "关闭滑块上下留白对称",
+    (off_thumb.top, TRACK_H - THUMB - off_thumb.top),
+    (TRACK_INSET, TRACK_INSET),
+)
 check("开关语义节点标为未开启", switch_off.toggled, False)
 check("开关可被键盘聚焦", switch_off.focusable, True)
 
 switch_on = build(lambda: Switch(value=True))
 on_track = switch_on.content.content
-on_thumb = on_track.content.controls[0]
-check("开启开关轨道使用主色", on_track.bgcolor, ft.Colors.PRIMARY)
-check("开启开关不描边", on_track.border, None)
+on_bg, on_thumb = on_track.content.controls
+check("开启开关轨道使用主色", on_bg.bgcolor, ft.Colors.PRIMARY)
+check("开启开关不描边", on_bg.border, None)
 check("开启开关滑块反白", on_thumb.bgcolor, ft.Colors.ON_PRIMARY)
 check("开启滑块右端内缩 3", on_thumb.left, TRACK_W - THUMB - TRACK_INSET)
+check("开启滑块上下留白对称", (on_thumb.top, TRACK_H - THUMB - on_thumb.top), (TRACK_INSET, TRACK_INSET))
 check("开关语义节点标为已开启", switch_on.toggled, True)
 
 switch_disabled = build(lambda: Switch(value=True, disabled=True))
-disabled_track = switch_disabled.content.content
-disabled_thumb = disabled_track.content.controls[0]
-check("禁用开关轨道用禁用容器档", disabled_track.bgcolor, disabled_layer("container"))
+disabled_track_bg, disabled_thumb = switch_disabled.content.content.content.controls
+check("禁用开关轨道用禁用容器档", disabled_track_bg.bgcolor, disabled_layer("container"))
 check("禁用开关滑块用禁用标签档", disabled_thumb.bgcolor, disabled_layer("label"))
 check("禁用开关不参与走焦", switch_disabled.focusable, False)
 

@@ -376,11 +376,19 @@ def AutoComplete(
     # 高度，文字才和占位层（Alignment.CENTER_LEFT）落在同一条基线上。
     body = text_style("body", color=disabled_fg if disabled else p.text)
     pad_y = input_padding_y(body.size, body.height)
+    # 原生 TextField 的字体基线比占位层（Alignment.CENTER_LEFT）高约 1.5px：
+    # 总补高不变，把 1.5px 从下内边距挪到上内边距，文字整体下移后才与占位层同中线。
+    nudge = 1.5
     themed = ft.Container(
         theme=ft.Theme(
             input_decoration_theme=ft.InputDecorationTheme(
                 border=ft.NoInputBorder(),
-                content_padding=ft.Padding.symmetric(vertical=pad_y),
+                content_padding=ft.Padding(
+                    left=0,
+                    top=pad_y + nudge,
+                    right=0,
+                    bottom=max(0.0, pad_y - nudge),
+                ),
                 dense=True,
                 filled=False,
             ),
@@ -403,6 +411,15 @@ def AutoComplete(
             icon_size=ICON_SIZE["sm"],
             width=SPACE["6"],
             height=SPACE["6"],
+            # 24×24 的紧凑按钮：清掉 IconButton 默认的 8px 内边距并显式居中，
+            # 否则 14px 图标 + 16px padding 会被 24px 盒裁向右下，错误态多一行
+            # 底部文案时看起来就偏下。
+            padding=ft.Padding.all(0),
+            alignment=ft.Alignment.CENTER,
+            style=ft.ButtonStyle(
+                padding=ft.Padding.all(0),
+                alignment=ft.Alignment.CENTER,
+            ),
             tooltip="清空" if query else None,
             opacity=1 if query else 0,
             disabled=disabled or not query,

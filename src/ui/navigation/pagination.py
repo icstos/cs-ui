@@ -19,7 +19,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import flet as ft
@@ -30,7 +30,7 @@ from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
-from ui.core.styles import menu_surface, outline_input
+from ui.core.styles import menu_surface, outline_input, outline_input_padding_y
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -55,7 +55,9 @@ GROUP_GAP = SPACE["4"]  # 16  组与组之间
 ARROW_ICON_SIZE = ICON_SIZE["lg"]  # 翻页箭头：与 subtitle 文字同级
 TEXT_PAD = 8  # 页码文字的左右留白
 JUMP_W = 48  # 跳页输入框宽度
-SIZE_W = 84  # 每页条数下拉宽度
+SIZE_W = 76  # 每页条数下拉宽度（2 位数基准，比旧 84 收紧 8px）
+SIZE_DIGIT_W = 8  # 3 位起每多一位数字扩展的宽度，保证大条数不被裁切
+SIZE_OPTIONS: tuple[int, ...] = (5, 10, 15, 20, 30, 40, 50)
 
 # ---------------------------------------------------------------------------
 # 颜色：全部是角色或"角色 + 透明度"，随明暗主题与主色自动解析
@@ -87,8 +89,26 @@ LABEL_FG = ft.Colors.ON_SURFACE_VARIANT
 _BORDER_CURRENT = ft.Border.all(1, CURRENT_BG)
 _BORDER_IDLE = ft.Border.all(1, PAGE_BORDER)
 _BORDER_HOVER = ft.Border.all(1, PAGE_BORDER_HOVER)
-_JUMP_PAD = ft.Padding.symmetric(horizontal=0, vertical=6)
-_SIZE_PAD = ft.Padding.symmetric(horizontal=6, vertical=6)
+#: 跳页框 / 条数下拉的垂直内边距与表单输入框同源，撑到 32px 基线。
+_INPUT_PAD_Y = outline_input_padding_y(BTN)
+_JUMP_PAD = ft.Padding.symmetric(horizontal=0, vertical=_INPUT_PAD_Y)
+# M3 下拉的尾部图标槽位固定占约 48px，旧宽 84 只为了给两位数字留余量；
+# 收紧左内边距到 4、去掉右内边距并把箭头收到 16px 后，76px 即可完整显示
+# 两位数字且与 32px 控件基线同高；三位及以上由 _size_width 自动加宽。
+_SIZE_PAD = ft.Padding.only(
+    left=SPACE["1"], right=0, top=_INPUT_PAD_Y, bottom=_INPUT_PAD_Y
+)
+_JUMP_CONSTRAINTS = ft.BoxConstraints(min_height=BTN, max_height=BTN)
+
+
+def _size_width(values: Sequence[int]) -> int:
+    """每页条数下拉宽度：2 位数为紧凑基准，3 位及以上按位数线性加宽。
+
+    默认条数（5..50）都是两位，76px 足够在 16px 下拉箭头旁完整显示数字；
+    自定义每页条数（如 100、1000）时按每多一位 +8px，数字始终不被裁切。
+    """
+    digits = max((len(str(abs(n))) for n in values), default=1)
+    return SIZE_W + max(0, digits - 2) * SIZE_DIGIT_W
 
 
 def _page_width(label: str) -> int:
@@ -343,10 +363,11 @@ def _jumper(state: PaginationState) -> ft.Row:
             _label(t("ui.pagination.goto")),
             ft.TextField(
                 width=JUMP_W,
-                height=BTN,
+                dense=True,
                 text_size=FONT_SIZE["body"],
                 text_align=ft.TextAlign.CENTER,
                 content_padding=_JUMP_PAD,
+                size_constraints=_JUMP_CONSTRAINTS,
                 on_submit=state.handle_goto_page_submit,
                 border=outline_input(
                     BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
@@ -361,7 +382,7 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
     """「每页 [10] 项」。候选里**必须包含当前值**，否则 Flutter 侧匹配不到
     ``value``，下拉框显示空白且点不开（真机踩到：Table 用 rows_per_page=8，
     而候选只有 5/10/15/20/30/40/50）。"""
-    options = [5, 10, 15, 20, 30, 40, 50]
+    options = list(SIZE_OPTIONS)
     current = state.data_per_page_nums
     if current not in options:
         options = sorted({*options, current})
@@ -376,10 +397,12 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
             ft.Dropdown(
                 options=[ft.DropdownOption(str(n)) for n in options],
                 value=str(current),
-                width=SIZE_W,
+                width=_size_width(options),
+                height=BTN,
                 text_size=FONT_SIZE["body"],
                 dense=True,
                 content_padding=_SIZE_PAD,
+                trailing_icon=ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=ICON_SIZE["md"]),
                 border=outline_input(
                     BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
                 ),
@@ -579,7 +602,9 @@ def _deep() -> ft.Control:
 def _custom_unit() -> ft.Control:
     """业务量词：日志说「条」，人说说「人」，都可以显式指定。"""
     state = ft.use_memo(
-        lambda: PaginationState(sum_data_nums=268, data_per_page_nums=20, data_unit="条"),
+        lambda: PaginationState(
+            sum_data_nums=268, data_per_page_nums=20, data_unit="条"
+        ),
         [],
     )
     return ft.Column(spacing=14, controls=[Pagination(state), _echo(state)])
@@ -599,7 +624,9 @@ state = PaginationState(
     on_change_per_page_nums=load_size,  # (size: int) -> None
 )"""
 
-_UNIT_CODE = """PaginationState(sum_data_nums=268, data_per_page_nums=20, data_unit="条")"""
+_UNIT_CODE = (
+    """PaginationState(sum_data_nums=268, data_per_page_nums=20, data_unit="条")"""
+)
 
 
 SPEC = Spec(

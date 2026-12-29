@@ -375,7 +375,10 @@ class MultiSelect(Label):
         self, body: ft.Control, *, vertical: bool, fill: bool
     ) -> ft.Control:
         """把标签摆到内容旁；compact 档标签在上、框体铺满。"""
-        label = self.label_control(vertical=vertical)
+        label = self.label_slot(
+            vertical=vertical,
+            height=max(float(DEFAULT_FIELD_HEIGHT), self._field_h),
+        )
         if label is None:
             return body
         if vertical:

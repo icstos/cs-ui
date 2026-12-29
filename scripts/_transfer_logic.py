@@ -20,8 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
+import flet as ft
+
 from ui.core.i18n import set_locale
 from ui.input.transfer import (
+    BOX,
+    BOX_HIT,
     DIRECTIONS,
     Transfer,
     TransferItem,
@@ -290,6 +294,31 @@ def test_hover() -> None:
     check("悬停：状态归零", tr._hover, None)
 
 
+def test_head_checkbox_geometry() -> None:
+    """列头全选框：24×24 命中区内居中放 16×16 正方形，不能拉伸成矩形。"""
+    tr = make_transfer()
+    on_tap = lambda _e: None
+    gesture = tr._box_hit("none", on_tap=on_tap, enabled=True)
+    shell = gesture.content
+    box = shell.content
+    check("命中区 24×24", (shell.width, shell.height), (BOX_HIT, BOX_HIT))
+    check("命中区居中放松子约束", shell.alignment, ft.Alignment.CENTER)
+    check("列头全选框 16×16 正方形", (box.width, box.height), (BOX, BOX))
+    check("方框圆角保持 4", box.border_radius, 4)
+
+    disabled_shell = tr._box_hit("none", on_tap=on_tap, enabled=False)
+    check(
+        "禁用态同样走 24×24 居中壳",
+        (disabled_shell.width, disabled_shell.height, disabled_shell.alignment),
+        (BOX_HIT, BOX_HIT, ft.Alignment.CENTER),
+    )
+    check(
+        "禁用态方框仍是 16×16",
+        (disabled_shell.content.width, disabled_shell.content.height),
+        (BOX, BOX),
+    )
+
+
 def main() -> int:
     for fn in (
         test_split,
@@ -308,6 +337,7 @@ def main() -> int:
         test_invalidate,
         test_titles_and_edges,
         test_hover,
+        test_head_checkbox_geometry,
     ):
         print(f"\n## {fn.__name__}")
         fn()

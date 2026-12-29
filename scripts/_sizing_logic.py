@@ -59,7 +59,12 @@ from ui.input.multi_select import (
     ROW_HEIGHT as MULTI_ROW_H,
     SEARCH_H as MULTI_SEARCH_H,
 )  # noqa: E402
-from ui.input.number_input import FIELD_RADIUS as NUM_FIELD_RADIUS  # noqa: E402
+from ui.input.number_input import (
+    FIELD_BORDER_WIDTH as NUM_BORDER_WIDTH,
+    FIELD_RADIUS as NUM_FIELD_RADIUS,
+    SIZE_SPECS as NUMBER_SIZE_SPECS,
+    NumberInput,
+)  # noqa: E402
 from ui.input.panel_field import (
     FIELD_HEIGHT as PANEL_FIELD_HEIGHT,
     FIELD_RADIUS as PANEL_FIELD_RADIUS,
@@ -180,6 +185,18 @@ check("RangeSlider 渲染高度收到 32", ranges[0].height, tokens.CONTROL_HEIG
 checkbox_tree = build(lambda: Checkbox(label="同意协议", value=True).ui())
 boxes = [n for n in walk(checkbox_tree) if isinstance(n, ft.Checkbox)]
 check("Checkbox 采用 COMPACT 视觉密度", boxes[0].visual_density, ft.VisualDensity.COMPACT)
+
+for tier, spec in NUMBER_SIZE_SPECS.items():
+    check(f"NumberInput[{tier}] 外框高 = CONTROL_HEIGHT",
+          spec["height"], tokens.CONTROL_HEIGHT[tier])
+    number_tree = build(
+        lambda s=tier: NumberInput(label="数量", value=12, size=s, width=180).ui()
+    )
+    number_fields = [n for n in walk(number_tree) if isinstance(n, ft.TextField)]
+    inner = spec["height"] - 2 * NUM_BORDER_WIDTH
+    check(f"NumberInput[{tier}] 输入框占满内高 {inner}px", number_fields[0].height, inner)
+    check(f"NumberInput[{tier}] 数字垂直居中",
+          number_fields[0].text_vertical_align, ft.VerticalAlignment.CENTER)
 
 # ---------------------------------------------------------------------------
 section("Button：三档 24 / 32 / 40，字号 12 / 14 / 16，图标 14 / 16 / 18")

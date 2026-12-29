@@ -18,7 +18,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
-from ui.input.input import REQUIRED_MARK_OFFSET, field_label
+from ui.input.date_input import DateInput
+from ui.input.input import REQUIRED_MARK_OFFSET, Label, field_label
+from ui.input.multi_select import MultiSelect
 from ui.layout.form_row import FormRow
 
 _fails: list[str] = []
@@ -120,6 +122,26 @@ v_label = vertical._label()
 check("纵排标签是必填行", isinstance(v_label, ft.Row), True)
 check("纵排标签不锁宽度", v_label.width, None)
 check("纵排标签仍然竖直居中", v_label.vertical_alignment, ft.CrossAxisAlignment.CENTER)
+
+section("横排标签槽：单行与字段同中线，多行不被裁切")
+base = Label(label="开始日期", label_width=96)
+slot = base.label_slot(vertical=False, height=32)
+check("横向标签包进居中槽", isinstance(slot, ft.Container), True)
+check("用 min_height 而非固定高度（长标签可撑开）", (slot.min_height, slot.height), (32, None))
+check("槽内 Row 紧凑并竖直居中", (slot.content.tight, slot.content.vertical_alignment), (True, ft.CrossAxisAlignment.CENTER))
+check("槽内保留原标签控件", isinstance(slot.content.controls[0], ft.Text), True)
+check("纵向排版原样返回标签", isinstance(base.label_slot(vertical=True, height=32), ft.Text), True)
+
+for name, widget, field_height in (
+    ("DateInput", DateInput(label="开始日期"), 32.0),
+    ("MultiSelect", MultiSelect(label="常驻城市"), 32.0),
+):
+    wrapped = widget._with_label(ft.Container(height=32), vertical=False, fill=False)
+    label_slot = wrapped.controls[0]
+    check(f"{name} 横排标签走居中槽", isinstance(label_slot, ft.Container), True)
+    check(f"{name} 槽高对齐字段高度", label_slot.min_height, field_height)
+    check(f"{name} 槽内标签竖直居中", label_slot.content.vertical_alignment, ft.CrossAxisAlignment.CENTER)
+    check(f"{name} 外层保持顶对齐（流内展开不把标签拉到整列中线）", wrapped.vertical_alignment, ft.CrossAxisAlignment.START)
 
 if _fails:
     print(f"\n{len(_fails)} 项失败：")

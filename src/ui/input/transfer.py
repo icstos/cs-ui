@@ -859,6 +859,15 @@ class Transfer(Label):
             content=icon,
         )
 
+    def _hit_shell(self, box: ft.Control) -> ft.Container:
+        """把 16×16 的方框放进 24×24 命中区并居中，避免被父容器拉伸成矩形。"""
+        return ft.Container(
+            width=BOX_HIT,
+            height=BOX_HIT,
+            alignment=ft.Alignment.CENTER,
+            content=box,
+        )
+
     def _box_hit(
         self,
         state: str,
@@ -866,18 +875,16 @@ class Transfer(Label):
         on_tap: Callable[..., None],
         enabled: bool,
     ) -> ft.Control:
-        """带命中区的复选框（列头的全选框；行内不需要，整行都是命中区）。"""
-        box = self._box(state, enabled=enabled)
+        """带命中区的复选框（列头的全选框；行内不需要，整行都是命中区）。
+
+        命中区固定 24×24 并用 ``Alignment.CENTER`` 放松对子控件的约束：
+        Flutter 的 Container 给了固定宽高又没有 alignment 时会把宽度收紧传给
+        子树，16px 方框会被撑成 24px 宽的长方形。
+        """
+        hit = self._hit_shell(self._box(state, enabled=enabled))
         if not enabled:
-            return ft.Container(width=BOX_HIT, content=box)
-        return ft.GestureDetector(
-            on_tap=on_tap,
-            content=ft.Container(
-                width=BOX_HIT,
-                padding=ft.Padding.symmetric(vertical=SPACE["1"]),
-                content=box,
-            ),
-        )
+            return hit
+        return ft.GestureDetector(on_tap=on_tap, content=hit)
 
 
 # ---------------------------------------------------------------------------

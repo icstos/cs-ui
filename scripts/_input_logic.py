@@ -96,6 +96,77 @@ plain = Input(label="关键词", hint_text="搜索项目名称", width=320)
 check("默认单行", plain.multiline, False)
 check("示例字段可构造", plain.label, "关键词")
 
+print("\n== 前后缀常显与居中：统一走 icon 槽位 ==")
+from _harness import build  # noqa: E402
+from ui.core.tokens import CONTROL_HEIGHT  # noqa: E402
+
+
+def _text_field(node):
+    if isinstance(node, list):
+        for item in node:
+            found = _text_field(item)
+            if found is not None:
+                return found
+    elif isinstance(node, ft.Control):
+        if isinstance(node, ft.TextField):
+            return node
+        for attr in ("content", "controls"):
+            found = _text_field(getattr(node, attr, None))
+            if found is not None:
+                return found
+    return None
+
+
+def _slot_payload(slot):
+    """icon 槽位 = Container(高 32, 横向留白) → Row(tight, 垂直居中) → 原控件。"""
+    return slot.content.controls[0]
+
+
+search_icon = ft.Icon(ft.Icons.SEARCH, size=16)
+icon_field = _text_field(
+    build(lambda: Input(label="关键词", hint_text="搜索项目名称", width=320).ui(
+        prefix=search_icon
+    ))
+)
+check("图标前缀进入 prefix_icon 槽位（常显 + 居中）",
+      _slot_payload(icon_field.prefix_icon) is search_icon, True)
+check("inline prefix 置空", icon_field.prefix, None)
+check("前缀槽高 32", icon_field.prefix_icon.height, CONTROL_HEIGHT["md"])
+check("前缀槽 Row 垂直居中",
+      icon_field.prefix_icon.content.vertical_alignment, ft.CrossAxisAlignment.CENTER)
+check("前缀槽去掉 48px 最小宽",
+      (icon_field.prefix_icon_size_constraints.min_width,
+       icon_field.prefix_icon_size_constraints.max_height),
+      (0, CONTROL_HEIGHT["md"]))
+
+url_prefix = ft.Text("https://")
+text_field = _text_field(
+    build(lambda: Input(label="站点", hint_text="example", width=320).ui(
+        prefix=url_prefix
+    ))
+)
+check("文本前缀同样进 icon 槽位（未聚焦也显示）",
+      _slot_payload(text_field.prefix_icon) is url_prefix, True)
+check("文本前缀不再走会随聚焦显隐的 inline prefix", text_field.prefix, None)
+
+suffix_text = ft.Text(".com")
+suffix_field = _text_field(
+    build(lambda: Input(label="站点", hint_text="example", width=320).ui(
+        suffix=suffix_text
+    ))
+)
+check("后缀进入 suffix_icon 槽位（常显 + 居中）",
+      _slot_payload(suffix_field.suffix_icon) is suffix_text, True)
+check("inline suffix 置空", suffix_field.suffix, None)
+check("后缀槽高 32 / 垂直居中",
+      (suffix_field.suffix_icon.height,
+       suffix_field.suffix_icon.content.vertical_alignment),
+      (CONTROL_HEIGHT["md"], ft.CrossAxisAlignment.CENTER))
+check("后缀槽去掉 48px 最小宽",
+      (suffix_field.suffix_icon_size_constraints.min_width,
+       suffix_field.suffix_icon_size_constraints.max_height),
+      (0, CONTROL_HEIGHT["md"]))
+
 print(f"\n{_passed} passed, {len(_fails)} failed")
 if _fails:
     raise SystemExit("\n".join(_fails))
