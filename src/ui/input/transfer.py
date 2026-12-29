@@ -78,15 +78,13 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
-from ui.core.responsive import use_compact
 from ui.core.empty import empty_block, empty_line
 from ui.core.i18n import t, use_t
-from ui.core.styles import outline_input, outline_input_padding_y
+from ui.core.responsive import use_compact
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
-    ICON_SIZE,
     RADIUS,
     SPACE,
     disabled_layer,
@@ -97,6 +95,7 @@ from ui.core.tokens import (
 )
 from ui.input.button import Button
 from ui.input.input import Label
+from ui.input.search_field import SearchField, SearchFieldPalette
 
 __all__ = [
     "DIRECTIONS",
@@ -598,53 +597,34 @@ class Transfer(Label):
         )
 
     def _search(self, side: str) -> ft.Control:
-        """列内的搜索框：面板底 + 一圈细线，最安静的那种输入框。"""
+        """列内的搜索框：直接复用框架 :func:`~ui.input.search_field.SearchField`。
+
+        面板底色 + 一圈细线，聚焦时图标 / 描边才切主色；禁用时只读且整体降灰。
+        """
+        palette = SearchFieldPalette(
+            fill=PANEL_BG,
+            focused_fill=PANEL_BG,
+            border=ft.Colors.OUTLINE_VARIANT,
+            accent=ft.Colors.PRIMARY,
+            text=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE,
+            hint=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
+        )
+
+        def _query_changed(text: str) -> None:
+            self.set_query(side, text)
+
         return ft.Container(
             padding=ft.Padding.only(
                 left=PAD, right=PAD, top=SEARCH_PAD, bottom=SEARCH_PAD
             ),
-            content=ft.TextField(
+            content=SearchField(
                 value=self._query[side],
+                on_change=_query_changed,
+                placeholder=t("ui.transfer.search"),
                 height=SEARCH_H,
-                dense=True,
-                filled=True,
-                # 填充用面板色、另给一圈描边：搜索是辅助动作，靠"填一块更深的
-                # 底色"来暗示输入框，会在整列里横出一条最重的色带，视线先过去。
-                # 有线框就够读成输入框了，色块留给"被勾选的行"这种真需要强调的地方。
-                fill_color=PANEL_BG,
-                # 圆角只能经 border 传，用 NoInputBorder 会得到一个生硬的直角矩形。
-                border=outline_input(
-                    radius=RADIUS["md"],
-                    color=ft.Colors.OUTLINE_VARIANT,
-                    focused_color=ft.Colors.PRIMARY,
-                ),
-                text_size=FONT_SIZE["body"],
-                text_style=ft.TextStyle(
-                    size=FONT_SIZE["body"],
-                    color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE,
-                ),
-                content_padding=ft.Padding.symmetric(
-                    horizontal=SPACE["2"],
-                    vertical=outline_input_padding_y(SEARCH_H),
-                ),
-                prefix=ft.Container(
-                    width=20,
-                    alignment=ft.Alignment.CENTER_LEFT,
-                    content=ft.Icon(
-                        ft.Icons.SEARCH,
-                        size=ICON_SIZE["md"],
-                        color=DISABLED_FG
-                        if self.disabled
-                        else ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                ),
-                hint_text=t("ui.transfer.search"),
-                hint_style=ft.TextStyle(
-                    size=FONT_SIZE["body"],
-                    color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
-                ),
-                read_only=self.disabled,
-                on_change=lambda e, s=side: self.set_query(s, e.control.value or ""),
+                palette=palette,
+                padding=ft.Padding.symmetric(horizontal=SPACE["2"]),
+                disabled=self.disabled,
             ),
         )
 

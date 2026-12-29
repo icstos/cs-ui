@@ -210,16 +210,40 @@ def test_size_width() -> None:
     check("空序列退回基准", _size_width([]), SIZE_W)
 
 
+def _walk(control: object) -> list[ft.Control]:
+    """深度遍历构建后的控件树，供断言复用后的 Input / SelectBox 节点。"""
+    if isinstance(control, list):
+        out: list[ft.Control] = []
+        for item in control:
+            out.extend(_walk(item))
+        return out
+    if not isinstance(control, ft.Control):
+        return []
+    found: list[ft.Control] = [control]
+    for attr in ("controls", "content"):
+        child = getattr(control, attr, None)
+        if child is not None:
+            found.extend(_walk(child))
+    return found
+
+
 def test_jumper_size_alignment() -> None:
-    """跳页输入框与每页条数下拉共用 32px 基线和同一组垂直补高。"""
+    """跳页框复用 Input、条数下拉复用 SelectBox，渲染后共用 32px 基线。"""
     state = PaginationState(sum_data_nums=100)
     jump_row = build(lambda: _jumper(state))
     size_row = build(lambda: _size_picker(state, "项"))
-    jump = next(c for c in jump_row.controls if isinstance(c, ft.TextField))
-    size = next(c for c in size_row.controls if isinstance(c, ft.Dropdown))
+    nodes = _walk(jump_row) + _walk(size_row)
+    jump = next(c for c in nodes if isinstance(c, ft.TextField))
+    size = next(c for c in nodes if isinstance(c, ft.Dropdown))
     want_pad_y = outline_input_padding_y(BTN)
 
     check("跳页框宽 48", jump.width, JUMP_W)
+    check("跳页框复用 Input 后仍居中", jump.text_align, ft.TextAlign.CENTER)
+    check(
+        "跳页框 tight 横向留白 4",
+        (jump.content_padding.left, jump.content_padding.right),
+        (4, 4),
+    )
     check("条数下拉默认宽 = 紧凑基准 76", size.width, _size_width(SIZE_OPTIONS))
     check(
         "跳页框垂直补高与表单输入框同源",
@@ -227,11 +251,16 @@ def test_jumper_size_alignment() -> None:
         (want_pad_y, want_pad_y),
     )
     check(
-        "条数下拉垂直补高与表单输入框同源",
+        "条数下拉 vertical padding 不额外加高 32 框",
         (size.content_padding.top, size.content_padding.bottom),
-        (want_pad_y, want_pad_y),
+        (0, 0),
     )
-    check("两者垂直补高完全一致", jump.content_padding.top, size.content_padding.top)
+    check(
+        "条数下拉 tight 左 4 右 0",
+        (size.content_padding.left, size.content_padding.right),
+        (4, 0),
+    )
+    check("条数下拉不可输入筛选", size.editable, False)
     check(
         "跳页框约束锁在 32",
         (jump.size_constraints.min_height, jump.size_constraints.max_height),

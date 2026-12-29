@@ -67,6 +67,7 @@ from ui.core.tokens import (
 )
 from ui.core.typography import text_style
 from ui.input.button import Button
+from ui.input.switch import Switch
 
 from ._look import accent as _accent
 
@@ -1628,8 +1629,7 @@ def _demo_permeable() -> ft.Control:
                 )
         tour.start()
 
-    def flip(event: Any) -> None:
-        value = bool(event.control.value)
+    def flip(value: bool) -> None:
         set_hide(value)
         tour.hide_mask = value
 
@@ -1675,7 +1675,7 @@ def _demo_permeable() -> ft.Control:
                         spacing=SPACE["2"],
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                         controls=[
-                            ft.Switch(value=hide, on_change=flip),
+                            Switch(value=hide, on_toggle=flip).ui(),
                             ft.Text(
                                 "隐藏遮罩",
                                 size=FONT_SIZE["small"],

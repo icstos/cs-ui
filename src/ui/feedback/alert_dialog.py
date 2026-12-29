@@ -46,6 +46,7 @@ from ui.core.tokens import (
     scrim,
 )
 from ui.input.button import Button
+from ui.input.input import Input
 
 from ._look import icon_chip, soft
 
@@ -368,10 +369,33 @@ def _form() -> ft.Control:
     """表单式正文：自定义操作文案，并在回调里显式关闭。"""
     page = ft.context.page
     result, set_result = ft.use_state("")
+    # 框架 Input 是 @ft.component：必须在组件渲染期调用 .ui()，不能在 on_click
+    # 事件回调里现调（那里没有 renderer 上下文，会抛 RuntimeError）。这里在
+    # _form 渲染时先把两个输入框构建好，点按钮时只负责塞进新的 AlertDialog。
+    email = Input(label="工作邮箱", hint_text="name@company.com", width=250)
+    name = Input(label="显示名称", hint_text="例如：林默", width=250)
+    email_ui = email.ui(
+        prefix=ft.Icon(
+            ft.Icons.MAIL_OUTLINE,
+            size=ICON_SIZE["md"],
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+    )
+    name_ui = name.ui(
+        prefix=ft.Icon(
+            ft.Icons.PERSON_OUTLINE,
+            size=ICON_SIZE["md"],
+            color=ft.Colors.ON_SURFACE_VARIANT,
+        )
+    )
 
     def open_dialog(_e: Any) -> None:
         def send_invite(e: Any) -> None:
             set_result("邀请已发送")
+            dialog.close(e.page)
+
+        def cancel(e: Any) -> None:
+            set_result("已取消邀请")
             dialog.close(e.page)
 
         dialog = AlertDialog(
@@ -387,21 +411,13 @@ def _form() -> ft.Control:
                             size=FONT_SIZE["body"],
                             color=ft.Colors.ON_SURFACE_VARIANT,
                         ),
-                        ft.TextField(
-                            label="工作邮箱",
-                            hint_text="name@company.com",
-                            prefix_icon=ft.Icons.MAIL_OUTLINE,
-                        ),
-                        ft.TextField(
-                            label="显示名称",
-                            hint_text="例如：林默",
-                            prefix_icon=ft.Icons.PERSON_OUTLINE,
-                        ),
+                        email_ui,
+                        name_ui,
                     ],
                 ),
             ),
             actions=[
-                Button("取消", on_click=lambda e: dialog.close(e.page)),
+                Button("取消", on_click=cancel),
                 Button(
                     "发送邀请",
                     style_type=StyleType.PRIMARY,

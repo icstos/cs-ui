@@ -30,7 +30,6 @@ from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
-from ui.core.styles import menu_surface, outline_input, outline_input_padding_y
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -40,6 +39,8 @@ from ui.core.tokens import (
     disabled_layer,
     state_layer,
 )
+from ui.input.input import Input
+from ui.input.select_box import SelectBox
 
 __all__ = ["Pagination", "PaginationState", "get_center_pages"]
 
@@ -49,7 +50,7 @@ _log = logging.getLogger(__name__)
 # 尺寸：控件基线取本框架的 32（与输入框 / 按钮同基线）
 # ---------------------------------------------------------------------------
 BTN = 32  # 页码 / 翻页按钮边长
-BTN_RADIUS = RADIUS["sm"]  # 4px
+BTN_RADIUS = RADIUS["md"]  # 6px：与 Input / Button / SelectBox 统一控件圆角
 PAGER_GAP = SPACE["2"]  # 8   相邻页码之间
 GROUP_GAP = SPACE["4"]  # 16  组与组之间
 ARROW_ICON_SIZE = ICON_SIZE["lg"]  # 翻页箭头：与 subtitle 文字同级
@@ -89,16 +90,6 @@ LABEL_FG = ft.Colors.ON_SURFACE_VARIANT
 _BORDER_CURRENT = ft.Border.all(1, CURRENT_BG)
 _BORDER_IDLE = ft.Border.all(1, PAGE_BORDER)
 _BORDER_HOVER = ft.Border.all(1, PAGE_BORDER_HOVER)
-#: 跳页框 / 条数下拉的垂直内边距与表单输入框同源，撑到 32px 基线。
-_INPUT_PAD_Y = outline_input_padding_y(BTN)
-_JUMP_PAD = ft.Padding.symmetric(horizontal=0, vertical=_INPUT_PAD_Y)
-# M3 下拉的尾部图标槽位固定占约 48px，旧宽 84 只为了给两位数字留余量；
-# 收紧左内边距到 4、去掉右内边距并把箭头收到 16px 后，76px 即可完整显示
-# 两位数字且与 32px 控件基线同高；三位及以上由 _size_width 自动加宽。
-_SIZE_PAD = ft.Padding.only(
-    left=SPACE["1"], right=0, top=_INPUT_PAD_Y, bottom=_INPUT_PAD_Y
-)
-_JUMP_CONSTRAINTS = ft.BoxConstraints(min_height=BTN, max_height=BTN)
 
 
 def _size_width(values: Sequence[int]) -> int:
@@ -354,25 +345,26 @@ def _label(text: str) -> ft.Text:
 
 
 def _jumper(state: PaginationState) -> ft.Row:
-    """「前往 [__] 页」。英文没有"页"这个后缀，语言包给空串时不渲染那个字。"""
+    """「前往 [__] 页」。英文没有"页"这个后缀，语言包给空串时不渲染那个字。
+
+    输入框复用框架的 :class:`~ui.input.input.Input`：``tight`` 收紧左右留白、
+    ``text_align=CENTER`` 让数字居中，高度 / 圆角 / 聚焦描边与全站控件同源。
+    """
     page_unit = t("ui.pagination.page_unit")
+    jump = Input(
+        value="",
+        width=JUMP_W,
+        label=None,
+        text_align=ft.TextAlign.CENTER,
+        tight=True,
+        on_submit=state.handle_goto_page_submit,
+    )
     return ft.Row(
         spacing=SPACE["1"],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             _label(t("ui.pagination.goto")),
-            ft.TextField(
-                width=JUMP_W,
-                dense=True,
-                text_size=FONT_SIZE["body"],
-                text_align=ft.TextAlign.CENTER,
-                content_padding=_JUMP_PAD,
-                size_constraints=_JUMP_CONSTRAINTS,
-                on_submit=state.handle_goto_page_submit,
-                border=outline_input(
-                    BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
-                ),
-            ),
+            jump.ui(),
             *([_label(page_unit)] if page_unit else []),
         ],
     )
@@ -387,6 +379,16 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
     if current not in options:
         options = sorted({*options, current})
 
+    width = _size_width(options)
+    picker = SelectBox(
+        options=[str(n) for n in options],
+        value=str(current),
+        label=None,
+        width=width,
+        editable=False,
+        tight=True,
+        on_change=state.handle_change_per_page_nums,
+    )
     return ft.Row(
         # 标签与控件之间留 8：英文的 "Rows per page" 比中文的"每页"长得多，
         # 4px 会让它和下拉框贴在一起。
@@ -394,21 +396,8 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             _label(t("ui.pagination.per_page")),
-            ft.Dropdown(
-                options=[ft.DropdownOption(str(n)) for n in options],
-                value=str(current),
-                width=_size_width(options),
-                height=BTN,
-                text_size=FONT_SIZE["body"],
-                dense=True,
-                content_padding=_SIZE_PAD,
-                trailing_icon=ft.Icon(ft.Icons.ARROW_DROP_DOWN, size=ICON_SIZE["md"]),
-                border=outline_input(
-                    BTN_RADIUS, ft.Colors.OUTLINE_VARIANT, ft.Colors.PRIMARY
-                ),
-                menu_style=menu_surface(),
-                on_select=state.handle_change_per_page_nums,
-            ),
+            # 固定宽度容器兜住 compact 档的 SelectBox 铺满行为，窄屏仍保持紧凑列宽。
+            ft.Container(width=width, content=picker.ui()),
             _label(unit),
         ],
     )

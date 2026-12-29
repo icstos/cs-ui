@@ -24,6 +24,7 @@ from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import t, use_t
 from ui.core.tokens import FONT_SIZE
 from ui.display.image import Image
+from ui.input.slider import Slider
 from ui.navigation.pagination import Pagination, PaginationState
 
 __all__ = ["ImageGridView"]
@@ -106,8 +107,8 @@ class ImageGridView:
             self.num_item_per_page = value
         self.current_page = 1
 
-    def _set_img_size(self, e: ft.ControlEvent) -> None:
-        self.img_size = int(float(e.control.value))
+    def _set_img_size(self, value: float) -> None:
+        self.img_size = int(value)
 
     # ------------------------------------------------------------------
     # UI
@@ -177,15 +178,15 @@ class ImageGridView:
                         size=12,
                         color=ft.Colors.ON_SURFACE_VARIANT,
                     ),
-                    ft.Slider(
+                    Slider(
                         min=MIN_IMG_SIZE,
                         max=MAX_IMG_SIZE,
                         divisions=(MAX_IMG_SIZE - MIN_IMG_SIZE) // 20,
                         value=self.img_size,
                         width=180,
-                        label="{value}",
-                        on_change=self._set_img_size,
-                    ),
+                        slider_label="{value}",
+                        on_value_change=self._set_img_size,
+                    ).ui(),
                 ]
             )
 

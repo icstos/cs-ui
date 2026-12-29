@@ -295,6 +295,11 @@ class Input(Label):
     error_text: str | None = None
     password: bool = False
     disabled: bool = False
+    #: 文本对齐方式；分页跳页框等窄控件用 ``CENTER``，普通表单保持 ``START``。
+    text_align: ft.TextAlign = ft.TextAlign.START
+    #: 工具条内嵌的紧凑档：横向内边距收到 4px，保留 32px 高与描边圆角，
+    #: 供 Pagination 等窄槽位复用标准 Input，而不是另写一张裸 TextField。
+    tight: bool = False
     on_submit: Callable[[str], None] | None = None
     on_blur: Callable[[str], None] | None = None
 
@@ -428,6 +433,12 @@ class Input(Label):
             suffix=suffix is not None,
             file_picker=self.data_type in ("file", "dir"),
         )
+        if self.tight and not self.multiline and prefix is None and suffix is None:
+            # 窄槽位（分页跳页框等）复用标准 Input：高度 / 圆角 / 填色都不变，
+            # 只把左右留白从 12 收到 4，48px 宽也能完整放下 3~4 位页码。
+            content_padding = ft.Padding.symmetric(
+                horizontal=SPACE["1"], vertical=INPUT_PADDING_Y
+            )
         if self.data_type == "file" or self.data_type == "dir":
             is_pick, set_is_pick = ft.use_state(False)
 
@@ -519,7 +530,7 @@ class Input(Label):
             size_constraints=(
                 None if self.multiline or has_message else INPUT_CONSTRAINTS
             ),
-            text_align=ft.TextAlign.START,
+            text_align=self.text_align,
             keyboard_type=keyboard_type,
             suffix=suffix,
             suffix_icon=suffix_icon,

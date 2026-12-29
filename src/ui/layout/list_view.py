@@ -23,6 +23,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE
+from ui.display.list_tile import ListTile
 
 __all__ = ["ListView"]
 
@@ -85,7 +86,7 @@ def _basic() -> ft.Control:
     return ListView(
         padding=ft.Padding.symmetric(vertical=SPACE["2"], horizontal=SPACE["2"]),
         controls=[
-            ft.ListTile(
+            ListTile(
                 leading=_avatar(initial),
                 title=ft.Text(
                     name,
@@ -119,7 +120,7 @@ def _divided() -> ft.Control:
         divider_thickness=1,
         padding=ft.Padding.symmetric(horizontal=SPACE["4"], vertical=SPACE["2"]),
         controls=[
-            ft.ListTile(
+            ListTile(
                 leading=ft.Icon(icon, size=20, color=ft.Colors.PRIMARY),
                 title=ft.Text(
                     title,

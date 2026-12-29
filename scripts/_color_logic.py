@@ -389,13 +389,23 @@ transfer = Transfer(
 transfer_box = transfer._box("checked", enabled=False)
 check("禁用穿梭框勾选填充", transfer_box.bgcolor, disabled_bg)
 check("禁用穿梭框勾选标记", transfer_box.content.color, disabled_fg)
-transfer_search = transfer._search("left").content
-check("禁用穿梭框搜索文字", transfer_search.text_style.color, disabled_fg)
-check("禁用穿梭框搜索提示", transfer_search.hint_style.color, disabled_fg)
-check("禁用穿梭框搜索图标", transfer_search.prefix.content.color, disabled_fg)
+transfer_search_box = build(lambda: transfer._search("left"))
+transfer_search_shell = transfer_search_box.content
+transfer_search_row = transfer_search_shell.content
+transfer_search_field = next(
+    c for c in transfer_search_row.controls if isinstance(c, ft.TextField)
+)
+transfer_search_icon = next(
+    c for c in transfer_search_row.controls if isinstance(c, ft.Icon)
+)
+check("禁用穿梭框搜索文字", transfer_search_field.text_style.color, disabled_fg)
+check("禁用穿梭框搜索提示", transfer_search_field.hint_style.color, disabled_fg)
+check("禁用穿梭框搜索图标", transfer_search_icon.color, disabled_fg)
+check("禁用穿梭框搜索只读", transfer_search_field.read_only, True)
+check("禁用穿梭框搜索禁用", transfer_search_field.disabled, True)
 check(
     "禁用穿梭框搜索描边",
-    transfer_search.border[ft.ControlState.DISABLED].side.color,
+    transfer_search_shell.border.top.color,
     ft.Colors.OUTLINE_VARIANT,
 )
 transfer_row = transfer._row(TransferItem("name", "姓名"), "right")

@@ -31,10 +31,11 @@ from dataclasses import field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.i18n import t
 from ui.core.tokens import CONTROL_HEIGHT, ICON_SIZE, RADIUS, SPACE
 from ui.core.typography import text_style
+from ui.display.list_tile import ListTile
 from ui.input.button import Button
-from ui.core.i18n import t
 
 __all__ = ["SearchBar"]
 
@@ -91,7 +92,9 @@ class SearchBar(ft.SearchBar):
         if self.view_padding is None:
             self.view_padding = ft.Padding.symmetric(horizontal=SPACE["4"])
         self.controls.extend(
-            ft.ListTile(title=ft.Text(option), data=option, on_click=self._pick)
+            # 建议项直接复用框架 ListTile（紧凑密度 + 12/4 内边距），
+            # 与列表页 / 搜索结果的建议行保持同一行高节奏。
+            ListTile(title=ft.Text(option), data=option, on_click=self._pick)
             for option in self.options
         )
 

@@ -21,11 +21,11 @@
 
 | 组件 | 高度 / 几何 | 备注 |
 |---|---|---|
-| `Input` | 32 高，6px 圆角，横向 padding 12 | 单行装饰 `min_height = max_height = 32`；`INPUT_PADDING_Y ≈ 8.3`；多行输入按行数自然增高 |
+| `Input` | 32 高，6px 圆角，横向 padding 12（`tight=True` 收到 4） | 单行装饰 `min_height = max_height = 32`；`INPUT_PADDING_Y ≈ 8.3`；多行输入按行数自然增高；分页跳页框复用 `tight` + 居中对齐 |
 | `Button` | 三档 24 / 32 / 40，字号 12 / 14 / 16，图标 14 / 16 / 18 | 横向 padding 8 / 12 / 16，纵向 padding 一律 0，由 `Alignment.CENTER` 负责垂直居中 |
 | `NumberInput` | 32 高，6px 圆角；步进按钮宽 22 / 28 / 34，图标 14 / 16 / 18 | 与 Input 同圆角同基线 |
 | `PanelField` 系（`DateInput` / `DateTimeInput` 等） | 输入框 32 高 / 6px 圆角；浮层 8px 圆角 | `FIELD_HEIGHT = CONTROL_HEIGHT["md"]` |
-| `SelectBox` | 32 高，6px 圆角 | 下拉面板 8px 圆角 |
+| `SelectBox` | 32 高，6px 圆角（`tight=True`：左 4 / 右 0、箭头 16） | 下拉面板 8px 圆角；分页条数下拉复用 `tight` + 固定宽 76 |
 | `MultiSelect` | 输入框 32 高；选项行 32；框内搜索 24；页脚 36 | Chip 字号 12；面板 8px 圆角 |
 | `SearchField` | 默认 32 高 | 行内搜索框，与 Input 可并排 |
 | `SearchBar` | 40 高，8px 圆角，无投影；左侧图标 18，正文 14 | 承载搜索建议 / 提交；比普通输入高一档，作为页面级入口 |
@@ -65,7 +65,7 @@
 | `Menu` | 行高 `large 44 / default 36 / small 28`；圆点 6 | 默认 36 比 32 控件多 4px 呼吸，层级 / 子项按同档递减 |
 | `StatusBar` | 高 28，状态点 8 | |
 | `AppBar` | 栏高 56，示例头像 32 | |
-| `Pagination` | 页码 / 翻页按钮 32×32；跳页输入 48 宽，每页条数下拉默认 76 宽（2 位数基准，3 位起每多一位 +8）；翻页箭头 18，下拉箭头 16 | 与默认控件同基线 |
+| `Pagination` | 页码 / 翻页按钮 32×32、圆角 6；跳页输入复用 `Input(tight=True, text_align=CENTER, width=48)`；每页条数复用 `SelectBox(tight=True, editable=False)`，默认 76 宽（2 位数基准，3 位起每多一位 +8）；翻页箭头 18，下拉箭头 16 | 与默认控件同基线；组成复用规则见 `docs/component-reuse.md` |
 | `Composer`（AI） | 输入区 32 基线，发送 / 附件按钮 32 | 多行输入自然增高 |
 
 ## 3. 对齐与居中规则

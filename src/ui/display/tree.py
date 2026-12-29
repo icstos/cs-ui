@@ -52,7 +52,6 @@ from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.empty import EMPTY_HEIGHT, empty_line
 from ui.core.events import truthy
 from ui.core.i18n import t, use_t
-from ui.input.button import Button
 from ui.core.tokens import (
     FONT_SIZE,
     RADIUS,
@@ -60,6 +59,8 @@ from ui.core.tokens import (
     selected_layer,
     state_layer,
 )
+from ui.input.button import Button
+from ui.input.search_field import SearchField
 
 __all__ = ["Tree", "TreeNode"]
 
@@ -1084,9 +1085,6 @@ def _filter() -> ft.Control:
         [],
     )
 
-    def find(e: ft.ControlEvent) -> None:
-        tree.filter(str(e.control.value or ""))
-
     return ft.Column(
         spacing=8,
         controls=[
@@ -1094,12 +1092,10 @@ def _filter() -> ft.Control:
                 spacing=8,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.TextField(
-                        hint_text="按名称过滤，例如 py",
-                        width=210,
-                        height=40,
-                        dense=True,
-                        on_change=find,
+                    SearchField(
+                        placeholder="按名称过滤，例如 py",
+                        width=240,
+                        on_change=tree.filter,
                     ),
                     Button(
                         "全部展开", plain=True, on_click=lambda _e: tree.expand_all()

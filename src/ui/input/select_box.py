@@ -82,6 +82,9 @@ class SelectBox(Label):
     hint_text: str | None = None
     width: int | None = DEFAULT_WIDTH
     disabled: bool = False
+    #: 工具条内嵌的紧凑档：左 4 / 右 0、箭头 16px，76px 宽也能完整显示
+    #: 两位数字；分页器「每页条数」直接复用它而不是另写裸 Dropdown。
+    tight: bool = False
     on_change: Callable[[ft.ControlEvent], None] | None = None
 
     def _on_change(self, e: ft.ControlEvent) -> None:
@@ -114,6 +117,12 @@ class SelectBox(Label):
         icon_color = (
             DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT
         )
+        arrow_size = ICON_SIZE["md"] if self.tight else ARROW_SIZE
+        field_padding = (
+            ft.Padding.only(left=SPACE["1"], right=0)
+            if self.tight
+            else ft.Padding.symmetric(horizontal=PADDING)
+        )
         return ft.Dropdown(
             value=self.value,
             options=self._dropdown_options(),
@@ -130,10 +139,10 @@ class SelectBox(Label):
             editable=self.editable,
             enable_filter=self.editable,
             # 给了 height 之后只有左右内边距生效，文字在框里垂直居中（1.2）。
-            content_padding=ft.Padding.symmetric(horizontal=PADDING),
-            trailing_icon=ft.Icon(PANEL_OPEN, size=ARROW_SIZE, color=icon_color),
+            content_padding=field_padding,
+            trailing_icon=ft.Icon(PANEL_OPEN, size=arrow_size, color=icon_color),
             selected_trailing_icon=ft.Icon(
-                PANEL_CLOSE, size=ARROW_SIZE, color=icon_color
+                PANEL_CLOSE, size=arrow_size, color=icon_color
             ),
             # 描边走角色色：GREY_200 这种定值在深色主题下是一块亮灰
             border=outline_input(

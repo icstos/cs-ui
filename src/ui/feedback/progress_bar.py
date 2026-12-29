@@ -28,6 +28,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE, semantic_text
+from ui.input.slider import Slider
 
 __all__ = ["ProgressBar"]
 
@@ -80,11 +81,8 @@ def _determinate() -> ft.Control:
     """拖滑块，进度与百分比标签一起动。"""
     percent, set_percent = ft.use_state(62)
 
-    def on_change(e: ft.Event[ft.Slider]) -> None:
-        raw = getattr(e, "data", None)
-        if raw in (None, ""):
-            raw = getattr(e.control, "value", 0)
-        set_percent(round(float(raw)))
+    def _set_percent(value: float) -> None:
+        set_percent(round(value))
 
     return ft.Column(
         spacing=SPACE["2"],
@@ -95,14 +93,14 @@ def _determinate() -> ft.Control:
                 controls=[_label("正在上传 12 个文件"), _percent_label(percent)],
             ),
             ProgressBar(progress=percent),
-            ft.Slider(
+            Slider(
                 value=percent,
                 min=0,
                 max=100,
                 divisions=100,
-                label="{value}%",
-                on_change=on_change,
-            ),
+                slider_label="{value}%",
+                on_value_change=_set_percent,
+            ).ui(),
             caption("整数按百分比解释：0 是空条、100 是满格，1 就是 1%。"),
         ],
     )

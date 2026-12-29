@@ -75,6 +75,7 @@ def SearchField(
     gap: float = SPACE["2"],
     font_family: str | None = None,
     width: float | None = None,
+    disabled: bool = False,
 ) -> ft.Control:
     """行内搜索/过滤输入框。
 
@@ -93,11 +94,14 @@ def SearchField(
         content_padding: ``TextField`` 的内边距；默认只给上下，横向交给外壳。
         text_size / icon_size / gap: 紧凑尺寸，默认按 4px 网格排。
         font_family: 字体族；``None`` 跟随页面主题。
+        disabled: 禁用：只读、不聚焦、不触发回调；配色由调用方用 ``palette`` 降灰。
     """
     focused, set_focused = ft.use_state(False)
     p = palette or SearchFieldPalette()
 
     def _focus(e: ft.ControlEvent | None = None) -> None:
+        if disabled:
+            return
         set_focused(True)
         if on_focus is not None:
             on_focus(e)
@@ -119,10 +123,16 @@ def SearchField(
         content_padding=content_padding
         or ft.Padding.symmetric(horizontal=0, vertical=SPACE["1"]),  # 4：22.65 + 8 ≈ 32
         cursor_color=p.accent,
-        on_change=(lambda e: on_change(e.control.value or "")) if on_change else None,
-        on_focus=_focus,
-        on_blur=_blur,
-        on_submit=(lambda e: on_submit()) if on_submit else None,
+        read_only=disabled,
+        disabled=disabled,
+        on_change=(
+            (lambda e: on_change(e.control.value or ""))
+            if on_change and not disabled
+            else None
+        ),
+        on_focus=None if disabled else _focus,
+        on_blur=None if disabled else _blur,
+        on_submit=(lambda e: on_submit()) if on_submit and not disabled else None,
         ref=field_ref,
         expand=True,
     )
@@ -131,16 +141,18 @@ def SearchField(
     if icon is not None:
         controls.append(ft.Icon(icon, size=icon_size, color=p.accent if focused else p.hint))
     controls.append(field)
+    # 禁用态由调用方的 palette 降灰，但聚焦环 / 描边强调色不能再亮起。
+    active = focused and not disabled
 
     return ft.Container(
         width=width,
         height=height,
-        bgcolor=p.focused_fill if focused else p.fill,
-        border=ft.Border.all(1, p.accent if focused else p.border),
+        bgcolor=p.focused_fill if active else p.fill,
+        border=ft.Border.all(1, p.accent if active else p.border),
         border_radius=radius,
         padding=padding or ft.Padding.symmetric(horizontal=SPACE["3"]),
         shadow=(focus_shadow if focus_shadow is not None else [focus_ring(p.accent)])
-        if focused
+        if active
         else None,
         alignment=ft.Alignment.CENTER_LEFT,
         content=ft.Row(

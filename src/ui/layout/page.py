@@ -23,9 +23,8 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.constants import StyleType
-from ui.input.button import Button
+from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.responsive import size_class, viewport
 from ui.core.tokens import (
     CONTENT_MAX,
@@ -36,6 +35,8 @@ from ui.core.tokens import (
     SPACE,
     overlay,
 )
+from ui.display.list_tile import ListTile
+from ui.input.button import Button
 
 __all__ = ["PageLayout"]
 
@@ -378,11 +379,11 @@ def _basic() -> ft.Control:
                     size=FONT_SIZE["body"],
                     weight=FONT_WEIGHT["semibold"],
                 ),
-                ft.ListTile(
+                ListTile(
                     title=ft.Text("内边距与间距只写一次"),
                     subtitle=ft.Text("每个页面不用再各自设 padding / spacing"),
                 ),
-                ft.ListTile(
+                ListTile(
                     title=ft.Text("内容超长自动滚动"),
                     subtitle=ft.Text("scroll 默认 AUTO，要固定页头时传 None 自己接管"),
                 ),

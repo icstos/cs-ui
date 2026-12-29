@@ -25,8 +25,8 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.constants import LayoutType
-from ui.core.responsive import is_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.responsive import is_compact
 from ui.core.tokens import CONTROL_HEIGHT, SPACE
 from ui.input.input import Label
 
@@ -62,6 +62,9 @@ class Slider(Label):
     inactive_color: str | None = None
     thumb_color: str | None = None
     slider_layout_type: LayoutType = LayoutType.HORIZONTAL
+    #: 显式宽度；工具条里的紧凑滑块（如 ImageGridView 头部）固定轨道长度，
+    #: 置空则由父容器 / ``expand`` 决定。
+    width: int | None = None
     disabled: bool = False
     on_value_change: Callable[[float], None] | None = None
 
@@ -107,6 +110,7 @@ class Slider(Label):
             # 原生滑块默认 48 高（触摸目标）；桌面端收到默认控件基线 32，
             # 轨道与滑块在盒内垂直居中，和同排输入框 / 按钮同一中线。
             height=CONTROL_HEIGHT["md"],
+            width=self.width,
             min=self.min,
             max=self.max,
             divisions=self.divisions,
@@ -172,6 +176,7 @@ class RangeSlider(Label):
     active_color: str | None = None
     inactive_color: str | None = None
     slider_layout_type: LayoutType = LayoutType.HORIZONTAL
+    width: int | None = None
     disabled: bool = False
     on_value_change: Callable[[float, float], None] | None = None
 
@@ -228,6 +233,7 @@ class RangeSlider(Label):
             start_value=self.start_value if self.start_value is not None else self.min,
             end_value=self.end_value if self.end_value is not None else self.max,
             height=CONTROL_HEIGHT["md"],
+            width=self.width,
             min=self.min,
             max=self.max,
             divisions=self.divisions,

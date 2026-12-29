@@ -58,6 +58,7 @@ from ui.core.tokens import (
     semantic_text,
     state_layer,
 )
+from ui.feedback.progress_bar import ProgressBar
 
 __all__ = ["TaskChip", "TaskItem", "TaskStep", "Tasks"]
 
@@ -404,12 +405,12 @@ def _overall(title: str, tasks: Sequence[TaskItem]) -> list[ft.Control]:
             padding=ft.Padding.only(
                 left=SPACE["2"], right=SPACE["2"], bottom=SPACE["2"]
             ),
-            content=ft.ProgressBar(
-                value=done / total,
+            content=ProgressBar(
+                # 复用框架 ProgressBar：轨道自动取主色 15% 透明度，深浅主题一致。
+                progress=done / total,
                 bar_height=2,
                 border_radius=RADIUS["full"],
                 color=ft.Colors.PRIMARY,
-                bgcolor=ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY),
             ),
         ),
     ]
