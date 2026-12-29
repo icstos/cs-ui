@@ -2,7 +2,8 @@
 
 和 :class:`ui.SearchBar` 不是一回事：``SearchBar`` 打开的是 Flutter 的**搜索视图**
 （盖在页面上的一层路由），适合全局搜索、命令面板；``SearchField`` 是一个能塞进
-侧栏、工具栏、表格上方甚至 30px 高过滤条的普通输入框。
+侧栏、工具栏、表格上方的普通输入框，默认与 14px / 32px 标准控件同档，也可以
+显式传 ``height=28`` 或 ``24`` 收进紧凑过滤条。
 
 设计约定（来自 cs-markdown-editor 的实机经验，别改坏这三条）
 ------------------------------------------------------------
@@ -31,7 +32,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, focus_ring
+from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, RADIUS, SPACE, focus_ring
 
 __all__ = ["SearchField", "SearchFieldPalette"]
 
@@ -62,15 +63,15 @@ def SearchField(
     on_blur: Callable[[ft.ControlEvent], None] | None = None,
     placeholder: str = "搜索",
     icon: str | None = ft.Icons.SEARCH,
-    height: int = 30,
+    height: int = CONTROL_HEIGHT["md"],
     radius: float = RADIUS["md"],
     palette: SearchFieldPalette | None = None,
     field_ref: ft.Ref | None = None,
     focus_shadow: list[ft.BoxShadow] | None = None,
     padding: ft.Padding | None = None,
     content_padding: ft.Padding | None = None,
-    text_size: float = FONT_SIZE["small"],
-    icon_size: float = 14,
+    text_size: float = FONT_SIZE["body"],
+    icon_size: float = ICON_SIZE["md"],
     gap: float = SPACE["2"],
     font_family: str | None = None,
     width: float | None = None,
@@ -116,7 +117,7 @@ def SearchField(
         text_size=text_size,
         text_style=ft.TextStyle(size=text_size, color=p.text, font_family=font_family),
         content_padding=content_padding
-        or ft.Padding.symmetric(horizontal=0, vertical=SPACE["1"]),
+        or ft.Padding.symmetric(horizontal=0, vertical=SPACE["1"]),  # 4：22.65 + 8 ≈ 32
         cursor_color=p.accent,
         on_change=(lambda e: on_change(e.control.value or "")) if on_change else None,
         on_focus=_focus,
@@ -201,7 +202,7 @@ SPEC = Spec(
         "搜索框要解决两件事：让用户在密集的界面里一眼认出哪里能输入，以及输入时"
         "明确知道焦点在哪。SearchField 把两者交给同一层外壳 Container：填底加 1px "
         "描边负责「认得出」，聚焦时的三件套换色负责「在哪儿」。它是普通控件，"
-        "能放进 30px 高的工具栏，不像 SearchBar 那样展开一层覆盖全页的搜索视图。"
+        "能放进 32px 标准工具栏（也可显式传 height=28/24 收进紧凑过滤条），不像 SearchBar 那样展开一层覆盖全页的搜索视图。"
     ),
     anatomy=[
         ("外壳 Container", "底色、1px 描边、圆角、聚焦环的唯一着色来源。"),
@@ -239,7 +240,7 @@ SPEC = Spec(
         Api("on_focus / on_blur", "Callable | None", "None", "焦点进出，原样转给外部"),
         Api("placeholder", "str", "'搜索'", "占位文案"),
         Api("icon", "str | None", "ft.Icons.SEARCH", "左侧图标；None 不显示"),
-        Api("height", "int", "30", "外壳高度"),
+        Api("height", "int", "32", "外壳高度；紧凑工具栏可显式降到 28 或 24"),
         Api("radius", "float", "RADIUS['md']", "圆角"),
         Api("palette", "SearchFieldPalette | None", "None", "六色配色；None 走 M3 角色色"),
         Api("field_ref", "ft.Ref | None", "None", "输入框引用，供快捷键聚焦"),

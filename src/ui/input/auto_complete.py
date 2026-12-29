@@ -209,7 +209,7 @@ def input_padding_y(
 
     flet 的 AutoComplete 内部是一张没有 ``height`` 的裸 TextField：
     ``content_padding=0`` 时它只有一行行高（body = 14×1.618 ≈ 22.65px），
-    顶在 ``CONTROL_HEIGHT["md"]``（36px）的外壳里明显偏上；而占位层是我们用
+    顶在 ``CONTROL_HEIGHT["md"]``（32px）的外壳里明显偏上；而占位层是我们用
     ``Alignment.CENTER_LEFT`` 居中画的。上下各补 ``(外壳 - 行高)/2``，输入文字
     才会和占位文字落在同一条基线上。行高已超过外壳时不补（返回 0）。
     """
@@ -365,14 +365,14 @@ def AutoComplete(
         content=ft.Text(
             placeholder,
             style=text_style(
-                "small",
+                "body",
                 color=disabled_fg if disabled else p.hint,
             ),
             opacity=1 if not query else 0,
         ),
     )
     # 原生 TextField 没有 height：content_padding=0 时行盒只有 text_style("body")
-    # 的 22.65px，顶在 36px 的外壳里会偏上。用装饰的垂直内边距把行盒补到外壳
+    # 的 22.65px，顶在 32px 的外壳里会偏上。用装饰的垂直内边距把行盒补到外壳
     # 高度，文字才和占位层（Alignment.CENTER_LEFT）落在同一条基线上。
     body = text_style("body", color=disabled_fg if disabled else p.text)
     pad_y = input_padding_y(body.size, body.height)

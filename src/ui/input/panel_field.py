@@ -52,7 +52,10 @@ __all__ = ["PanelField", "link_button", "panel_shell", "place_panel"]
 FIELD_WIDTH = 240  # 输入框默认宽度
 #: 与 Input / SelectBox 同高，同一行表单不会出现"台阶"（曾写死 40）。
 FIELD_HEIGHT = CONTROL_HEIGHT["md"]
-FIELD_RADIUS = RADIUS["lg"]  # 输入框 / 面板圆角
+#: 输入框圆角取控件档（6），与 Input / Button / SelectBox 同一语言；
+#: 浮层面板是"面"，取容器档（8），一内一外形成清楚的层级。
+FIELD_RADIUS = RADIUS["md"]
+PANEL_RADIUS = RADIUS["lg"]
 FIELD_PAD_H = 10  # 输入框左右内边距
 
 # ---------------------------------------------------------------------------
@@ -64,7 +67,7 @@ PANEL_GAP = 4  # 面板与输入框之间的间距（降级为流内展开时的
 # ---------------------------------------------------------------------------
 # 面板里的小按钮
 # ---------------------------------------------------------------------------
-NAV_SIZE = 26  # 方形图标按钮
+NAV_SIZE = 28  # 方形图标按钮（4px 网格，命中区不小于 28）
 NAV_RADIUS = 6  # 小按钮圆角
 LINK_RADIUS = 6  # 页脚文字按钮圆角（与月历的 CELL_RADIUS 同值）
 
@@ -177,7 +180,7 @@ def panel_shell(
         width=width,
         bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-        border_radius=ft.BorderRadius.all(FIELD_RADIUS),
+        border_radius=ft.BorderRadius.all(PANEL_RADIUS),
         padding=ft.Padding.symmetric(vertical=pad, horizontal=pad),
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         # 浮层只留轻阴影：颜色取自 SHADOW 角色，深色主题下不会糊成脏灰色。

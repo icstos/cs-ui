@@ -19,7 +19,8 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, warn
-from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer
+from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, RADIUS, SPACE, disabled_layer
+from ui.core.typography import text_style
 
 __all__ = ["Segment", "SegmentedButton"]
 
@@ -68,7 +69,13 @@ class SegmentedButton(ft.SegmentedButton):
     def init(self) -> None:
         # 每个按钮各建一个图标：把它写成字段默认值会让所有实例共用同一个 Control
         if self.selected_icon is None:
-            self.selected_icon = ft.Icon(icon=ft.Icons.CHECK, size=18)
+            self.selected_icon = ft.Icon(icon=ft.Icons.CHECK, size=ICON_SIZE["md"])
+
+        # 分段控件在 Flutter 侧默认 40 高 —— 比同排 32px 按钮高出一截。固定到
+        # CONTROL_HEIGHT["md"]，纵向 padding 归零，文字由 Alignment.CENTER 居中，
+        # 视觉高度才和左侧 Input / Button 齐平。
+        if self.height is None:
+            self.height = CONTROL_HEIGHT["md"]
 
         if self.options is not None:
             self.segments = [
@@ -119,6 +126,15 @@ class SegmentedButton(ft.SegmentedButton):
                         radius=RADIUS_PX
                     ),
                 },
+                padding=ft.Padding.symmetric(
+                    horizontal=SPACE["3"], vertical=SPACE["0"]
+                ),
+                alignment=ft.Alignment.CENTER,
+                text_style=text_style(
+                    "body", weight=ft.FontWeight.W_500
+                ),
+                icon_size=ICON_SIZE["md"],
+                visual_density=ft.VisualDensity.COMPACT,
             )
 
 

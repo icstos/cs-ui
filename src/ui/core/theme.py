@@ -378,7 +378,7 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
                 horizontal=SPACE["3"], vertical=SPACE["2"]
             ),
             # 提示语与标签走排印档位：输入框里的字与页面正文用同一套行高，
-            # 光标高度、垂直居中才会和 36px 的控件高度对上（Material 默认 16px
+            # 光标高度、垂直居中才会和 32px 的控件高度对上（Material 默认 16px
             # 的行盒会让光标顶到描边上）。
             hint_style=typography.text_style(
                 "body", color=ft.Colors.ON_SURFACE_VARIANT
@@ -387,7 +387,10 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
                 "body", color=ft.Colors.ON_SURFACE_VARIANT
             ),
             helper_style=typography.text_style(
-                "caption", color=ft.Colors.ON_SURFACE_VARIANT
+                "small", color=ft.Colors.ON_SURFACE_VARIANT
+            ),
+            error_style=typography.text_style(
+                "small", color=ft.Colors.ERROR
             ),
         ),
         # 编辑中的文字与框架正文同档（Material 默认 16，比正文大一号）
@@ -426,7 +429,7 @@ def build_theme(state: ThemeState, mode: str | None = None) -> ft.Theme:
             ),
             # 菜单项比面板收一档，悬停高亮不会顶到面板圆角。
             border_radius=RADIUS["md"],
-            menu_padding=ft.Padding.symmetric(vertical=6),
+            menu_padding=ft.Padding.symmetric(vertical=SPACE["1"]),
             label_text_style=typography.text_style(
                 "body", color=ft.Colors.ON_SURFACE
             ),

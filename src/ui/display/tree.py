@@ -71,7 +71,7 @@ ROW_HEIGHT = 32  # 行高：桌面端列表的常规密度
 INDENT = 18  # 每一级的缩进增量
 ARROW_BOX = 18  # 展开箭头的点击区
 CHECK_BOX = 16  # 复选框方框边长
-CHECK_HIT = 22  # 复选框的可点区域（比方框大一圈，桌面鼠标才好点）
+CHECK_HIT = 24  # 复选框的可点区域（比方框大一圈，桌面鼠标才好点）
 TEXT_SIZE = FONT_SIZE["body"]
 TRAILING_SIZE = FONT_SIZE["caption"]
 

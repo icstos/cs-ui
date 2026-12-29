@@ -49,7 +49,7 @@ from ui.core.tokens import (
 
 __all__ = ["Rating"]
 
-#: 星标尺寸与可点区域。可点区域取控件基线高 36：与同排的表单控件等高，
+#: 星标尺寸与可点区域。可点区域取控件基线高 32：与同排的表单控件等高，
 #: 半星的左右判定也刚好以格子中线为界（图标居中，中线即星心）。
 STAR_ICON_SIZE = ICON_SIZE["2xl"]
 CELL = CONTROL_HEIGHT["md"]
@@ -177,7 +177,7 @@ class Rating(ft.Row):
 
     # -- 构建 ---------------------------------------------------------------
     def _build_star(self, index: int) -> ft.Container:
-        """一颗星：外层固定 36px 可点，内层图标悬停放大到 115%。"""
+        """一颗星：外层固定 32px 可点，内层图标悬停放大到 115%。"""
         icon = ft.Icon(icon=STAR_EMPTY, size=STAR_ICON_SIZE, color=EMPTY)
         self._icons.append(icon)
         zoom = ft.Container(
@@ -394,7 +394,7 @@ SPEC = Spec(
     anatomy=[
         (
             "星标",
-            "每颗星占 36px 的固定可点区域，24px 图标悬停放大到 115%，不挤动邻星。",
+            "每颗星占 32px 的固定可点区域，24px 图标悬停放大到 115%，不挤动邻星。",
         ),
         (
             "填色",
@@ -481,9 +481,9 @@ SPEC = Spec(
     ],
     notes=[
         tip(
-            "每颗星是一整块 36px 的可点区域，而不是裸图标：图标本身只有 24px，半星的"
+            "每颗星是一整块 32px 的可点区域，而不是裸图标：图标本身只有 24px，半星的"
             "左右判定需要余量，手指点起来也不至于总差半颗。悬停放大只缩放内层图标，"
-            "外层 36px 点击区与 local_position 判定保持不变。可点区域取的是控件基线高"
+            "外层 32px 点击区与 local_position 判定保持不变。可点区域取的是控件基线高"
             "（CONTROL_HEIGHT 的 md 档），换到别的高度标尺时这里跟着走。"
         ),
         info(

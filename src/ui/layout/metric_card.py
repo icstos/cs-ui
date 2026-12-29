@@ -7,7 +7,7 @@
 有的 13 —— 单看每张都行，排成一行就露馅。MetricCard 把这五件事固定死：
 
 ============  ==========================================================
-图标块        30×30、RADIUS.md、``accent_soft`` 底 + ``accent_text`` 图标
+图标块        32×32、RADIUS.md、``accent_soft`` 底 + ``accent_text`` 图标（16px）
 数值          ``headline_lg``（24）+ bold —— 卡片里唯一的巨字
 指标名        ``small``（12）+ ``ON_SURFACE_VARIANT``：可读但不抢数值
 右上角提示    可选，``caption``（11）+ 语义色 —— 环比、占比、单位
@@ -44,9 +44,9 @@ from ui.core.tokens import (
 
 __all__ = ["MetricCard"]
 
-#: 图标块的边长。与 ``FONT_SIZE["display"]`` 不是一回事：它是个"印章"，
-#: 小于 28 会显得飘，大于 32 会压过数值。
-CHIP = 30
+#: 图标块的边长：取 32（4px 网格），与默认控件同高，16px 图标四周各留 8px。
+#: 小于 28 会显得飘，大于 32 会压过数值；旧值 30 不在 4px 网格上。
+CHIP = 32
 
 
 @ft.control

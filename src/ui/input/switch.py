@@ -24,25 +24,52 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
-from ui.core.tokens import FONT_SIZE, ICON_SIZE, SPACE
+from ui.core.focus import focus_indicator, use_focus_visible
+from ui.core.tokens import (
+    CONTROL_HEIGHT,
+    DURATION,
+    FONT_SIZE,
+    ICON_SIZE,
+    RADIUS,
+    SPACE,
+    disabled_layer,
+)
 from ui.input.input import Label
 from ui.core.responsive import use_compact
 
 __all__ = ["Switch"]
 
-#: 开关内勾/叉：与 subtitle 文字同级，不至于把一行撑高
-SWITCH_ICON_SIZE = ICON_SIZE["lg"]
+#: 开关是一枚 40×24 的紧凑轨道：宽高贴近 φ（1.667），高取正文行盒向上对齐
+#: 4px 网格；18px 滑块按 3/4 轨道高取值，四边内缩 3px，视觉上不顶边。
+TRACK_W = 40
+TRACK_H = 24
+THUMB = 18
+TRACK_INSET = (TRACK_H - THUMB) // 2  # 3，滑块到轨道边的留白
+
+#: 命中区：宽与轨道一致、高取默认控件基线 32，视觉轨道在命中区内垂直居中。
+#: 不扩大横向命中区，避免开关在列表里吃掉标签与相邻操作的点击空间。
+HIT_W = TRACK_W
+HIT_H = CONTROL_HEIGHT["md"]
+
+#: 开关内图标尺寸（保留导出名，供调用方复用）。
+SWITCH_ICON_SIZE = ICON_SIZE["md"]
 
 #: 开启态：主色轨道 + 反白滑块。两处都走角色色 —— 写死 BLUE / WHITE 的开关
 #: 换主题后会和页面主色对不上，深色主题下白滑块也失去对比。
 TRACK_ON = ft.Colors.PRIMARY
 THUMB_ON = ft.Colors.ON_PRIMARY
 
-#: 关闭态轨道与描边同色，避免主题 OUTLINE 在浅色轨道外形成深灰硬边
+#: 关闭态轨道：淡表面底 + 1px OUTLINE 描边，对页面底色有 ≥3:1 的可辨边界；
+#: 滑块用 OUTLINE 与之同族，不另掺一种灰。
 TRACK_OFF = ft.Colors.SURFACE_CONTAINER_HIGHEST
+TRACK_OFF_BORDER = ft.Colors.OUTLINE
+THUMB_OFF = ft.Colors.OUTLINE
 
 #: 说明行与图标：次要信息统一用 ON_SURFACE_VARIANT，避免和标签抢注意力
 MUTED = ft.Colors.ON_SURFACE_VARIANT
+
+#: 轨道颜色与滑块位移动画：与全框架动效节奏一致。
+_SWITCH_ANIM = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
 
 
 @ft.observable
@@ -115,45 +142,77 @@ class Switch(Label):
 
     @ft.component
     def ui(self) -> ft.Control:
-        """渲染开关：滑块 + 标签（+ 说明 / 图标）。"""
+        """渲染开关：40×24 紧凑轨道 + 32px 命中区 + 标签（+ 说明 / 图标）。"""
+        focused, on_gain, on_lose = use_focus_visible()
 
-        def _on_change(e: ft.ControlEvent) -> None:
+        def _on_change(e: ft.ControlEvent | None = None) -> None:
+            if self.disabled:
+                return
             if self.readonly:
                 # 只读：不改值，重绘一次让滑块回到原位
                 self.notify()
                 return
-            self.on_change(e)
+            # 不用 e.control.value：自绘轨道没有原生 control 值，单一状态源是 self.value
+            self.value = not self.value
             if self.on_toggle is not None:
                 self.on_toggle(self.value)
             self.notify()
 
-        v_ui = ft.Switch(
-            value=self.value,
-            disabled=self.disabled,
-            on_change=_on_change,
-            # 禁用时把颜色交还给主题：显式给的 active 色会盖掉 M3 的禁用灰，
-            # 让一个点不动的开关看起来仍然「开着」
-            active_color=None if self.disabled else THUMB_ON,
-            active_track_color=None if self.disabled else TRACK_ON,
-            hover_color=None if self.disabled else ft.Colors.TRANSPARENT,
-            overlay_color=(
-                None
-                if self.disabled
-                else {
-                    ft.ControlState.HOVERED: ft.Colors.TRANSPARENT,
-                    ft.ControlState.FOCUSED: ft.Colors.TRANSPARENT,
-                    ft.ControlState.DEFAULT: ft.Colors.TRANSPARENT,
-                }
+        if self.disabled:
+            track_bg: ft.ColorValue = disabled_layer("container")
+            thumb_bg: ft.ColorValue = disabled_layer("label")
+            border = None
+        elif self.value:
+            track_bg = TRACK_ON
+            thumb_bg = THUMB_ON
+            border = None
+        else:
+            track_bg = TRACK_OFF
+            thumb_bg = THUMB_OFF
+            border = ft.Border.all(1, TRACK_OFF_BORDER)
+
+        thumb_left = TRACK_INSET if not self.value else TRACK_W - THUMB - TRACK_INSET
+        track = ft.Container(
+            width=TRACK_W,
+            height=TRACK_H,
+            border_radius=RADIUS["full"],
+            bgcolor=track_bg,
+            border=border,
+            animate=_SWITCH_ANIM,
+            shadow=focus_indicator(focused),
+            content=ft.Stack(
+                controls=[
+                    ft.Container(
+                        width=THUMB,
+                        height=THUMB,
+                        left=thumb_left,
+                        top=TRACK_INSET,
+                        border_radius=RADIUS["full"],
+                        bgcolor=thumb_bg,
+                        animate_position=_SWITCH_ANIM,
+                    )
+                ]
             ),
-            inactive_track_color=None if self.disabled else TRACK_OFF,
-            track_outline_color=(
-                None
-                if self.disabled
-                else {
-                    ft.ControlState.SELECTED: TRACK_ON,
-                    ft.ControlState.DEFAULT: TRACK_OFF,
-                }
-            ),
+        )
+        hit = ft.Container(
+            width=HIT_W,
+            height=HIT_H,
+            alignment=ft.Alignment.CENTER,
+            on_click=None if self.disabled else _on_change,
+            tooltip=self.label,
+            content=track,
+        )
+        v_ui = ft.Semantics(
+            content=hit,
+            label=self.label or "开关",
+            identifier="switch.control",
+            toggled=bool(self.value),
+            focusable=not self.disabled,
+            container=True,
+            tooltip=self.label or "开关",
+            on_tap=None if self.disabled else _on_change,
+            on_did_gain_accessibility_focus=on_gain,
+            on_did_lose_accessibility_focus=on_lose,
         )
 
         stacked = self.is_vertical or use_compact()
@@ -169,7 +228,7 @@ class Switch(Label):
         return ft.Row(
             controls=[label, v_ui],
             spacing=SPACE["2"],
-            # 滑块比一行文字高，靠中线对齐才不显得浮在标签上方
+            # 命中区高 32，与单行标签、32px 控件同一基线；双行时仍以整块中线对齐
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
@@ -313,15 +372,17 @@ SPEC = Spec(
     anatomy=[
         (
             "轨道与滑块",
-            "开启是主色轨道 + 反白滑块；关闭的轨道与描边共用同一层表面色。"
-            "悬停时只保留指针反馈，不额外绘制滑块外围色环。",
+            "轨道 40×24（宽高近 φ、高对齐 4px 网格），滑块 18（3/4 轨道高），"
+            "四边内缩 3；命中区 40×32 与表单控件同高。开启是主色轨道 + 反白滑块；"
+            "关闭是淡表面轨道 + OUTLINE 描边与滑块，边界对页面底色满足 3:1 可辨性。"
+            "悬停只保留指针反馈，不额外绘制滑块外围色环。",
         ),
         ("标签", "滑块左侧（或上方），冒号自动补；必填只在标签前加一枚星号。"),
         (
             "说明行",
             "标签下方一行小字，与标签同宽；写触发条件或后果，不写「开关」二字。",
         ),
-        ("前置图标", "标签左侧 18px 图标，给一列设置项一个可扫读的锚点。"),
+        ("前置图标", "标签左侧 16px 图标，与 14px 正文同行，给一列设置项一个可扫读的锚点。"),
         (
             "禁用 / 只读",
             "禁用整行降灰且不接受点击；只读外观不变，点击后滑块弹回原位。",
@@ -366,7 +427,7 @@ SPEC = Spec(
             "标签下的说明行，写「打开后会发生什么」",
         ),
         Api("icon", "IconData | str | None", "None", "标签前的图标"),
-        Api("icon_size", "int", "18", "图标边长；紧凑列表可收到 16"),
+        Api("icon_size", "int", "16", "图标边长；与正文同行的默认档"),
         Api("disabled", "bool", "False", "禁用：降灰、不响应点击、不参与走焦"),
         Api("readonly", "bool", "False", "只读：外观不变，点击被忽略并弹回"),
         Api(
@@ -389,11 +450,12 @@ SPEC = Spec(
             "需要表达「只有特定角色能改」时用 readonly。"
         ),
         info(
+            "开关不使用 Flutter 原生 Switch：原生轨道 52×32，放进 32px 表单行里过宽，"
+            "还会带 48px 命中区。这里按 40×24 轨道、18px 滑块、40×32 命中区自绘，"
+            "并用 Semantics(toggled) + 焦点环保留读屏、Tab 与键盘激活契约；"
             "配色从写死的 WHITE / BLUE 换成了 ON_PRIMARY / PRIMARY，换主色或切深色"
-            "主题时自动跟随；关闭态轨道与描边统一使用 SURFACE_CONTAINER_HIGHEST，"
-            "不再让 OUTLINE 在轨道外形成深灰硬边。滑块的悬停与聚焦叠加层保持透明，"
-            "不在圆点外围增加浅色环。禁用时不指定颜色，让 M3 的禁用色"
-            "走灰 —— 显式给的主色会盖掉禁用态，一个点不动的开关看起来仍然「开着」。"
+            "主题时自动跟随。关闭态轨道用 SURFACE_CONTAINER_HIGHEST + OUTLINE 描边，"
+            "禁用时轨道与滑块统一退到 M3 禁用两档。"
         ),
     ],
     tags=("开关", "switch", "toggle", "设置", "表单"),

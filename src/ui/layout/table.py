@@ -40,6 +40,11 @@ from ui.navigation.pagination import Pagination, PaginationState
 
 __all__ = ["Table", "TableState", "pandas_to_datatable"]
 
+#: 表格几何：表头与数据行统一 40 = 32px 控件 + 上下各 4px 呼吸。行内可直接放
+#: Button / SelectBox 而不顶格；旧默认 56（Material 触摸尺寸）在桌面显得松散。
+TABLE_HEAD_HEIGHT = 40
+TABLE_ROW_HEIGHT = 40
+
 #: 悬停行底色（角色名 → 明暗自适应）
 ROW_HOVER = state_layer("hover", role=ft.Colors.PRIMARY)
 
@@ -347,6 +352,11 @@ def Table(
         else None
     )
 
+    table_geometry: dict[str, Any] = {
+        "heading_row_height": TABLE_HEAD_HEIGHT,
+        "data_row_min_height": TABLE_ROW_HEIGHT,
+        "data_row_max_height": TABLE_ROW_HEIGHT,
+    }
     if table_state.scroll:
         # 1.2 的 DataTable 滚动模式：表格自己纵向滚，表头始终固定；
         # ``height`` 给它一个有界高度，``expand`` 在滚动模式下不参与。
@@ -364,6 +374,7 @@ def Table(
             fixed_corner_color=HEADING_ROW_COLOR,
             min_content_width=table_state.scroll_min_content_width(),
             empty=empty_control,
+            **table_geometry,
         )
     else:
         data_table_ctl = ft.DataTable(
@@ -374,6 +385,7 @@ def Table(
             border=TABLE_BORDER,
             expand=expand,
             empty=empty_control,
+            **table_geometry,
         )
 
     # 默认模式横向滚动：宽度交给内容算，列一多就横向滚，而不是撑破卡片被裁掉。
@@ -409,8 +421,8 @@ def Table(
     )
     return ft.Card(
         content=ft.Container(
-            content=ft.Column([table_card, pagination], scroll=ft.ScrollMode.AUTO),
-            padding=ft.Padding.only(left=20, right=20, top=10, bottom=10),
+            content=ft.Column([table_card, pagination], spacing=SPACE["3"], scroll=ft.ScrollMode.AUTO),
+            padding=ft.Padding.symmetric(horizontal=SPACE["4"], vertical=SPACE["3"]),
             bgcolor=ft.Colors.SURFACE,
         ),
         elevation=0,

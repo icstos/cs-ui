@@ -46,7 +46,14 @@ from ui.core.responsive import adaptive_field, use_compact
 from ui.core.events import truthy
 from ui.core.i18n import t
 from ui.core.icons import STEP_DOWN, STEP_UP
-from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, disabled_layer, state_layer
+from ui.core.tokens import (
+    CONTROL_HEIGHT,
+    FONT_SIZE,
+    ICON_SIZE,
+    RADIUS,
+    disabled_layer,
+    state_layer,
+)
 from ui.input.input import Label
 
 __all__ = ["NumberInput"]
@@ -55,13 +62,30 @@ __all__ = ["NumberInput"]
 # 尺寸
 # ---------------------------------------------------------------------------
 FIELD_WIDTH = 160  # 默认宽度
-FIELD_RADIUS = RADIUS["lg"]  # 与 DateInput / DateTimeInput 的输入框同圆角
+FIELD_RADIUS = RADIUS["md"]  # 6，与 Input / SelectBox 的输入框同圆角
 
-#: 每档尺寸的像素栅格：外框高度 / 字号 / 按钮宽度 / 图标大小
+#: 每档尺寸的像素栅格：外框高度 / 字号 / 按钮宽度 / 图标大小。
+#: 高度直接取 CONTROL_HEIGHT 的 24 / 32 / 40；按钮宽略小于外框高，扣掉 1px
+#: 描边后正好是内高，左右平铺时与文本区中线齐平。
 SIZE_SPECS: dict[str, dict[str, int]] = {
-    "sm": {"height": 28, "text": FONT_SIZE["small"], "button": 26, "icon": 14},
-    "md": {"height": 36, "text": FONT_SIZE["body"], "button": 32, "icon": 16},
-    "lg": {"height": 44, "text": FONT_SIZE["title"], "button": 38, "icon": 18},
+    "sm": {
+        "height": CONTROL_HEIGHT["sm"],
+        "text": FONT_SIZE["small"],
+        "button": 22,
+        "icon": ICON_SIZE["sm"],
+    },
+    "md": {
+        "height": CONTROL_HEIGHT["md"],
+        "text": FONT_SIZE["body"],
+        "button": 28,
+        "icon": ICON_SIZE["md"],
+    },
+    "lg": {
+        "height": CONTROL_HEIGHT["lg"],
+        "text": FONT_SIZE["title"],
+        "button": 34,
+        "icon": ICON_SIZE["lg"],
+    },
 }
 
 #: ``controls_position`` 的合法取值
@@ -477,7 +501,9 @@ class NumberInput(Label):
         """单位 / 货币符号：只读文案，不参与编辑、也不会被复制进值里。"""
         return ft.Text(
             text,
-            size=max(FONT_SIZE["caption"], spec["text"] - 1),
+            size=FONT_SIZE["small"]
+            if spec["text"] <= FONT_SIZE["body"]
+            else FONT_SIZE["body"],
             color=ft.Colors.ON_SURFACE_VARIANT if not self.disabled else DISABLED_FG,
         )
 
@@ -678,7 +704,7 @@ SPEC = Spec(
     anatomy=[
         (
             "外框",
-            "36px 高、8px 圆角、1px 描边；聚焦转主色、悬停加深、禁用整体降透明度。",
+            "32px 高、6px 圆角、1px 描边；聚焦转主色、悬停加深、禁用整体降透明度。",
         ),
         (
             "步进按钮",

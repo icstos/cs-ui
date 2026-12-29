@@ -232,20 +232,20 @@ check(
 print()
 print("=== 三档尺寸：高度、字号、图标与内边距一次配齐 ===")
 size_expectations = (
-    (ButtonSize.SMALL, 28, 12, 16, ft.Padding.symmetric(horizontal=8, vertical=0)),
+    (ButtonSize.SMALL, 24, 12, 14, ft.Padding.symmetric(horizontal=8, vertical=0)),
     (
         ButtonSize.MEDIUM,
-        36,
+        32,
         14,
-        18,
-        ft.Padding.symmetric(horizontal=12, vertical=8),
+        16,
+        ft.Padding.symmetric(horizontal=12, vertical=0),
     ),
     (
         ButtonSize.LARGE,
-        44,
+        40,
         16,
-        20,
-        ft.Padding.symmetric(horizontal=16, vertical=8),
+        18,
+        ft.Padding.symmetric(horizontal=16, vertical=0),
     ),
 )
 for size, height, font_size, icon_size, padding in size_expectations:
@@ -276,7 +276,7 @@ print("=== 共享视觉：间距、字重、图标与动效 ===")
 check(
     "默认内边距使用 4px 网格",
     basic.style.padding,
-    ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["2"]),
+    ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["0"]),
 )
 check("内容始终居中", basic.style.alignment, ft.Alignment.CENTER)
 check("正文使用 body 字号", basic.style.text_style.size, FONT_SIZE["body"])
@@ -293,8 +293,8 @@ check(
     list(basic.style.text_style.font_family_fallback or []),
     fonts.body_font_fallback(),
 )
-check("图标使用统一 18px 档", basic.style.icon_size, BTN_ICON_SIZE)
-check("BTN_ICON_SIZE 来自令牌", BTN_ICON_SIZE, ICON_SIZE["lg"])
+check("图标使用统一 16px 档", basic.style.icon_size, BTN_ICON_SIZE)
+check("BTN_ICON_SIZE 来自令牌", BTN_ICON_SIZE, ICON_SIZE["md"])
 check("状态过渡 120ms", basic.style.animation_duration, DURATION["fast"])
 check("鼠标指针明确为可点击", basic.style.mouse_cursor, ft.MouseCursor.CLICK)
 

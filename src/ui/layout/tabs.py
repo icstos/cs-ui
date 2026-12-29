@@ -28,9 +28,15 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, warn
-from ui.core.tokens import FONT_SIZE, RADIUS, accent_soft
+from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, accent_soft
+from ui.core.typography import text_style
 
 __all__ = ["Tab", "TabBar", "TabBarView", "Tabs"]
+
+#: 标准标签栏高度：40（CONTROL_HEIGHT 的大档）。Material 默认 46~48，
+#: 在 32px 基线的桌面界面里会显得比内容还高；40 能容下 14px 文字与 2px 指示条，
+#: 也与 Button(LARGE) / SearchBar 同档。
+TAB_HEIGHT = 40
 
 
 # ---------------------------------------------------------------------------
@@ -43,11 +49,29 @@ class Tabs(ft.Tabs):
 
 @ft.control
 class TabBar(ft.TabBar):
-    """标签栏。配色默认走主题角色，不再写死蓝色 / 灰色。"""
+    """标签栏。配色默认走主题角色，尺寸收到 40px 桌面档。"""
 
     label_color: ft.ColorValue | None = ft.Colors.PRIMARY
     unselected_label_color: ft.ColorValue | None = ft.Colors.ON_SURFACE_VARIANT
     indicator_color: ft.ColorValue | None = ft.Colors.PRIMARY
+
+    def init(self) -> None:
+        if self.height is None:
+            self.height = TAB_HEIGHT
+        if self.label_padding is None:
+            self.label_padding = ft.Padding.symmetric(horizontal=SPACE["3"])
+        if self.label_text_style is None:
+            self.label_text_style = text_style(
+                "body", color=self.label_color, weight=ft.FontWeight.W_500
+            )
+        if self.unselected_label_text_style is None:
+            self.unselected_label_text_style = text_style(
+                "body", color=self.unselected_label_color
+            )
+        if self.indicator_thickness is None:
+            self.indicator_thickness = 2
+        if self.divider_height is None:
+            self.divider_height = 1
 
 
 @ft.control
@@ -76,7 +100,7 @@ _MUTED = ft.Colors.ON_SURFACE_VARIANT
 
 def _panel(text: str) -> ft.Control:
     return ft.Container(
-        padding=15,
+        padding=16,
         content=ft.Text(text, size=FONT_SIZE["body"], color=_MUTED),
     )
 

@@ -1,4 +1,4 @@
-"""Input 36px 高度基线的纯逻辑单测（不需要窗口）。
+"""Input 32px 高度基线的纯逻辑单测（不需要窗口）。
 
 Flet 1.2 的 ``TextField.height`` 不生效，高度由行盒 + ``content_padding``
 撑出，额外的 ``suffix`` / ``prefix_icon`` 还会把装饰顶高。这里断言补高公式、
@@ -78,10 +78,10 @@ check(
 print("\n== 内边距分支 ==")
 cases: tuple[tuple[str, ft.Padding, tuple[float, float]], ...] = (
     ("普通输入", input_content_padding(), (SPACE["3"], SPACE["3"])),
-    ("仅前缀", input_content_padding(prefix=True), (10, 5)),
-    ("仅后缀", input_content_padding(suffix=True), (5, 10)),
+    ("仅前缀", input_content_padding(prefix=True), (10, 10)),
+    ("仅后缀", input_content_padding(suffix=True), (10, 10)),
     ("前后缀", input_content_padding(prefix=True, suffix=True), (10, 10)),
-    ("文件选择", input_content_padding(file_picker=True), (5, 10)),
+    ("文件选择", input_content_padding(file_picker=True), (6, 10)),
 )
 for name, pad, want_x in cases:
     check(f"{name}：纵向补高一致", vertical(pad), (INPUT_PADDING_Y, INPUT_PADDING_Y))

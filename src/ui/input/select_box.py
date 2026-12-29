@@ -36,15 +36,15 @@ __all__ = ["SelectBox", "SelectOption"]
 #: 框内左右留白：文字与箭头各自贴着它，不为箭头额外留一条。
 PADDING = 10
 #: 与输入框同高 —— 放在同一行表单里不能出现"台阶"。
-#: 写死 42 就比 Input 的 36 高出一截。
+#: 写死 42 就比 Input 的 32 高出一截。
 INPUT_HEIGHT = CONTROL_HEIGHT["md"]
 #: 默认宽度：下拉框不跟着最长选项撑开 —— 一个「中华人民共和国…」的选项
 #: 会把整行表单顶出容器，而候选的完整文本在弹层里本来就能读到。
 DEFAULT_WIDTH = 240
 #: 标签与框之间：与 :class:`~ui.input.input.Input` 同一档，横排才能对齐。
 SPACING = SPACE["2"]
-#: 箭头尺寸：与 :class:`~ui.input.multi_select.MultiSelect` 同一档（ICON_SIZE xl）。
-ARROW_SIZE = ICON_SIZE["xl"]
+#: 箭头尺寸：与 MultiSelect 的尾部箭头同一档（ICON_SIZE lg = 18）。
+ARROW_SIZE = ICON_SIZE["lg"]
 TEXT_SIZE = FONT_SIZE["body"]
 
 

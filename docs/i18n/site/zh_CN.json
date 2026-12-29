@@ -226,7 +226,7 @@
   "cat.general.md.hint": "仓库说明、变更日志这类内容可以直接渲染，不用拆成控件。",
   "cat.general.md.title": "Markdown 与 JSON",
   "cat.general.note1": "标题默认字号取自 M3 字阶，跨平台一致。",
-  "cat.general.note2": "按钮高度固定 36px，横排不会参差。",
+  "cat.general.note2": "按钮高度固定 32px，横排不会参差。",
   "cat.general.note3": "Markdown 与 JSON 都是只读控件，适合展示文档与接口返回。",
   "cat.general.tip": "没有“超级按钮”。需要徽章就套 Badge，需要提示就套 Tooltip。",
   "cat.general.tip_title": "组合优先",

@@ -216,7 +216,7 @@ check("键入秒被规整掉", b2._parse("2026-09-11 09:05:30"),
 print("\n== 面板尺寸 ==")
 check("无秒面板宽", DateTimeInput()._panel_w(), 367)
 check("有秒面板宽", DateTimeInput(with_seconds=True)._panel_w(), 417)
-check("面板高与 DateInput 一致（309）", DateTimeInput()._panel_h(), 309)
+check("面板高与 DateInput 一致（307）", DateTimeInput()._panel_h(), 307)
 
 print()
 if FAILED:

@@ -81,7 +81,7 @@ from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.responsive import use_compact
 from ui.core.empty import empty_block, empty_line
 from ui.core.i18n import t, use_t
-from ui.core.styles import outline_input
+from ui.core.styles import outline_input, outline_input_padding_y
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     FONT_SIZE,
@@ -117,17 +117,17 @@ __all__ = [
 # ---------------------------------------------------------------------------
 LIST_W = 240  # 单列宽度
 LIST_H = 320  # 单列高度（列头 + 搜索 + 列表）
-HEAD_H = 48  # 列头高度
-SEARCH_H = 30  # 搜索框的目标高度（实际渲染由 InputDecorator 决定，约 40；别拿它算布局）
+HEAD_H = 40  # 列头高度
+SEARCH_H = 32  # 搜索框目标高度（与表单控件同基线）
 SEARCH_PAD = SPACE["2"]  # 搜索区上下内边距
 PAD = SPACE["2"]  # 8   面板内横向留白
-HEAD_PAD = SPACE["4"]  # 16  列头内边距 = PAD + 行内 PAD
-ROW_PAD_V = 6  # 行上下内边距（单行因此约 32px）
+HEAD_PAD = SPACE["3"]  # 12  列头内边距 = PAD + 行首缩进
+ROW_PAD_V = SPACE["1"]  # 4  行上下内边距；正文行盒 22.65 + 8 ≈ 32 单行行高
 ROW_GAP = 2  # 行与行之间的缝：没它时相邻两行的选中底色会连成一块
 ARROW = 32  # 中间箭头按钮边长
 BOX = 16  # 复选框边长
 BOX_HIT = 24  # 复选框命中宽度
-BOX_RADIUS = 4  # 复选框圆角
+BOX_RADIUS = RADIUS["sm"]  # 4：复选框圆角
 
 #: 允许的移动方向
 DIRECTIONS: tuple[str, str] = ("left", "right")
@@ -618,12 +618,15 @@ class Transfer(Label):
                     color=ft.Colors.OUTLINE_VARIANT,
                     focused_color=ft.Colors.PRIMARY,
                 ),
-                text_size=FONT_SIZE["small"],
+                text_size=FONT_SIZE["body"],
                 text_style=ft.TextStyle(
-                    size=FONT_SIZE["small"],
+                    size=FONT_SIZE["body"],
                     color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE,
                 ),
-                content_padding=ft.Padding.symmetric(horizontal=SPACE["2"], vertical=0),
+                content_padding=ft.Padding.symmetric(
+                    horizontal=SPACE["2"],
+                    vertical=outline_input_padding_y(SEARCH_H),
+                ),
                 prefix=ft.Container(
                     width=20,
                     alignment=ft.Alignment.CENTER_LEFT,
@@ -637,7 +640,7 @@ class Transfer(Label):
                 ),
                 hint_text=t("ui.transfer.search"),
                 hint_style=ft.TextStyle(
-                    size=FONT_SIZE["small"],
+                    size=FONT_SIZE["body"],
                     color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 read_only=self.disabled,

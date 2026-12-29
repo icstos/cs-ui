@@ -1532,9 +1532,9 @@ M |= {
         "Heading sizes come from the M3 scale, consistent across platforms.",
     ),
     "cat.general.note2": (
-        "按钮高度固定 36px，横排不会参差。",
-        "按鈕高度固定 36px，橫排不會參差。",
-        "Buttons are 36px tall, so rows stay flush.",
+        "按钮高度固定 32px，横排不会参差。",
+        "按鈕高度固定 32px，橫排不會參差。",
+        "Buttons are 32px tall, so rows stay flush.",
     ),
     "cat.general.note3": (
         "Markdown 与 JSON 都是只读控件，适合展示文档与接口返回。",

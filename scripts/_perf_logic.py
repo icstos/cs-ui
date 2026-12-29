@@ -262,7 +262,7 @@ check(
     True,
 )
 check("复选框命中层挂着点击", callable(_check_ctl.on_click), True)
-check("复选框命中区是 22 的点击盒", (_check_ctl.width, _check_ctl.height), (22, 22))
+check("复选框命中区是 24 的点击盒", (_check_ctl.width, _check_ctl.height), (24, 24))
 
 
 # ---------------------------------------------------------------------------

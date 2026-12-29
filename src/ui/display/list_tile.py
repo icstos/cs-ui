@@ -23,12 +23,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import field
 
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.input.button import Button
-from ui.core.tokens import FONT_SIZE, FONT_WEIGHT
+from ui.input.switch import Switch as ToggleSwitch
+from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE
 
 __all__ = ["ListTile"]
 
@@ -37,12 +39,25 @@ MUTED = ft.Colors.ON_SURFACE_VARIANT
 
 @ft.control
 class ListTile(ft.ListTile):
-    """列表里的一行。参数与 :class:`flet.ListTile` 完全一致，不预设任何样式。
+    """列表里的一行：默认采用桌面紧凑密度，其余参数与 :class:`flet.ListTile` 一致。
+
+    Material 默认一行 56 / 72 / 88px，放进 32px 控件基线的桌面界面会显得松散。
+    这里把默认值收敛为 ``dense=True`` + ``VisualDensity.COMPACT`` + 水平 12 /
+    垂直 4 内边距：一行约 40px，两行约 56px，与表单、表格节奏一致。需要宽敞档时
+    显式传 ``dense=False, visual_density=ft.VisualDensity.STANDARD`` 即可。
 
     Notes:
-        两行副标题要自己开 ``is_three_line``：控件不会替你猜副标题有几行，
+        两行副标题要自己开 ``is_three_line=True``：控件不会替你猜副标题有几行，
         猜错的表现是第二行被裁掉一半。
     """
+
+    dense: bool = True
+    visual_density: ft.VisualDensity = ft.VisualDensity.COMPACT
+    content_padding: ft.PaddingValue = field(
+        default_factory=lambda: ft.Padding.symmetric(
+            horizontal=SPACE["3"], vertical=SPACE["1"]
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -87,7 +102,7 @@ def _basic() -> ft.Control:
             spacing=0,
             controls=[
                 *[
-                    ft.ListTile(
+                    ListTile(
                         leading=_avatar(initial),
                         title=ft.Text(
                             title,
@@ -122,9 +137,9 @@ def _trailing() -> ft.Control:
     notify, set_notify = ft.use_state(True)
     note, set_note = ft.use_state("开关与按钮都会回写本地 state")
 
-    def toggle(event: ft.Event[ft.Switch]) -> None:
-        set_notify(event.control.value)
-        set_note("构建通知：" + ("已开启" if event.control.value else "已关闭"))
+    def toggle(value: bool) -> None:
+        set_notify(value)
+        set_note("构建通知：" + ("已开启" if value else "已关闭"))
 
     return ft.Container(
         max_width=560,
@@ -132,7 +147,7 @@ def _trailing() -> ft.Control:
         content=ft.Column(
             spacing=0,
             controls=[
-                ft.ListTile(
+                ListTile(
                     leading=ft.Icon(
                         ft.Icons.NOTIFICATIONS_OUTLINED, size=20, color=MUTED
                     ),
@@ -146,9 +161,9 @@ def _trailing() -> ft.Control:
                         size=FONT_SIZE["small"],
                         color=MUTED,
                     ),
-                    trailing=ft.Switch(value=notify, on_change=toggle),
+                    trailing=ToggleSwitch(value=notify, on_toggle=toggle).ui(),
                 ),
-                ft.ListTile(
+                ListTile(
                     leading=ft.Icon(
                         ft.Icons.SYSTEM_UPDATE_ALT_OUTLINED, size=20, color=MUTED
                     ),
@@ -167,7 +182,7 @@ def _trailing() -> ft.Control:
                         on_click=lambda _e: set_note("已是最新版本 0.1.1"),
                     ),
                 ),
-                ft.ListTile(
+                ListTile(
                     leading=ft.Icon(ft.Icons.STORAGE_OUTLINED, size=20, color=MUTED),
                     title=ft.Text(
                         "存储空间",
@@ -206,7 +221,7 @@ def _two_lines() -> ft.Control:
         content=ft.Column(
             spacing=0,
             controls=[
-                ft.ListTile(
+                ListTile(
                     leading=ft.Icon(
                         ft.Icons.DESCRIPTION_OUTLINED, size=20, color=MUTED
                     ),
@@ -225,7 +240,7 @@ def _two_lines() -> ft.Control:
                     is_three_line=True,
                     trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=MUTED),
                 ),
-                ft.ListTile(
+                ListTile(
                     leading=ft.Icon(
                         ft.Icons.DESCRIPTION_OUTLINED, size=20, color=MUTED
                     ),

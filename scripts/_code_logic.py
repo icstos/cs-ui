@@ -164,7 +164,7 @@ check(
 
 menu_btn = _menu(menu)
 check("菜单项与语言清单一一对应", len(menu_btn.items), len(lang_entries("python")))
-check("菜单行高收紧且一致", {item.height for item in menu_btn.items}, {30})
+check("菜单行高收紧且一致", {item.height for item in menu_btn.items}, {32})
 check(
     "选中项只有一枚对钩",
     sum(
@@ -225,12 +225,12 @@ section("顶部行：折行开关")
 
 
 def _wrap_btns(control: ft.Control) -> list[ft.Container]:
-    """顶部行里的折行按钮：22 见方、图标是 WRAP_TEXT 的那个 Container。"""
+    """顶部行里的折行按钮：24 见方、图标是 WRAP_TEXT 的那个 Container。"""
     return [
         c
         for c in _walk(control)
         if isinstance(c, ft.Container)
-        and c.width == 22
+        and c.width == 24
         and isinstance(c.content, ft.Icon)
         and c.content.icon == ft.Icons.WRAP_TEXT
     ]

@@ -114,7 +114,7 @@ ROW_GAP = 10  # 面板内的主要行距
 ROW_H = 32  # 十六进制行 / 数值行高
 COMPARE_W = 84  # 原 / 新对比块宽
 FMT_W = 46  # 数值记法切换按钮宽
-FOOTER_H = 34  # 页脚高
+FOOTER_H = 36  # 页脚高
 
 PRESET_COLS = 12  # 预设色板默认列数
 PRESET_GAP = 4  # 预设色块间距

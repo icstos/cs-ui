@@ -15,7 +15,7 @@ Element Plus ``ElCollapse``、MUI ``Accordion``、Vuetify ``v-expansion-panels``
   卡片里再加一层色块会让边界糊掉（``divider=False`` 可关）；
 - **三种外观**：``card``（默认，1px 描边卡片）/ ``filled``（无描边的浅色块，
   用于嵌套分组）/ ``plain``（完全无边框，用于列表里成组的折叠行）；
-- **三档密度**：``compact`` / ``default`` / ``comfortable``，标题高度 36 / 44 / 52；
+- **三档密度**：``compact`` / ``default`` / ``comfortable``，标题高度 32 / 40 / 48；
 - **语义强调色**：``accent`` 决定 ``leading`` 图标的染色 —— 图标自动落到一个
   10% 透明度底色的圆角小方块里（Vuetify / Ant Design 的 prefix icon 形态）；
 - **禁用态**：``expandable=False`` 时箭头消失、文字置灰、不再响应点击。
@@ -77,7 +77,7 @@ __all__ = ["DENSITIES", "VARIANTS", "Expander"]
 #: ``chip`` 前置图标的染色方块边长，``title`` / ``sub`` 主副标题字号。
 DENSITIES: dict[str, dict[str, int]] = {
     "compact": {
-        "min_h": 36,
+        "min_h": 32,
         "pad_x": SPACE["3"],
         "body_y": SPACE["2"],
         "gap": SPACE["2"],
@@ -86,8 +86,8 @@ DENSITIES: dict[str, dict[str, int]] = {
         "sub": FONT_SIZE["caption"],
     },
     "default": {
-        "min_h": 44,
-        "pad_x": SPACE["4"] - 2,
+        "min_h": 40,
+        "pad_x": SPACE["3"],
         "body_y": SPACE["3"],
         "gap": SPACE["2"],
         "chip": 28,
@@ -95,7 +95,7 @@ DENSITIES: dict[str, dict[str, int]] = {
         "sub": FONT_SIZE["small"],
     },
     "comfortable": {
-        "min_h": 52,
+        "min_h": 48,
         "pad_x": SPACE["4"],
         "body_y": SPACE["4"],
         "gap": SPACE["3"],
@@ -565,7 +565,7 @@ def _variants() -> ft.Control:
                 density="compact",
                 chevron_leading=True,
                 title="plain · compact",
-                subtitle="箭头在左、标题 36 高，列表里的折叠行",
+                subtitle="箭头在左、标题 32 高，列表里的折叠行",
                 leading=ft.Icons.FOLDER_OPEN_OUTLINED,
                 trailing=ft.Text("12", size=FONT_SIZE["small"], color=_MUTED),
                 controls=_lines(
@@ -617,7 +617,7 @@ SPEC = Spec(
         (
             "标题行",
             (
-                "整条都是点击区，36 / 44 / 52 三档高度；悬停与点击的水波纹交给"
+                "整条都是点击区，32 / 40 / 48 三档高度；悬停与点击的水波纹交给"
                 " Material ink，不经过 Python。"
             ),
         ),

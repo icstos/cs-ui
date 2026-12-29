@@ -37,9 +37,9 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
-from ui.core.styles import menu_surface
 from ui.core.tokens import FONT_SIZE, SPACE
-from ui.input.input import field_label
+from ui.input.input import Input, field_label
+from ui.input.select_box import SelectBox, SelectOption
 
 __all__ = ["FormRow"]
 
@@ -158,8 +158,13 @@ class FormRow(ft.Container):
 # ---------------------------------------------------------------------------
 # 示例
 # ---------------------------------------------------------------------------
-def _field(hint: str, *, value: str = "") -> ft.TextField:
-    return ft.TextField(value=value, hint_text=hint, dense=True)
+#: 示例表单总宽 420：去掉标签列 96 与 8px 间距，控件列正好 316，三行右缘对齐。
+_DEMO_W = 420 - FORM_LABEL_WIDTH - SPACE["2"]
+
+
+def _field(hint: str, *, value: str = "") -> Input:
+    """示例字段统一走 Input：与 32px 控件基线 / 6px 圆角 / 14px 正文同源。"""
+    return Input(label=None, hint_text=hint, value=value, width=_DEMO_W)
 
 
 @ft.component
@@ -173,19 +178,19 @@ def _stacked() -> ft.Control:
             FormRow(
                 label="项目名称",
                 required=True,
-                control=_field("例如：cs-project-management"),
+                control=_field("例如：cs-project-management").ui(),
             ),
-            FormRow(label="仓库地址", control=_field("https://example.com/repo.git")),
+            FormRow(label="仓库地址", control=_field("https://example.com/repo.git").ui()),
             FormRow(
                 label="可见性",
-                control=ft.Dropdown(
+                control=SelectBox(
                     value="private",
                     options=[
-                        ft.DropdownOption(key="private", text="私有"),
-                        ft.DropdownOption(key="public", text="公开"),
+                        SelectOption(key="private", text="私有"),
+                        SelectOption(key="public", text="公开"),
                     ],
-                    menu_style=menu_surface(),
-                ),
+                    width=_DEMO_W,
+                ).ui(),
                 hint="公开项目会在报表中标注为可共享。",
             ),
         ],
@@ -203,15 +208,16 @@ def _vertical() -> ft.Control:
             FormRow(
                 label="提交说明",
                 vertical=True,
-                control=ft.TextField(
+                control=Input(
+                    label=None,
                     multiline=True,
-                    min_lines=3,
                     hint_text="写清改了什么，例如：修复登录跳转异常",
-                ),
+                    width=420,
+                ).ui(),
             ),
             FormRow(
                 label="通知对象",
-                control=_field("可选"),
+                control=_field("可选").ui(),
                 hint="留空表示不通知。",
             ),
         ],

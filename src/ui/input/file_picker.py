@@ -57,7 +57,7 @@ def _choose_button(
 
     款式定为 ``plain=True``（描边·中性），不是随手选的：
 
-    * 本库的按钮语言是 :class:`~ui.input.button.Button` —— 6px 圆角、36 高、
+    * 本库的按钮语言是 :class:`~ui.input.button.Button` —— 6px 圆角、32 高、
       token 内边距、语义色，悬停 / 按下都有统一反馈；flet 原生的 ``ft.Button``
       是 Material 胶囊（全圆角 + 主色淡底 + 40 高），和本库任何一个按钮摆在一起
       都能看出“不是同一个产品”。所以这里不允许再出现原生按钮。
@@ -918,7 +918,7 @@ _FILE_SPEC = Spec(
         ),
         tip(
             "触发按钮走 ui.Button 的描边款（plain=True）—— 与 AlertDialog 的取消按钮"
-            "同一款式：6 圆角、36 高、token 内边距，和同排输入框等高。款式只由"
+            "同一款式：6 圆角、32 高、token 内边距，和同排输入框等高。款式只由"
             "_choose_button 一处决定，三个选择器共用，不要在调用点各自定制。"
         ),
     ],

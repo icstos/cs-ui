@@ -283,40 +283,47 @@ check(
     disabled_fg,
 )
 
+# 自绘开关：40×24 轨道 + 18 滑块 + 40×32 命中区（语义节点为外层 Semantics）。
+from ui.input.switch import (  # noqa: E402
+    HIT_H,
+    HIT_W,
+    THUMB,
+    TRACK_H,
+    TRACK_INSET,
+    TRACK_W,
+)
+
 switch_off = build(lambda: Switch(value=False))
+off_track = switch_off.content.content
+off_thumb = off_track.content.controls[0]
+check("开关命中区 40×32", (switch_off.content.width, switch_off.content.height), (HIT_W, HIT_H))
+check("关闭开关轨道尺寸 40×24", (off_track.width, off_track.height), (TRACK_W, TRACK_H))
 check(
     "关闭开关轨道使用容器表面色",
-    switch_off.inactive_track_color,
+    off_track.bgcolor,
     ft.Colors.SURFACE_CONTAINER_HIGHEST,
 )
-check(
-    "关闭开关描边与内部同色",
-    switch_off.track_outline_color[ft.ControlState.DEFAULT],
-    switch_off.inactive_track_color,
-)
-check("开关滑块悬停层透明", switch_off.hover_color, ft.Colors.TRANSPARENT)
-check(
-    "开关滑块悬停叠加层透明",
-    switch_off.overlay_color[ft.ControlState.HOVERED],
-    ft.Colors.TRANSPARENT,
-)
-check(
-    "开关滑块聚焦叠加层透明",
-    switch_off.overlay_color[ft.ControlState.FOCUSED],
-    ft.Colors.TRANSPARENT,
-)
+check("关闭开关描边走 OUTLINE 角色", off_track.border.top.color, ft.Colors.OUTLINE)
+check("关闭开关滑块与描边同色", off_thumb.bgcolor, ft.Colors.OUTLINE)
+check("关闭滑块贴左内缩 3", off_thumb.left, TRACK_INSET)
+check("开关语义节点标为未开启", switch_off.toggled, False)
+check("开关可被键盘聚焦", switch_off.focusable, True)
+
 switch_on = build(lambda: Switch(value=True))
-check(
-    "开启开关描边与轨道同色",
-    switch_on.track_outline_color[ft.ControlState.SELECTED],
-    switch_on.active_track_color,
-)
+on_track = switch_on.content.content
+on_thumb = on_track.content.controls[0]
+check("开启开关轨道使用主色", on_track.bgcolor, ft.Colors.PRIMARY)
+check("开启开关不描边", on_track.border, None)
+check("开启开关滑块反白", on_thumb.bgcolor, ft.Colors.ON_PRIMARY)
+check("开启滑块右端内缩 3", on_thumb.left, TRACK_W - THUMB - TRACK_INSET)
+check("开关语义节点标为已开启", switch_on.toggled, True)
+
 switch_disabled = build(lambda: Switch(value=True, disabled=True))
-check("禁用开关开启配色交还主题", switch_disabled.active_track_color, None)
-check("禁用开关关闭配色交还主题", switch_disabled.inactive_track_color, None)
-check("禁用开关描边交还主题", switch_disabled.track_outline_color, None)
-check("禁用开关滑块悬停层交还主题", switch_disabled.hover_color, None)
-check("禁用开关滑块叠加层交还主题", switch_disabled.overlay_color, None)
+disabled_track = switch_disabled.content.content
+disabled_thumb = disabled_track.content.controls[0]
+check("禁用开关轨道用禁用容器档", disabled_track.bgcolor, disabled_layer("container"))
+check("禁用开关滑块用禁用标签档", disabled_thumb.bgcolor, disabled_layer("label"))
+check("禁用开关不参与走焦", switch_disabled.focusable, False)
 
 segment = SegmentedButton(options=["A"], selected=["A"])
 check("分段按钮 selected 归一成集合", segment.selected, {"A"})

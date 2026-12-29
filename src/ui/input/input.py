@@ -1,7 +1,7 @@
 """文本输入 (Input) —— 标签、占位提示、前后缀与失焦校验。
 
 ``Input`` 不是 :class:`flet.TextField` 的薄封装：它把「标签 + 输入框」的排版、
-36px 基线、描边状态色一起定死，让一列表单控件不必各自调内边距。标签放在左侧还是
+32px 基线、描边状态色一起定死，让一列表单控件不必各自调内边距。标签放在左侧还是
 上方由 ``is_vertical`` 决定，冒号自动补（``label`` 自带 ``:`` 时不重复），必填只在
 标签前加一枚 ``*``。
 
@@ -51,10 +51,10 @@ if TYPE_CHECKING:
 
 #: 单行输入框的上下内边距。Flet 1.2 的 ``TextField.height`` 不生效，
 #: 实际高度由行盒 + ``content_padding`` 撑出；按 :func:`~ui.core.styles.outline_input_padding_y`
-#: 反推，让输入框精确落在 36px 基线上，与按钮 / 下拉 / 数字框等高。
+#: 反推，让输入框精确落在 32px 基线上，与按钮 / 下拉 / 数字框等高。
 INPUT_PADDING_Y = outline_input_padding_y(DEFAULT_FORM_HEIGHT)
-#: 装饰高度锁死在 36px：``prefix_icon`` / ``suffix`` 里较高的控件
-#: （例如清除按钮、文件图标容器）不会把输入框顶成 40px。
+#: 装饰高度锁死在 32px：``prefix_icon`` / ``suffix`` 里较高的控件
+#: （例如清除按钮、文件图标容器）不会把输入框顶成更高一档。
 #: 注意：带 helper / error 时不能下发给 ``size_constraints`` —— Flutter 在
 #: 「紧高度 + 副文本」下会把 helper 翻到框上方并把框压扁，此时只靠
 #: :data:`INPUT_PADDING_Y` 撑高。
@@ -69,7 +69,7 @@ FIELD_ICON_SIZE = ICON_SIZE["md"]
 #: 挤在一起读起来像两个标题。
 LABEL_SIZE = FONT_SIZE["body"]
 LABEL_WEIGHT = FONT_WEIGHT["medium"]
-BORDER_RADIUS = RADIUS["lg"]
+BORDER_RADIUS = RADIUS["md"]  # 6，与按钮 / 下拉 / 数字框同一档
 SPACING = SPACE["2"]  # 标签与输入框之间
 #: 横排标签列的默认宽度。150 是按「推送所有远程：」这类**成句**的标签定的 ——
 #: Switch / Chip / Checkbox 的标签常常是一句话，收窄就会折行。
@@ -93,7 +93,7 @@ def input_content_padding(
     """按前后缀与行数构造 ``TextField`` 的内边距。
 
     横向给前后缀让位（图标 / 协议 / 清除键贴边，正文保持舒适留白）；
-    纵向统一补到 :data:`INPUT_PADDING_Y`，让单行输入框落在 36px 基线上。
+    纵向统一补到 :data:`INPUT_PADDING_Y`，让单行输入框落在 32px 基线上。
     多行由内容撑高，不再补垂直内边距。
 
     Args:
@@ -107,12 +107,8 @@ def input_content_padding(
     """
     pad_y = 0 if multiline else INPUT_PADDING_Y
     if file_picker:
-        return ft.Padding.only(left=5, right=10, top=pad_y, bottom=pad_y)
-    if prefix and not suffix:
-        return ft.Padding.only(left=10, right=5, top=pad_y, bottom=pad_y)
-    if suffix and not prefix:
-        return ft.Padding.only(left=5, right=10, top=pad_y, bottom=pad_y)
-    if prefix and suffix:
+        return ft.Padding.only(left=6, right=10, top=pad_y, bottom=pad_y)
+    if prefix or suffix:
         return ft.Padding.symmetric(horizontal=10, vertical=pad_y)
     return ft.Padding.symmetric(horizontal=SPACE["3"], vertical=pad_y)
 
@@ -493,7 +489,7 @@ class Input(Label):
         return ft.Row(
             controls=[label, v_ui],
             spacing=SPACING,
-            # 36 高的输入框要跟标签的中线对齐；默认 START 时标签会浮在框顶
+            # 32 高的输入框要跟标签的中线对齐；默认 START 时标签会浮在框顶
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             width=fixed,
         )
@@ -559,8 +555,8 @@ def _affixes() -> ft.Control:
         ft.IconButton(
             icon=ft.Icons.CLOSE,
             icon_size=14,
-            width=26,
-            height=26,
+            width=24,
+            height=24,
             tooltip="清空",
             style=ft.ButtonStyle(padding=ft.Padding.all(0)),
             on_click=clear,
@@ -699,14 +695,14 @@ SPEC = Spec(
     name="Input",
     summary="单行文本输入：标签、占位提示、前后缀，以及失焦时的校验。",
     definition=(
-        "文本框负责收一段自由文本。它把标签排版、36px 基线与四种描边状态一起收进"
+        "文本框负责收一段自由文本。它把标签排版、32px 基线与四种描边状态一起收进"
         "组件，表单里并排的字段才不会一行高一行矮。值始终落在 ``value`` 上，改动"
         "即回写，调用方不需要从事件对象里再取一次。错误文案不是另贴一行红字，而是"
         "交给输入框自己的 error 行 —— 边框、文案、间距一起进入失败态。"
     ),
     anatomy=[
         ("标签", "左侧或上方，冒号自动补；必填只在标签前加一枚星号，不另占一行。"),
-        ("输入框", "默认 36px 高、8px 圆角、1px 描边；聚焦转主色，失败转错误色。"),
+        ("输入框", "默认 32px 高、6px 圆角、1px 描边；聚焦转主色，失败转错误色。"),
         (
             "占位提示",
             "空值时才出现，写清格式（「6-20 位字母或数字」），而不是重复标签。",
@@ -787,7 +783,7 @@ SPEC = Spec(
     ],
     notes=[
         info(
-            "输入框本体始终锁定 36px 高，和按钮、下拉框、数字框对齐；"
+            "输入框本体始终锁定 32px 高，和按钮、下拉框、数字框对齐；"
             "helper / error 排在框体下方，不会把输入框顶高，也不会被裁掉。"
         ),
         tip(

@@ -25,11 +25,12 @@ from ui.core.responsive import use_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.i18n import t
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer
+from ui.core.typography import text_style
 from ui.input.input import Label
 
 __all__ = ["Checkbox", "CheckboxGroup"]
 
-BORDER_RADIUS = RADIUS["lg"]
+BORDER_RADIUS = RADIUS["sm"]
 
 # ---------------------------------------------------------------------------
 # 配色：全部走主题角色。写死 BLUE / GREY / BLACK 时，换主色后选中色与页面主色
@@ -68,10 +69,14 @@ def _box(
             ),
             ft.ControlState.DEFAULT: ft.BorderSide(1, unchecked_border),
         },
-        label_style=ft.TextStyle(
-            size=FONT_SIZE["body"],
-            color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE,
+        label_style=text_style(
+            "body", color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE
         ),
+        # 18px 方框 + 4px 小圆角（M3 checkbox 的紧凑档），与 14px 正文同行对齐
+        shape=ft.RoundedRectangleBorder(radius=BORDER_RADIUS),
+        # 原生 Checkbox 默认占 48 高；视觉密度收一档后，单行落到 32~40 区间，
+        # 一列多选项不再比旁边的 Radio / Switch 松散一倍。
+        visual_density=ft.VisualDensity.COMPACT,
     )
 
 

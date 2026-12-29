@@ -173,7 +173,8 @@ for _code, _messages in (
 del _code, _messages
 
 # 紧凑头部/代码窗格的几何 token（与项目其他工具栏同一套 4px 网格）。
-_HEADER_H = 22.0
+_HEADER_H = 28.0
+_HEADER_BUTTON = 24.0
 _GAP_XS = 2.0
 _GAP_SM = 4.0
 _GAP_MD = 6.0
@@ -182,7 +183,7 @@ _EDIT_MIN_WIDTH = 420.0
 # 折叠柄列宽：14px 方向盘 + 两侧各 1px，与正文行盒同高居中。
 _FOLD_W = 16.0
 # 短代码块的最小高度：空内容时不能塌成一条线。
-_MIN_CODE_HEIGHT = 44
+_MIN_CODE_HEIGHT = 48
 
 # 语言 / 主题枚举与文档标签共用一份数据。
 _LANGUAGE_LABELS = dict(COMMON_LANGUAGES)
@@ -318,8 +319,8 @@ def _wrap_toggle(
     几何与复制按钮完全一致（22 见方、图标 14）。
     """
     return ft.Container(
-        width=_HEADER_H,
-        height=_HEADER_H,
+        width=_HEADER_BUTTON,
+        height=_HEADER_BUTTON,
         border_radius=RADIUS["xs"],
         bgcolor=ft.Colors.with_opacity(0.12, color) if wrapped else None,
         animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
@@ -380,8 +381,8 @@ def _build_header(
         on_click: Callable[[], None],
     ) -> ft.Control:
         return ft.Container(
-            width=_HEADER_H,
-            height=_HEADER_H,
+            width=_HEADER_BUTTON,
+            height=_HEADER_BUTTON,
             border_radius=RADIUS["xs"],
             alignment=ft.Alignment.CENTER,
             ink=True,
@@ -427,7 +428,7 @@ def _build_header(
         def _lang_item(key: str, text: str) -> ft.Control:
             selected = key == cfg.language
             return ft.PopupMenuItem(
-                height=30,
+                height=32,
                 padding=ft.Padding.symmetric(horizontal=10),
                 mouse_cursor=ft.MouseCursor.CLICK,
                 on_click=(lambda e, k=key: _lang_click(e, k)),
@@ -459,7 +460,7 @@ def _build_header(
 
         controls.append(
             ft.PopupMenuButton(
-                height=_HEADER_H,
+                height=_HEADER_BUTTON,
                 padding=ft.Padding.symmetric(horizontal=_GAP_SM, vertical=0),
                 border_radius=RADIUS["xs"],
                 tooltip=cfg.select_language_label or tr("ui.code.select_language"),
@@ -539,8 +540,8 @@ def _build_header(
     if on_copy is not None:
         controls.append(
             ft.Container(
-                width=_HEADER_H,
-                height=_HEADER_H,
+                width=_HEADER_BUTTON,
+                height=_HEADER_BUTTON,
                 border_radius=RADIUS["xs"],
                 bgcolor=ft.Colors.with_opacity(0.16, success) if copied else None,
                 animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
@@ -1991,7 +1992,7 @@ VIEW_SPEC = Spec(
     ),
     anatomy=[
         ("演示区", "component 非空时置顶，原样显示。"),
-        ("折叠标题", "整条可点，compact 密度 36 高。"),
+        ("折叠标题", "整条可点，compact 密度 32 高。"),
         ("折行开关", "标题栏里、复制左侧：源码块按宽度折行或横向滚动。"),
         ("复制按钮", "点击把源码写进剪贴板，成功后再回显。"),
     ],

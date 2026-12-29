@@ -52,8 +52,11 @@ from ui.core.format import format_list
 from ui.core.i18n import t, use_t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.tokens import (
+    CONTROL_HEIGHT,
     FONT_SIZE,
     ICON_SIZE,
+    RADIUS,
+    SPACE,
     disabled_layer,
     elevation,
     selected_layer,
@@ -64,21 +67,22 @@ from ui.input.panel_field import DISABLED_FG, link_button
 
 __all__ = ["MultiSelect"]
 
-BORDER_RADIUS = 8  # 输入框 / 面板圆角
-CHIP_RADIUS = 6  # Chip 圆角
-ROW_RADIUS = 6  # 选项行圆角
-ROW_HEIGHT = 34  # 选项行高
-PANEL_PAD = 6  # 面板上下内边距（选项行左右内缩量同值）
-PANEL_GAP = 4  # 面板与输入框之间的间距
+FIELD_RADIUS = RADIUS["md"]  # 输入框圆角（与 Input / SelectBox 同档）
+BORDER_RADIUS = RADIUS["lg"]  # 浮层面板圆角（面比控件大一档）
+CHIP_RADIUS = RADIUS["sm"]  # 已选 Chip 圆角
+ROW_RADIUS = RADIUS["md"]  # 选项行圆角
+ROW_HEIGHT = CONTROL_HEIGHT["md"]  # 选项行高 32，与菜单 / 树同一行基线
+PANEL_PAD = SPACE["1"]  # 面板上下内边距（选项行左右内缩量同值）
+PANEL_GAP = SPACE["1"]  # 面板与输入框之间的间距
 FIELD_PAD_H = 10
-FIELD_PAD_V = 8
+FIELD_PAD_V = SPACE["1"]  # 4：正文行盒 22.65 + 上下 8 ≈ 32 基线
 FOOTER_HEIGHT = 36
 SEARCH_W = 104  # 框内搜索框宽度（展开且 searchable 时占位）
-SEARCH_H = 26  # 框内搜索框高度（比 Chip 略高，撑高 2px 可以接受）
+SEARCH_H = CONTROL_HEIGHT["sm"]  # 24：嵌在 32px 框内的单行搜索
 TEXT_SIZE = FONT_SIZE["body"]  # 选项行 = 正文
 CHIP_TEXT_SIZE = FONT_SIZE["small"]  # 框内 Chip 比正文小一档
-DEFAULT_FIELD_HEIGHT = 40  # 尺寸上报前的兜底值
-SCREEN_MARGIN = 8  # 面板与窗口边缘的最小间距
+DEFAULT_FIELD_HEIGHT = CONTROL_HEIGHT["md"]  # 尺寸上报前的兜底值
+SCREEN_MARGIN = SPACE["2"]  # 面板与窗口边缘的最小间距
 
 #: 选中行背景：淡蓝（对齐 Streamlit 的选中高亮）
 SELECTED_BG = selected_layer()
@@ -463,7 +467,7 @@ class MultiSelect(Label):
         controls.append(
             ft.Icon(
                 ft.Icons.ARROW_DROP_UP if self.is_open else ft.Icons.ARROW_DROP_DOWN,
-                size=20,
+                size=ICON_SIZE["lg"],
                 color=DISABLED_FG if self.disabled else ft.Colors.ON_SURFACE_VARIANT,
             )
         )
@@ -486,7 +490,7 @@ class MultiSelect(Label):
                     if self.is_open
                     else ft.Colors.OUTLINE_VARIANT,
                 ),
-                border_radius=ft.BorderRadius.all(BORDER_RADIUS),
+                border_radius=ft.BorderRadius.all(FIELD_RADIUS),
                 on_size_change=None if self.disabled else self._on_field_resize,
                 size_change_interval=0,
                 content=ft.Row(
@@ -910,7 +914,7 @@ SPEC = Spec(
     anatomy=[
         (
             "框体",
-            "40px 高的边框输入框，内放 Chip、右端一个下拉箭头；展开时描边转主色。",
+            "32px 高的边框输入框，内放 Chip、右端一个下拉箭头；展开时描边转主色。",
         ),
         ("Chip", "已选项，灰底小标签 + ×；× 单独移除该项，点别处仍是开合面板。"),
         ("搜索框", "searchable 且展开时出现在框体右侧，只过滤选项列表，不动已选。"),

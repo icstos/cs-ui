@@ -180,11 +180,12 @@ ft.Colors.PRIMARY, ft.Colors.SURFACE_CONTAINER_LOWEST, ft.Colors.ON_SURFACE_VARI
 **Framework-resolved tokens** (semantics M3 does not have, from `ui.core.tokens`):
 
 ```python
-from ui import SPACE, RADIUS, FONT_SIZE, elevation, hairline, state_layer, selected_layer, disabled_layer
+from ui import SPACE, RADIUS, FONT_SIZE, CONTROL_HEIGHT, elevation, hairline, state_layer, selected_layer, disabled_layer
 
 SPACE["4"]                  # 16 —— 4pt steps (0,1,2,3,4,5,6,8,10,12,16,20,24,32,40)
 RADIUS["lg"]                # 8
 FONT_SIZE["body"]           # 14 —— other steps: 11 / 12 / 16 / 20 / 24 / 28 / 36
+CONTROL_HEIGHT["md"]        # 32 —— control steps 24 / 32 / 40 (8px increments)
 elevation(2)                # five shadow steps; the shadow color is the 'shadow' role
 state_layer("hover")        # 'onsurface,0.08'
 selected_layer("normal")    # 'primary,0.12'
@@ -192,6 +193,19 @@ disabled_layer()            # 'onsurface,0.38' —— disabled text / icons
 disabled_layer("container") # 'onsurface,0.12' —— disabled fills and borders
 hairline()                  # 1px divider
 ```
+
+**Sizing baseline** (full rules and component table: [`docs/sizing-guidelines.md`](docs/sizing-guidelines.md)):
+
+| Dimension | Default | Other steps / notes |
+|---|---|---|
+| Control height `CONTROL_HEIGHT` | `md = 32` (Input / Select / Button / Date / Search / Slider / Switch hit area) | `sm 24` inline controls, `lg 40` primary actions and SearchBar; 8px increments |
+| Control radius `RADIUS` | `md = 6` (inputs, buttons, selects, number fields, panel fields) | `sm 4` tags and badges, `lg 8` overlays, panels, cards |
+| Icons `ICON_SIZE` | `md = 16` (paired with 14px body) | Button tiers use 14 / 16 / 18 |
+| Switch (custom-drawn) | Track 40×24, thumb 18, inset 3 | Hit area 40×32; the native 52×32 switch is no longer used |
+| Container-level rows | Table header / data rows 40, Tabs bar 40, Expander default 40 (32 / 40 / 48) | Menu 44 / 36 / 28; ListTile / Tree rows 32 |
+| Display and status | Calendar cell 40 / dot 28; MetricCard chip 32; StatusBar 28; Step dot 28 / 24 | CalendarPanel cell 32, panel height 307; Empty 120 default (160 with action) |
+
+Three rules: controls in one row share the 32px height and 6px radius; fixed-height controls such as Button zero out vertical padding and let `Alignment.CENTER` center the content; the executable contract lives in `scripts/_sizing_logic.py` and runs with `python scripts/check_all.py --stage logic`.
 
 **Typography tokens** (`ui.core.typography`):
 

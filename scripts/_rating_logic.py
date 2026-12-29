@@ -9,7 +9,7 @@
 要测的不是色值，而是四件事：
 
 1. **谁能挂处理器** —— 只有可交互的实例挂，只读/禁用一个都不挂；
-2. **悬停只放大内层** —— 外层 36px 点击区与半星 local_position 判定保持不变；
+2. **悬停只放大内层** —— 外层 32px 点击区与半星 local_position 判定保持不变；
 3. **冻结时不写自己** —— 冻结树里写属性会抛异常，且 patch 会跳过整棵子树，
    此时只能把结果交给 ``on_change`` / ``on_preview``；
 4. **分数归一** —— 夹紧、按精度吸附、0 归一成未评分；
@@ -129,7 +129,7 @@ section("悬停放大：只放大内层，点击区与半星坐标不变")
 enlarged = Rating(value=2)
 _stub_update(enlarged)
 check_true(
-    "外层仍是固定 36px 点击区",
+    "外层仍是固定 32px 点击区",
     all(star.width == CELL and star.height == CELL for star in enlarged.controls),
 )
 check_true(

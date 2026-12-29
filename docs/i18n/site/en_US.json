@@ -226,7 +226,7 @@
   "cat.general.md.hint": "Render READMEs and changelogs directly instead of splitting them into controls.",
   "cat.general.md.title": "Markdown and JSON",
   "cat.general.note1": "Heading sizes come from the M3 scale, consistent across platforms.",
-  "cat.general.note2": "Buttons are 36px tall, so rows stay flush.",
+  "cat.general.note2": "Buttons are 32px tall, so rows stay flush.",
   "cat.general.note3": "Markdown and JSON are read-only — good for docs and API payloads.",
   "cat.general.tip": "There is no mega-button. Need a badge? Wrap a Badge. A hint? Wrap a Tooltip.",
   "cat.general.tip_title": "Compose, don't configure",

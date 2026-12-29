@@ -161,11 +161,11 @@ section("几何与字体：和同一行的输入框对齐")
 check("高度 = 控件中号高", file_btn.height, CONTROL_HEIGHT["md"])
 check("圆角 = 中号圆角", _shape_radius(file_btn.style.shape), RADIUS["md"])
 check(
-    "内边距 = 左 12 / 上下 8",
+    "内边距 = 左 12 / 上下 0（固定高度负责居中）",
     (file_btn.style.padding.left, file_btn.style.padding.top),
-    (SPACE["3"], SPACE["2"]),
+    (SPACE["3"], SPACE["0"]),
 )
-check("图标尺寸走图标刻度", file_btn.style.icon_size, 18)
+check("图标尺寸走图标刻度", file_btn.style.icon_size, 16)
 check("文字字号 = 正文", file_btn.style.text_style.size, 14)
 check(
     "文字带字体族（漏了就退回平台默认字体）",

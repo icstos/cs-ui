@@ -180,8 +180,8 @@ def _leading() -> ft.Control:
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         content=AppBar(
             leading=ft.Container(
-                width=30,
-                height=30,
+                width=32,
+                height=32,
                 border_radius=RADIUS["full"],
                 bgcolor=ft.Colors.PRIMARY_CONTAINER,
                 alignment=ft.Alignment.CENTER,

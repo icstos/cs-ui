@@ -27,7 +27,7 @@ import flet as ft
 from ui.core.constants import LayoutType
 from ui.core.responsive import is_compact
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
-from ui.core.tokens import SPACE
+from ui.core.tokens import CONTROL_HEIGHT, SPACE
 from ui.input.input import Label
 
 __all__ = ["RangeSlider", "Slider"]
@@ -104,6 +104,9 @@ class Slider(Label):
         """
         v_slider = ft.Slider(
             value=self.value,
+            # 原生滑块默认 48 高（触摸目标）；桌面端收到默认控件基线 32，
+            # 轨道与滑块在盒内垂直居中，和同排输入框 / 按钮同一中线。
+            height=CONTROL_HEIGHT["md"],
             min=self.min,
             max=self.max,
             divisions=self.divisions,
@@ -136,7 +139,7 @@ class Slider(Label):
             return ft.Row(
                 controls=[label, v_slider],
                 spacing=SPACE["2"],
-                # 标签是文字、滑块是 48 高的控件，靠中线对齐才不显得浮着
+                # 标签是文字、滑块与输入框同占 32 高，靠中线对齐才不显得浮着
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             )
         return v_slider
@@ -224,6 +227,7 @@ class RangeSlider(Label):
         v_slider = ft.RangeSlider(
             start_value=self.start_value if self.start_value is not None else self.min,
             end_value=self.end_value if self.end_value is not None else self.max,
+            height=CONTROL_HEIGHT["md"],
             min=self.min,
             max=self.max,
             divisions=self.divisions,
@@ -338,7 +342,7 @@ def _range() -> ft.Control:
         end_value=end,
         divisions=20,
         slider_label="{value}",
-        label_width=64,
+        label_width=72,
         on_value_change=handle_change,
     )
     return ft.Column(

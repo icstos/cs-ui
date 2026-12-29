@@ -31,6 +31,8 @@ from dataclasses import field
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.tokens import CONTROL_HEIGHT, ICON_SIZE, RADIUS, SPACE
+from ui.core.typography import text_style
 from ui.input.button import Button
 from ui.core.i18n import t
 
@@ -59,6 +61,35 @@ class SearchBar(ft.SearchBar):
         if self.bar_hint_text is None:
             # 没给占位文案时跟随语言：中文「搜索」、英文 "Search"。
             self.bar_hint_text = t("ui.common.search")
+        # Flutter 原生 SearchBar 默认 56 高、胶囊、带投影 —— 放进桌面内容区像
+        # 一条横幅。这里统一收到控件大档 40px：左图标 18、正文 14、轻描边圆角 8，
+        # 既保持「全局搜索」的入口感，又与 Button(LARGE) / Input 同一条中线。
+        if self.bar_size_constraints is None:
+            self.bar_size_constraints = ft.BoxConstraints(
+                min_height=CONTROL_HEIGHT["lg"], max_height=CONTROL_HEIGHT["lg"]
+            )
+        if self.bar_shape is None:
+            self.bar_shape = ft.RoundedRectangleBorder(radius=RADIUS["lg"])
+        if self.bar_leading is None:
+            self.bar_leading = ft.Icon(
+                ft.Icons.SEARCH, size=ICON_SIZE["lg"], color=ft.Colors.ON_SURFACE_VARIANT
+            )
+        if self.bar_elevation is None:
+            self.bar_elevation = 0
+        if self.bar_bgcolor is None:
+            self.bar_bgcolor = ft.Colors.SURFACE_CONTAINER_LOW
+        if self.bar_padding is None:
+            self.bar_padding = ft.Padding.symmetric(horizontal=SPACE["3"])
+        if self.bar_text_style is None:
+            self.bar_text_style = text_style("body", color=ft.Colors.ON_SURFACE)
+        if self.bar_hint_text_style is None:
+            self.bar_hint_text_style = text_style(
+                "body", color=ft.Colors.ON_SURFACE_VARIANT
+            )
+        if self.view_header_height is None:
+            self.view_header_height = SPACE["12"]  # 48：展开视图的头部与工具栏同档
+        if self.view_padding is None:
+            self.view_padding = ft.Padding.symmetric(horizontal=SPACE["4"])
         self.controls.extend(
             ft.ListTile(title=ft.Text(option), data=option, on_click=self._pick)
             for option in self.options

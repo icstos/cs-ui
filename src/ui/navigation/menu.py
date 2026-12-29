@@ -100,11 +100,13 @@ __all__ = [
 SIZES: tuple[str, ...] = ("large", "default", "small")
 ORIENTATIONS: tuple[str, ...] = ("vertical", "horizontal")
 
-ROW_H: dict[str, int] = {"large": 48, "default": 40, "small": 32}
+#: 三档菜单行高按 8px 步进：28 / 36 / 44。默认 36 比 32px 控件多 4px 呼吸，
+#: 一列导航十几行不至于挤成工具栏；32 控件仍可直接嵌进行内并垂直居中。
+ROW_H: dict[str, int] = {"large": 44, "default": 36, "small": 28}
 ROW_TEXT: dict[str, int] = {
-    "large": FONT_SIZE["title"],  # 16  大号导航（48 行高）
-    "default": FONT_SIZE["body"],  # 14  默认菜单项（40 行高）
-    "small": FONT_SIZE["small"],  # 12  紧凑菜单（32 行高）
+    "large": FONT_SIZE["title"],  # 16  大号导航（44 行高）
+    "default": FONT_SIZE["body"],  # 14  默认菜单项（36 行高）
+    "small": FONT_SIZE["small"],  # 12  紧凑菜单（28 行高）
 }
 ROW_ICON: dict[str, int] = {"large": 20, "default": 18, "small": 16}
 

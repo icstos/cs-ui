@@ -50,8 +50,9 @@ __all__ = [
     "empty_line",
 ]
 
-#: 整块空态的最小高度：低于这个数，"什么都没有"就读成了"加载失败"。
-EMPTY_HEIGHT = 72
+#: 整块空态的最小高度：图标 48 + 间距 8 + 主文 23 + 间距 8 + 提示 20 ≈ 107，
+#: 取 4px 网格上的 120，保证默认带图标/提示时不溢出；带动作按钮时在调用处再加 40。
+EMPTY_HEIGHT = 120
 
 #: 单行空态（下拉面板）的最小高度：两行选项的高度，视觉上仍是个列表。
 EMPTY_LINE_HEIGHT = 64
@@ -176,6 +177,8 @@ def empty_block(
             )
         )
 
+    if height == EMPTY_HEIGHT and action is not None:
+        height = EMPTY_HEIGHT + 40  # 按钮 32 + 上间距 8
     return ft.Container(
         width=width,
         height=height,

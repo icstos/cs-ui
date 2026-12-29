@@ -45,29 +45,32 @@ BUTTON_HEIGHT = CONTROL_HEIGHT["md"]  # 与输入框同高，一行表单里不�
 #: 按钮内图标：比正文（14）大一档，与字排在一起时不会显得"缩"。
 #: 不要再在模块里另开一个 ``ICON_SIZE`` —— 那会盖掉令牌名，让"图标该多大"
 #: 又变成各处自说自话。
-BTN_ICON_SIZE = ICON_SIZE["lg"]
+BTN_ICON_SIZE = ICON_SIZE["md"]
 
+#: 每一档 = (高度, 字号, 图标, 横向内边距, 纵向内边距)。
+#: 高度取 CONTROL_HEIGHT 的 24 / 32 / 40；固定高度 + Alignment.CENTER 负责
+#: 垂直居中，纵向内边距因此收为 0，避免文字被双侧 padding 二次挤压。
 _SIZE_STYLES: dict[ButtonSize, tuple[int, int, int, int, int]] = {
     ButtonSize.SMALL: (
         CONTROL_HEIGHT["sm"],
         FONT_SIZE["small"],
-        ICON_SIZE["md"],
+        ICON_SIZE["sm"],
         SPACE["2"],
         SPACE["0"],
     ),
     ButtonSize.MEDIUM: (
         CONTROL_HEIGHT["md"],
         FONT_SIZE["body"],
-        ICON_SIZE["lg"],
+        ICON_SIZE["md"],
         SPACE["3"],
-        SPACE["2"],
+        SPACE["0"],
     ),
     ButtonSize.LARGE: (
         CONTROL_HEIGHT["lg"],
         FONT_SIZE["title"],
-        ICON_SIZE["xl"],
+        ICON_SIZE["lg"],
         SPACE["4"],
-        SPACE["2"],
+        SPACE["0"],
     ),
 }
 
@@ -144,7 +147,7 @@ class Button(ft.Button):
             font_size = FONT_SIZE["body"]
             icon_size = BTN_ICON_SIZE
             horizontal = SPACE["3"]
-            vertical = SPACE["2"]
+            vertical = SPACE["0"]
         # 四色一次解析好：实底 / 实底前景 / 表面上的文字 / 淡底。
         # 唯一来源是 ui.feedback._look —— 与 Message / Notification / AlertDialog
         # 共用同一套语义色，于是"成功"按钮和"成功"提示条是同一个绿。
@@ -360,7 +363,7 @@ def _icons_sizes() -> ft.Control:
         spacing=SPACE["5"],
         controls=[
             _showcase_row(
-                "三档尺寸 · 28 / 36 / 44，与表单控件高度刻度一致",
+                "三档尺寸 · 24 / 32 / 40，与表单控件高度刻度一致",
                 [
                     Button("小", size=ButtonSize.SMALL, style_type=StyleType.PRIMARY),
                     Button("中", size=ButtonSize.MEDIUM, style_type=StyleType.PRIMARY),
@@ -557,7 +560,7 @@ SPEC = Spec(
         ),
         (
             "尺寸",
-            "size 一次配齐 28 / 36 / 44 三档高度、12 / 14 / 16 字号、图标与内边距；不传时沿用 36px 默认高度。",
+            "size 一次配齐 24 / 32 / 40 三档高度、12 / 14 / 16 字号、图标与内边距；不传时沿用 32px 默认高度。",
         ),
         (
             "状态",
@@ -635,7 +638,7 @@ SPEC = Spec(
         Api("plain", "bool", "False", "中心是否镂空；旧用法的描边快捷方式"),
         Api("is_primary", "bool", "False", "快捷开关，等价于 style_type=PRIMARY"),
         Api("shape", "ButtonShape", "ButtonShape.ROUND", "圆角 / 直角 / 胶囊三种外形"),
-        Api("height", "int", "36", "不传 size 时使用；传入 size 时由尺寸档位接管"),
+        Api("height", "int", "32", "不传 size 时使用；传入 size 时由尺寸档位接管"),
         Api("elevation", "int | float", "0", "默认无投影；显式抬高才出现阴影"),
         Api(
             "style",

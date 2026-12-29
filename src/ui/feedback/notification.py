@@ -243,7 +243,7 @@ class Notification:
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=RADIUS["lg"],
             padding=ft.Padding.symmetric(
-                horizontal=SPACE["3"] + 2, vertical=SPACE["3"]
+                horizontal=SPACE["3"], vertical=SPACE["3"]
             ),
             shadow=elevation(2),
             on_click=self._clicked if self.on_click is not None else None,

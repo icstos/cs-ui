@@ -226,7 +226,7 @@
   "cat.general.md.hint": "儲存庫說明、變更日誌這類內容可以直接算繪，不用拆成元件。",
   "cat.general.md.title": "Markdown 與 JSON",
   "cat.general.note1": "標題預設字級取自 M3 字階，跨平台一致。",
-  "cat.general.note2": "按鈕高度固定 36px，橫排不會參差。",
+  "cat.general.note2": "按鈕高度固定 32px，橫排不會參差。",
   "cat.general.note3": "Markdown 與 JSON 都是唯讀元件，適合展示文件與介面回傳。",
   "cat.general.tip": "沒有「超級按鈕」。需要徽章就套 Badge，需要提示就套 Tooltip。",
   "cat.general.tip_title": "組合優先",

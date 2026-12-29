@@ -164,11 +164,12 @@ ft.Colors.PRIMARY, ft.Colors.SURFACE_CONTAINER_LOWEST, ft.Colors.ON_SURFACE_VARI
 **框架解析令牌**（M3 没有的语义，由 `ui.core.tokens` 补齐）：
 
 ```python
-from ui import SPACE, RADIUS, FONT_SIZE, elevation, hairline, state_layer, selected_layer, disabled_layer
+from ui import SPACE, RADIUS, FONT_SIZE, CONTROL_HEIGHT, elevation, hairline, state_layer, selected_layer, disabled_layer
 
 SPACE["4"]                  # 16 —— 4pt 阶梯 (0,1,2,3,4,5,6,8,10,12,16,20,24,32,40)
 RADIUS["lg"]                # 8
 FONT_SIZE["body"]           # 14 —— 其余档位 11 / 12 / 16 / 20 / 24 / 28 / 36
+CONTROL_HEIGHT["md"]        # 32 —— 控件三档 24 / 32 / 40（8px 步进）
 elevation(2)                # 五档阴影，阴影色走 'shadow' 角色，自动跟随明暗
 state_layer("hover")        # 'onsurface,0.08'
 selected_layer("normal")    # 'primary,0.12'
@@ -176,6 +177,19 @@ disabled_layer()            # 'onsurface,0.38' —— 禁用文字 / 图标
 disabled_layer("container") # 'onsurface,0.12' —— 禁用控件的底 / 边
 hairline()                  # 1px 分隔线
 ```
+
+**尺寸基线**（完整规范与组件速查见 [`docs/sizing-guidelines.md`](docs/sizing-guidelines.md)）：
+
+| 维度 | 默认 | 其余档位 / 说明 |
+|---|---|---|
+| 控件高度 `CONTROL_HEIGHT` | `md = 32`（输入框 / 下拉 / 按钮 / 日期 / 搜索 / 滑块 / Switch 命中区） | `sm 24` 行内小控件、`lg 40` 主操作与搜索条；8px 步进 |
+| 控件圆角 `RADIUS` | `md = 6`（输入框 / 按钮 / 下拉 / 数字框 / 面板输入框） | `sm 4` 标签徽标、`lg 8` 浮层 / 面板 / 卡片 |
+| 图标 `ICON_SIZE` | `md = 16`（与 14px 正文同行） | 三档按钮图标 14 / 16 / 18 |
+| Switch（自绘） | 轨道 40×24，滑块 18，内缩 3 | 命中区 40×32；不再使用原生 52×32 |
+| 容器级行高 | 表格表头 / 数据行 40、Tabs 栏 40、Expander 默认 40（32 / 40 / 48） | Menu 44 / 36 / 28；ListTile / Tree 行 32 |
+| 展示与状态 | Calendar 格高 40 / 圆点 28；MetricCard 图标块 32；StatusBar 28；Step 圆点 28 / 24 | CalendarPanel 格高 32、面板高 307；Empty 默认 120（带动作 160） |
+
+三条落地约定：同排控件默认一律 32 高且 6px 圆角；按钮等固定高度控件的纵向 padding 归零，交给 `Alignment.CENTER` 居中；尺寸改动的可执行契约在 `scripts/_sizing_logic.py`，随 `python scripts/check_all.py --stage logic` 一起跑。
 
 **排印令牌**（`ui.core.typography`）：
 

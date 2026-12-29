@@ -62,23 +62,23 @@ __all__ = ["CalendarPanel", "DayMark", "WEEKDAYS"]
 # 尺寸（月历独有）
 # ---------------------------------------------------------------------------
 CELL_W = 34  # 日期格宽
-CELL_H = 32  # 日期格高
+CELL_H = 32  # 日期格高（与控件默认高度同基线）
 GRID_ROWS = 6  # 月历固定 6 行（容纳跨月的 42 天）
 GRID_COLS = 7
-HEADER_H = 38  # 面板页头（翻页 + 标题）
-WEEKDAY_H = 26  # 星期行
-FOOTER_H = 34  # 面板页脚
+HEADER_H = 36  # 面板页头（翻页 + 标题）—— 内嵌 28px 导航按钮，上下各留 4
+WEEKDAY_H = 24  # 星期行
+FOOTER_H = 36  # 面板页脚 —— 内嵌 28px 文字动作，上下各留 4
 UNIT_COLS = 3  # 月 / 年网格列数
 UNIT_ROWS = 4  # 月 / 年网格行数
-UNIT_H = 54  # 月 / 年网格单格高（4 × 54 ≈ 月历的 218）
+UNIT_H = 52  # 月 / 年网格单格高（4 × 52 ≈ 月历 216）
 UNIT_GAP = 12  # 双面板之间的间距
-DOT = 26  # 选中圆直径（比格子小一圈，留出连条的"呼吸"）
+DOT = 28  # 选中圆直径（比 32 格子小一圈，留出连条的"呼吸"）
 CELL_RADIUS = 6  # 日期格连条端头的圆角
-BAND_H = 34  # 月 / 年格的连条高度（比格子矮一圈，行与行之间才断得开）
-UNIT_RADIUS = 15  # 月 / 年格连条端头圆角（≈半高，收成胶囊）
+BAND_H = 32  # 月 / 年格的连条高度（比格子矮一圈，行与行之间才断得开）
+UNIT_RADIUS = 16  # 月 / 年格连条端头圆角（BAND_H 的一半，收成胶囊）
 
 CAL_GRID_W = CELL_W * GRID_COLS  # 月历栅格宽 238
-CAL_GRID_H = WEEKDAY_H + CELL_H * GRID_ROWS  # 月历栅格高 218
+CAL_GRID_H = WEEKDAY_H + CELL_H * GRID_ROWS  # 月历栅格高 216（24 + 6×32）
 CAL_W = PANEL_PAD * 2 + CAL_GRID_W + 2  # 只放一列时面板的宽（含 1px 边框 ×2）
 RANGE_W = PANEL_PAD * 2 + CAL_GRID_W * 2 + UNIT_GAP + 2  # 两列并排时的面板宽
 PANEL_H = PANEL_PAD * 2 + 2 + HEADER_H + CAL_GRID_H + 1 + FOOTER_H  # 面板高

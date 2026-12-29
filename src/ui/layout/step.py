@@ -55,16 +55,16 @@ __all__ = ["Step", "StepItem"]
 # ---------------------------------------------------------------------------
 # 尺寸
 # ---------------------------------------------------------------------------
-DOT = 26  # 圆点直径
-DOT_SMALL = 22  # 简洁模式的序号徽章
+DOT = 28  # 圆点直径（4px 网格，16px 图标/序号四周各留 6）
+DOT_SMALL = 24  # 简洁模式的序号徽章
 LINE = 2  # 连接线粗细
 
 TITLE_SIZE = FONT_SIZE["body"]  # 14
 DESC_SIZE = FONT_SIZE["small"]  # 12
-TEXT_GAP = 10  # 圆点行与标题的间距
-DESC_GAP = 3  # 标题与描述的间距
+TEXT_GAP = 8  # 圆点行与标题的间距（8px 网格）
+DESC_GAP = 4  # 标题与描述的间距
 
-ROW_GAP = 20  # 垂直模式每步的下边距
+ROW_GAP = 24  # 垂直模式每步的下边距
 RAIL_GAP = 12  # 垂直模式轴轨与文字的间距
 
 MUTED = ft.Colors.ON_SURFACE_VARIANT
@@ -114,7 +114,7 @@ class Step(ft.Container):
         simple: 简洁模式 —— 一行序号 + 标题，步骤间用 ``›`` 分隔。
         clickable: 整步可点（触发 :attr:`on_change`）；简洁模式默认开启。
         on_change: 点击回调，参数是被点中的步骤下标。
-        dot_size: 圆点直径，默认 26。
+        dot_size: 圆点直径，默认 28。
     """
 
     steps: list[StepItem | dict[str, Any]] = field(default_factory=list)

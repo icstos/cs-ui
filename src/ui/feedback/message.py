@@ -41,6 +41,7 @@ from ui.core.i18n import t
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
+    ICON_SIZE,
     RADIUS,
     SEMANTIC_TINT,
     SPACE,
@@ -214,11 +215,11 @@ class Message:
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=RADIUS["lg"],
-            padding=ft.Padding.symmetric(horizontal=SPACE["4"] + 2, vertical=8),
+            padding=ft.Padding.symmetric(horizontal=SPACE["4"], vertical=SPACE["2"] + 2),
             shadow=elevation(1),
             content=ft.Row(
                 controls=controls,
-                spacing=SPACE["2"] + 2,
+                spacing=SPACE["2"],
                 tight=False,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 alignment=ft.MainAxisAlignment.CENTER
@@ -231,7 +232,7 @@ class Message:
         if isinstance(self.content, str):
             return ft.Text(
                 self.content,
-                size=FONT_SIZE["body"] + 1,
+                size=FONT_SIZE["body"],
                 color=ft.Colors.ON_SURFACE,
                 text_align=ft.TextAlign.CENTER if self.center else ft.TextAlign.START,
                 expand=True,
@@ -241,9 +242,9 @@ class Message:
     def _close_button(self) -> ft.Control:
         return ft.IconButton(
             icon=ft.Icons.CLOSE_ROUNDED,
-            icon_size=15,
-            width=22,
-            height=22,
+            icon_size=ICON_SIZE["sm"],
+            width=24,
+            height=24,
             padding=0,
             tooltip=t("ui.common.close"),
             style=ft.ButtonStyle(

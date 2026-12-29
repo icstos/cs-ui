@@ -62,9 +62,10 @@ INPUT_RADIUS = RADIUS["md"]
 INPUT_HEIGHT = CONTROL_HEIGHT["md"]
 
 #: 描边 ``ft.TextField`` 在 dense + body(14) 下、垂直内边距为 0 时的实际行盒高度。
-#: Flet 1.2 的客户端**不应用** ``TextField.height``（实测 36 与 48 渲染同高），
+#: Flet 1.2 的客户端**不应用** ``TextField.height``（实测 32 与 48 渲染同高），
 #: 真机截图量得 pad_y=0 → 22.86px、pad_y=10 → 35.43px，斜率恰为 2.0px/px，
 #: 故零内边距截距为 15.43px。保留实测来源，让每一行补高都可复算。
+#: 以 32px 为基线时上下各补 ``(32 - 15.4) / 2 = 8.3px``。
 INPUT_BASE_HEIGHT = 15.4
 
 
@@ -76,7 +77,7 @@ def outline_input_padding_y(height: float = INPUT_HEIGHT) -> float:
     内边距，输入框才能与同档按钮 / 下拉框 / 数字框严格等高，而不是矮一截。
 
     Args:
-        height: 目标总高度（逻辑像素），默认 :data:`INPUT_HEIGHT`（36px）。
+        height: 目标总高度（逻辑像素），默认 :data:`INPUT_HEIGHT`（32px）。
 
     Returns:
         上下各应补的逻辑像素数；目标高度不超过基础行盒时返回 0。

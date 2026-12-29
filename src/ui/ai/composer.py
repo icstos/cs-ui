@@ -37,6 +37,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
+    CONTROL_HEIGHT,
     DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
@@ -97,7 +98,7 @@ def _icon_action(
     on_click: Callable[[], None] | None = None,
     color: ft.ColorValue = _MUTED,
     bgcolor: ft.ColorValue | None = None,
-    box: int = 30,
+    box: int = CONTROL_HEIGHT["md"],
     ink_color: ft.ColorValue | None = None,
     disabled: bool = False,
 ) -> ft.IconButton:
@@ -150,7 +151,7 @@ def _select_chip(
         weight = FONT_WEIGHT["semibold"] if active else FONT_WEIGHT["regular"]
         items.append(
             ft.PopupMenuItem(
-                height=56 if option.detail else 40,
+                height=52 if option.detail else 36,
                 content=ft.Row(
                     spacing=SPACE["2"],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,

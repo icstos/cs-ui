@@ -511,13 +511,13 @@ dense = make_tabs(tab_height=32)
 check("紧凑：栏总高 = 标签高 + 1px 底线", dense._strip_height, 33)
 check("紧凑：箭头 / 新建命中盒跟着收", dense._button_height, 28)
 check("紧凑：关闭盒不超标签高（24 保持）", dense._close_box, 24)
-check("紧凑：分隔线仍居中于 32 高", dense._divider_height, 24)
+check("紧凑：分隔线仍居中于 32 高", dense._divider_height, 20)
 regular = make_tabs()
-check("常规：栏总高 45（44 + 1px 底线）", regular._strip_height, 45)
+check("常规：栏总高 37（36 + 1px 底线）", regular._strip_height, 37)
 check(
     "常规：按钮 / 关闭盒与改前一致",
     (regular._button_height, regular._close_box),
-    (36, 24),
+    (28, 24),
 )
 wide = make_tabs(
     tabs=[TabItem("双名", key="d", width=260), TabItem("甲", key="a")], tab_width=180

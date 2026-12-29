@@ -354,7 +354,8 @@ section("同源引用：控件高度只有一个来源")
 from ui.core import constants, styles  # noqa: E402
 from ui.input import cascader, multi_select, panel_field, select_box  # noqa: E402
 
-check("CONTROL_HEIGHT['md']", tokens.CONTROL_HEIGHT["md"], 36)
+check("CONTROL_HEIGHT 三档", tuple(tokens.CONTROL_HEIGHT.values()), (24, 32, 40))
+check("CONTROL_HEIGHT['md']", tokens.CONTROL_HEIGHT["md"], 32)
 check("constants.DEFAULT_FORM_HEIGHT", constants.DEFAULT_FORM_HEIGHT,
       tokens.CONTROL_HEIGHT["md"])
 check("styles.INPUT_HEIGHT", styles.INPUT_HEIGHT, tokens.CONTROL_HEIGHT["md"])
