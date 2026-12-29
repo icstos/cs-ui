@@ -546,6 +546,51 @@ tonalSpot 会把 `#1F6FEB` 推成 `#465D91`，品牌色被改掉一半彩度。
   首帧以"透明 + 偏移"挂上，隔一帧（16ms）再改终值。见 `feedback/_overlay.py`。""",
     },
     {
+        "topic": "a11y",
+        "title": "键盘与语义契约（Radix 范式 + WCAG 2.2 AA）",
+        "tags": ["键盘", "焦点", "无障碍", "WCAG", "Radix", "契约", "Agent", "语义"],
+        "body": """\
+焦点与键盘不是"每个控件加个 on_key_down"，而是一份**可机检的契约**，唯一事实源在
+`src/ui/core/a11y.py`（纯标准库、不 import flet，Agent 可直接 import 复算）：
+
+    from ui.core.a11y import CONTRACT, WCAG_AA, FOCUS_CONTRACT, KeyBinding, FocusPolicy
+    from ui.core.a11y import normalize_key, roving_next, grid_next, trap_focus
+
+Agent / 开发的查询入口（不用翻源码）：
+
+    python scripts/audit_a11y.py --list                # 47 个交互族契约键
+    python scripts/audit_a11y.py --doc menu            # 单个组件的键位/角色/流程
+    python scripts/audit_a11y.py --check               # 7 条门禁规则
+    python scripts/audit_a11y.py --gaps                # partial 组件已知缺口
+    python scripts/audit_a11y.py --contract-json a11y.json   # 导出完整机器可读契约
+
+契约状态分三档：`native`（Flutter/Flet 原生保证，如 Tabs/TextField）、
+`adapted`（框架已落地语义与键盘适配，如 menu/pagination/calendar_panel）、
+`partial`（已登记、仍有已知缺口，默认审计不失败，但 `--gaps` 会列出来，禁止悄悄漏掉）。
+
+**Flet 1.2.1 的能力边界（先认清再写）**：
+- 没有 `ft.Focus` widget、`ft.Control.focus()` 或 `page` 焦点查询 API；
+  自绘可聚焦节点统一用 `ft.Semantics(label=..., button=True, focusable=...,
+  identifier=..., on_did_gain_accessibility_focus=..., on_did_lose_accessibility_focus=...)`。
+- `ft.KeyboardKey.ARROW_DOWN.value == "Arrow Down"`、`SPACE.value == " "`，
+  所以**别拿 `.value` 当契约 ID**；契约键名一律是 `KeyboardKey` 成员名
+  （`ARROW_DOWN` / `ENTER` / `SPACE` / `ESCAPE` / `shift+TAB`），
+  事件进来先过 `normalize_key(e.key)`。
+- 焦点环只走 `ui.core.tokens.focus_ring()`：实色 `PRIMARY`、2px spread、0 blur、
+  opacity 1.0（8 主色 × 明暗主题实测 PRIMARY/SURFACE ≥5.00:1，满足 WCAG 2.2 AA
+  1.4.11 的 3:1 与 2.4.7 焦点可见）；不要自造半透明光晕。
+
+**运行时原语**（`src/ui/core/focus.py`）：`use_focus_visible()`、
+`focus_indicator()`、`semantic_button()`、`roving_key_handler()`、`trap_key_handler()`。
+以 Radix 为范式：`roving` 组内单 Tab 停靠点 + 方向键/Home/End 走焦并跳过禁用项；
+`trap` 模态内 Tab/Shift+Tab 循环且 Escape 必有退出；浮层默认可 `escape_dismiss=True`
+并在关闭时 `restore_focus` 归还触发者。只有键盘/读屏走焦时亮焦点环，鼠标悬停不误亮。
+
+新增组件时：先在 `a11y.py` 登记契约与 `wcag` 条款，再落地实现，最后补
+`scripts/_a11y_logic.py` 纯逻辑断言并跑 `audit_a11y.py --check`；
+文案要短且走 `ui.core.locales.t()`，避免把可访问标签堆成说明文。""",
+    },
+    {
         "topic": "verify",
         "title": "改完怎么验证（脚本清单）",
         "tags": ["验证", "测试", "探针", "截图", "check_all"],
@@ -555,8 +600,10 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
 左上角、Python 全绿。所以改完按下表跑：
 
     python scripts/check_all.py                 # 唯一入口，分钟级（项数随逻辑测试增长）
-    python scripts/check_all.py --stage fast    # 改样式时够用
+    python scripts/check_all.py --stage fast    # 改样式时够用（含键盘与语义契约审计）
     python scripts/check_all.py --stage visual  # 才开窗口截图
+    python scripts/audit_a11y.py --check        # 键盘与语义契约 7 条门禁
+    python scripts/audit_a11y.py --gaps         # partial 组件已知缺口
     ui-mcp check                                # 索引是否落后源码 / ui / flet 版本
 
 分项（多数是纯逻辑断言，不开窗）：
@@ -569,6 +616,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_table_logic.py              # Table 分页纯函数
     python scripts/_input_logic.py              # Input 补高公式与前后缀内边距
     python scripts/_float_layer_logic.py        # 浮层节点复用 / 焦点保持
+    python scripts/_a11y_logic.py               # 键盘与语义契约 / 导航算法 / 焦点环对比度
     python scripts/_flet_compat_logic.py        # flet 1.2.1 基线行为实测
     python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶

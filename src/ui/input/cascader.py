@@ -671,6 +671,7 @@ class Cascader(PanelField, Label):
             content=panel,
             on_dismiss=self.close,
             hole=self._hole(),
+            escape_dismiss=True,
         )
         return self._with_label(body, vertical=vertical, fill=fill)
 

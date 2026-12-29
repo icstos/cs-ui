@@ -11,7 +11,7 @@
 ===================  ==========================================  ==========
 档位                 内容                                        大致耗时
 ===================  ==========================================  ==========
-``fast``             ruff + 设计令牌一致性审计                    快
+``fast``             ruff + 设计令牌一致性 + 键盘与语义契约审计      快
 ``logic``            全部 ``_*_logic.py`` 纯逻辑测试（无需窗口）     中
 ``docs``             组件文档规格 + 导出注册表                     中
 ``all``（默认）      以上全部                                      中
@@ -92,6 +92,13 @@ def stages() -> list[Stage]:
             key="audit",
             title="令牌一致性审计（10 条规则）",
             argv=(sys.executable, str(SCRIPTS / "audit_consistency.py"), "--check"),
+            tier="fast",
+            timeout=180,
+        ),
+        Stage(
+            key="a11y",
+            title="键盘与语义契约审计（7 条规则）",
+            argv=(sys.executable, str(SCRIPTS / "audit_a11y.py"), "--check"),
             tier="fast",
             timeout=180,
         ),

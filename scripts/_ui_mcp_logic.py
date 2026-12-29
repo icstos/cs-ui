@@ -313,8 +313,13 @@ check_true("1.2.1 条款讲 TextField 高度陷阱", "TextField.height" in guide
 check_true("1.2.1 条款讲 helper/error 不能下发紧约束", "紧高度约束" in guide_121)
 check_true("选择器条款讲浮层节点复用", "carry_identities" in guidelines.get("selectors")["body"])
 verify_body = guidelines.get("verify")["body"]
-for script in ("_input_logic.py", "_float_layer_logic.py", "_flet_compat_logic.py", "_ui_mcp_logic.py"):
+for script in ("_input_logic.py", "_float_layer_logic.py", "_flet_compat_logic.py", "_ui_mcp_logic.py", "_a11y_logic.py"):
     check_true(f"验证清单含 {script}", script in verify_body)
+check_true("验证清单含契约门禁", "audit_a11y.py --check" in verify_body)
+a11y_body = guidelines.get("a11y")["body"]
+check_true("a11y 条款存在", "a11y" in topics)
+for token in ("ui.core.a11y", "audit_a11y.py", "normalize_key", "ft.Semantics", "focus_ring", "--gaps"):
+    check_true(f"a11y 条款含 {token}", token in a11y_body)
 
 print()
 print("=== 索引新鲜度 ===")

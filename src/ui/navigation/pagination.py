@@ -26,6 +26,7 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
@@ -125,6 +126,7 @@ def _hover_handler(
 # ---------------------------------------------------------------------------
 # 渲染片段：格子 / 箭头 / 省略号
 # ---------------------------------------------------------------------------
+@ft.component
 def _page_cell(
     page: int,
     current: bool,
@@ -132,11 +134,18 @@ def _page_cell(
     *,
     hovered: bool,
     on_click: Callable,
+    on_activate: Callable[[], None],
     on_hover: Callable | None,
-) -> ft.Container:
-    """一个页码格子。当前页是实心主色，其余是透明底 + 发丝描边。"""
+) -> ft.Control:
+    """一个页码格子。当前页是实心主色，其余是透明底 + 发丝描边。
+
+    自绘 ``Container`` 不会自动进 Tab 顺序，外层 ``Semantics`` 补上按钮角色、
+    可访问名称与 Enter/Space 激活；焦点环只在键盘走焦时由 ``focus_ring`` 点亮。
+    """
+    focused, on_gain, on_lose = use_focus_visible()
     lit = hovered and not current
-    return ft.Container(
+    label = t("ui.pagination.page", n=page)
+    cell = ft.Container(
         width=width,
         height=BTN,
         border_radius=BTN_RADIUS,
@@ -146,6 +155,7 @@ def _page_cell(
         border=(
             _BORDER_CURRENT if current else (_BORDER_HOVER if lit else _BORDER_IDLE)
         ),
+        shadow=focus_indicator(focused),
         content=ft.Text(
             str(page),
             size=FONT_SIZE["body"],
@@ -155,10 +165,24 @@ def _page_cell(
         data=page,
         on_click=on_click,
         on_hover=on_hover,
-        tooltip=t("ui.pagination.page", n=page),
+        tooltip=label,
+    )
+    return ft.Semantics(
+        content=cell,
+        label=label,
+        identifier=f"pagination.page.{page}",
+        button=True,
+        focusable=True,
+        container=True,
+        selected=current,
+        tooltip=label,
+        on_tap=None if current else (lambda _e: on_activate()),
+        on_did_gain_accessibility_focus=on_gain,
+        on_did_lose_accessibility_focus=on_lose,
     )
 
 
+@ft.component
 def _arrow(
     *,
     icon: str,
@@ -167,26 +191,41 @@ def _arrow(
     disabled: bool,
     hovered: bool,
     on_click: Callable,
+    on_activate: Callable[[], None],
     on_hover: Callable | None,
-) -> ft.Container:
+) -> ft.Control:
     """翻页箭头：无描边，悬停一层浅灰底。禁用时连指针都不响应。"""
+    focused, on_gain, on_lose = use_focus_visible()
     if disabled:
         fg, bg = FG_DISABLED, None
     elif hovered:
         fg, bg = NAV_FG_HOVER, NAV_BG_HOVER
     else:
         fg, bg = NAV_FG, None
-    return ft.Container(
+    cell = ft.Container(
         width=BTN,
         height=BTN,
         border_radius=BTN_RADIUS,
         alignment=ft.Alignment.CENTER,
         bgcolor=bg,
+        shadow=focus_indicator(focused),
         content=ft.Icon(icon, size=ARROW_ICON_SIZE, color=fg),
         data=data,
         tooltip=tooltip,
         on_click=None if disabled else on_click,
         on_hover=on_hover,
+    )
+    return ft.Semantics(
+        content=cell,
+        label=tooltip,
+        identifier=f"pagination.arrow.{data}",
+        button=True,
+        focusable=not disabled,
+        container=True,
+        tooltip=tooltip,
+        on_tap=None if disabled else (lambda _e: on_activate()),
+        on_did_gain_accessibility_focus=on_gain,
+        on_did_lose_accessibility_focus=on_lose,
     )
 
 
@@ -210,7 +249,7 @@ def _pager(
     """首页 … 页码 … 尾页 一排。间距固定 8px，换页时按钮不位移。"""
     click = state.click_update_page
 
-    def arrow(key: str, icon: str, tip: str, data: int, disabled: bool) -> ft.Container:
+    def arrow(key: str, icon: str, tip: str, data: int, disabled: bool) -> ft.Control:
         return _arrow(
             icon=icon,
             tooltip=tip,
@@ -218,6 +257,7 @@ def _pager(
             disabled=disabled,
             hovered=hovered == key,
             on_click=click,
+            on_activate=lambda p=data: state.go_to_page(p),
             on_hover=None if disabled else make_hover(key),
         )
 
@@ -252,6 +292,7 @@ def _pager(
                     _page_width(str(page)),
                     hovered=hovered == key,
                     on_click=click,
+                    on_activate=lambda p=page: state.go_to_page(p),
                     # 当前页本来就没得"再选一次"，不给悬停反馈
                     on_hover=None if page == current else make_hover(key),
                 )
@@ -392,13 +433,16 @@ class PaginationState:
             if self.on_change_page:
                 self.on_change_page(self.current_page)
 
-    def click_update_page(self, e: ft.ControlEvent) -> None:
-        """点击页码或前后页按钮事件"""
-        page = int(e.control.data)
+    def go_to_page(self, page: int) -> None:
+        """翻到指定页（指针点击、Enter 与读屏激活共用同一入口）。"""
         if 1 <= page <= self.sum_page_nums:
             self.current_page = page
             if self.on_change_page:
                 self.on_change_page(self.current_page)
+
+    def click_update_page(self, e: ft.ControlEvent) -> None:
+        """点击页码或前后页按钮事件"""
+        self.go_to_page(int(e.control.data))
 
 
 def get_center_pages(current_page: int, sum_page_nums: int) -> list[int]:

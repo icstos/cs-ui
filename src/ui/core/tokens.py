@@ -640,14 +640,19 @@ def focus_ring(
     color: str | ft.Colors = ft.Colors.PRIMARY,
     *,
     spread: float = 2.0,
-    opacity: float = 0.18,
+    opacity: float = 1.0,
 ) -> ft.BoxShadow:
     """聚焦环：**实心外扩**，不是模糊光晕。
 
     模糊光晕在浅色面板上会糊成一团灰，读起来像脏了；``spread_radius`` 的外扩
     描边与 1px 边框同色系，层次清楚又不喧哗。用 ``Container.shadow`` 承载，
     与 ``focus_border``（BorderSide，键盘走焦）互补：一个画控件外，一个描控件边。
-    暗色底把 ``opacity`` 提到 0.4 左右才看得见。
+
+    **WCAG 2.2 AA（1.4.11 / 2.4.7）**：``opacity`` 默认 1.0（实色主色），
+    ``spread >= 2px``、``blur_radius=0``。八套主色种子在明暗两套色板下，
+    ``PRIMARY`` 与 ``SURFACE`` 的对比度均约 5.0:1（见 ``scripts/_a11y_logic.py``），
+    高于非文本对比 3:1 的底线；18% 透明度的旧值在浅色底上只有约 1.3:1，
+    键盘走焦几乎看不见，故统一收敛到实色。
     """
     return ft.BoxShadow(
         spread_radius=spread,

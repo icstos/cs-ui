@@ -44,6 +44,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.events import truthy
+from ui.core.i18n import t
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, disabled_layer, state_layer
 from ui.input.input import Label
@@ -504,6 +505,7 @@ class NumberInput(Label):
             on_hover=None
             if not enabled
             else lambda e, k=key: self._hover_key(k, truthy(e.data)),
+            tooltip=t("ui.common.increase" if sign > 0 else "ui.common.decrease"),
             content=ft.Icon(
                 icon,
                 size=spec["icon"],
@@ -539,6 +541,7 @@ class NumberInput(Label):
             on_hover=None
             if not enabled
             else lambda e, k=key: self._hover_key(k, truthy(e.data)),
+            tooltip=t("ui.common.increase" if sign > 0 else "ui.common.decrease"),
             content=ft.Icon(
                 icon,
                 size=max(ICON_SIZE["xs"], spec["icon"] - 3),

@@ -59,8 +59,10 @@ from typing import Any
 
 import flet as ft
 
+from ui.core.a11y import normalize_key, roving_next
 from ui.core.doc import Example, Spec, run
 from ui.core.events import truthy
+from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.i18n import t, use_t
 from ui.core.tokens import (
     DURATION,
@@ -468,6 +470,8 @@ class Menu:
         # 下划线开头 => 不参与序列化（像 ``_picked`` / ``_hover`` 一样），
         # 变更后靠 ``_repaint`` 触发重绘。
         self._suppressed: set[str] = set()
+        #: 键盘方向键当前停在的行（空串 = 尚未走焦）。仅作运行期状态，不序列化。
+        self._focused_key: str = ""
 
     def select(self, key: str) -> None:
         """选中某一项（不触发 ``on_select``，供外部同步用）。"""
@@ -593,12 +597,16 @@ class Menu:
     # 事件
     # ------------------------------------------------------------------
     def _click(self, e: ft.ControlEvent) -> None:
-        """整行的点击：叶子选中、父项展开。
+        """整行的点击：把 ``data`` 里的键交给 :func:`_activate`。
 
         ``data`` 里放的是键而不是项本身 —— 控件图里塞自定义对象在 Flet 的
         序列化边界上迟早出事，键是安全的。
         """
-        item = self._item_of(str(e.control.data))
+        self._activate(str(e.control.data))
+
+    def _activate(self, key: str) -> None:
+        """按行键激活：叶子选中、父项展开（指针、Enter 与读屏共用一条路径）。"""
+        item = self._item_of(key)
         if item is None or item.disabled:
             return
         if item.children:
@@ -613,6 +621,42 @@ class Menu:
         self._set_selected(item.key)
         if self.on_select:
             self.on_select(item)
+
+    def _on_key_down(self, e: ft.KeyboardEvent) -> None:
+        """方向键 / Home / End / Enter / Space（契约 ``menu``，WCAG 2.1.1）。
+
+        只在可见行间移动，禁用行自动跳过；焦点环由 ``_row_view`` 根据
+        ``_focused_key`` 点亮，不抢内层输入框的按键。
+        """
+        rows = visible_rows(self.items, self._effective_expanded(), collapsed=self.collapsed)
+        keys = [item.key for item, _ in rows]
+        if not keys:
+            return
+        disabled = {item.key for item, _ in rows if item.disabled}
+        name = normalize_key(getattr(e, "key", e))
+        active = self._focused_key
+        if active not in keys or active in disabled:
+            active = self.selected_key if self.selected_key in keys and self.selected_key not in disabled else ""
+        if not active:
+            active = keys[0]
+        if name in ("ENTER", "SPACE"):
+            self._activate(active)
+            return
+        if name in ("ARROW_RIGHT", "ARROW_LEFT"):
+            # APG：左/右用于展开或收起带子项的父项，不跨列移动
+            item = self._item_of(active)
+            if item is not None and item.children and not item.disabled:
+                if name == "ARROW_RIGHT" and active not in self._effective_expanded():
+                    self.expand(active)
+                elif name == "ARROW_LEFT" and active in self._effective_expanded():
+                    self.toggle(active)
+            return
+        target = roving_next(
+            keys, active, name, orientation="vertical", loop=True, disabled=disabled
+        )
+        if target is not None and target != active:
+            self._focused_key = target
+            self._repaint()
 
     # ------------------------------------------------------------------
     # 渲染
@@ -650,6 +694,7 @@ class Menu:
                     selected=item.key == self.selected_key,
                     in_path=item.key in ancestors,
                     expanded=item.key in expanded,
+                    focused=item.key == self._focused_key,
                     key=item.key,
                 )
             )
@@ -659,19 +704,22 @@ class Menu:
         if self.show_collapse_arrow:
             body.append(self._collapse_arrow())
 
+        column = ft.Column(
+            spacing=ROW_GAP,
+            tight=True,
+            # 折叠态的行是方块，得居中；展开态的行要撑满，靠 ``Text(expand=True)``
+            # 把 ``Row`` 顶到列宽，所以这里给 START 就够。
+            horizontal_alignment=(
+                ft.CrossAxisAlignment.CENTER
+                if self.collapsed
+                else ft.CrossAxisAlignment.START
+            ),
+            controls=body,
+        )
         return ft.Container(
             width=None if self.collapsed else self.width,
-            content=ft.Column(
-                spacing=ROW_GAP,
-                tight=True,
-                # 折叠态的行是方块，得居中；展开态的行要撑满，靠 ``Text(expand=True)``
-                # 把 ``Row`` 顶到列宽，所以这里给 START 就够。
-                horizontal_alignment=(
-                    ft.CrossAxisAlignment.CENTER
-                    if self.collapsed
-                    else ft.CrossAxisAlignment.START
-                ),
-                controls=body,
+            content=ft.KeyboardListener(
+                content=column, on_key_down=self._on_key_down
             ),
         )
 
@@ -1038,6 +1086,7 @@ def _row_view(
     selected: bool,
     in_path: bool,
     expanded: bool,
+    focused: bool = False,
 ) -> ft.Control:
     """菜单行 = 一个独立组件，悬停状态挂在它自己身上。
 
@@ -1059,7 +1108,8 @@ def _row_view(
         if on != hovered:
             set_hovered(on)
 
-    return menu._row(
+    a11y_focused, on_gain, on_lose = use_focus_visible()
+    row = menu._row(
         item,
         depth,
         selected=selected,
@@ -1067,6 +1117,23 @@ def _row_view(
         expanded=expanded,
         hovered=hovered,
         on_hover=on_hover,
+    )
+    # 焦点环只在键盘走焦或方向键选中时出现（focus-visible），鼠标悬停不亮
+    row.shadow = focus_indicator(focused or a11y_focused)
+    hint = item.tooltip or item.text
+    return ft.Semantics(
+        content=row,
+        label=hint,
+        identifier=f"menu.{item.key}",
+        button=True,
+        focusable=not item.disabled,
+        container=True,
+        selected=selected,
+        expanded=expanded if item.children else None,
+        tooltip=hint,
+        on_tap=None if item.disabled else (lambda _e, k=item.key: menu._activate(k)),
+        on_did_gain_accessibility_focus=on_gain,
+        on_did_lose_accessibility_focus=on_lose,
     )
 
 

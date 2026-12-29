@@ -30,6 +30,7 @@ import flet as ft
 from ui.core.constants import DEFAULT_FORM_HEIGHT
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.i18n import t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.styles import outline_input, outline_input_padding_y
 from ui.core.tokens import (
@@ -388,6 +389,11 @@ class Input(Label):
                     else ft.Icons.FOLDER_OPEN_OUTLINED,
                     size=FIELD_ICON_SIZE,
                     color=ft.Colors.PRIMARY if not self.disabled else disabled_layer(),
+                ),
+                tooltip=t(
+                    "ui.common.pick_file"
+                    if self.data_type == "file"
+                    else "ui.common.pick_dir"
                 ),
                 on_click=None
                 if self.disabled

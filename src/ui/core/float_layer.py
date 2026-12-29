@@ -45,6 +45,8 @@ from typing import Any
 
 import flet as ft
 
+from ui.core.a11y import normalize_key
+
 __all__ = ["BARRIER_COLOR", "carry_identities", "overlay_usable", "use_float_layer"]
 
 #: 遮罩颜色：几乎全透明，但足以参与命中测试（拦截"点击外部"）。
@@ -177,9 +179,14 @@ class _FloatLayer:
         self.page = page
         self.node: ft.Control | None = None
         self.sig: tuple | None = None
+        self.restore_focus: Callable[[], None] | None = None
 
-    def remove(self) -> bool:
-        """摘掉浮层节点，返回是否真的摘掉过。"""
+    def remove(self, *, restore: bool = False) -> bool:
+        """摘掉浮层节点，返回是否真的摘掉过。
+
+        ``restore=True`` 时把键盘焦点归还触发者（Radix DismissableLayer /
+        WCAG 2.4.3）；卸载路径传 ``False``，避免在页面已销毁时回调。
+        """
         node = self.node
         self.node = None
         self.sig = None
@@ -192,6 +199,9 @@ class _FloatLayer:
                     break
         except Exception:  # noqa: BLE001 - 页面已销毁等情况
             pass
+        if restore and self.restore_focus is not None:
+            with contextlib.suppress(Exception):  # 触发者可能已卸载
+                self.restore_focus()
         return True
 
     def sync(
@@ -204,15 +214,19 @@ class _FloatLayer:
         content: ft.Control,
         hole: tuple[float, float, float, float] | None,
         on_dismiss: Callable[[], None] | None,
+        restore_focus: Callable[[], None] | None = None,
+        escape_dismiss: bool = False,
     ) -> None:
         """把浮层同步到目标状态；结构不变时复用节点（保住面板内输入框的焦点）。"""
+        self.restore_focus = restore_focus
         if not visible:
-            if self.remove():
+            if self.remove(restore=True):
                 self.page.update()
             return
 
+        wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
         # on_dismiss 通常是 bound method，每次渲染都是新对象，只能记"有没有"。
-        sig = (hole, on_dismiss is not None, top is not None)
+        sig = (hole, on_dismiss is not None, top is not None, escape_dismiss)
         if self.node is not None and self.sig == sig:
             box = self.node.controls[-1]  # 定位容器永远排在遮罩之后，即最后一项
             box.left = left
@@ -223,8 +237,8 @@ class _FloatLayer:
             # 漏了这一步，page.update()（非冻结 diff）会把整棵 content 当增删
             # 处理、remount 掉面板里的 TextField —— 焦点丢失。
             if isinstance(box.content, ft.Control):
-                carry_identities(box.content, content)
-            box.content = content
+                carry_identities(box.content, wrapped)
+            box.content = wrapped
             self.page.update()
             # 复用分支：新子树沿用旧 _i 走非冻结 diff，不会被当成「新增」重新挂载；
             # 必须显式补回父子链与 session 索引，否则浮层内控件点击会被事件护栏丢弃。
@@ -234,7 +248,7 @@ class _FloatLayer:
                 if session is not None
                 else None
             )
-            bind_subtree_controls(content, box, index)
+            bind_subtree_controls(wrapped, box, index)
             return
 
         # 结构变了（首次挂载、遮罩孔洞、锚定方式）只能整块重建。
@@ -249,7 +263,7 @@ class _FloatLayer:
             clip_behavior=ft.ClipBehavior.NONE,
             controls=[
                 *barrier,
-                ft.Container(left=left, content=content, **anchor),
+                ft.Container(left=left, content=wrapped, **anchor),
             ],
         )
         self.node, self.sig = node, sig
@@ -274,6 +288,8 @@ def use_float_layer(
     bottom: float | None = None,
     on_dismiss: Callable[[], None] | None = None,
     hole: tuple[float, float, float, float] | None = None,
+    restore_focus: Callable[[], None] | None = None,
+    escape_dismiss: bool = False,
 ) -> None:
     """把 ``content`` 挂到页面浮层，并带一层全屏透明遮罩。
 
@@ -293,6 +309,12 @@ def use_float_layer(
         hole: 可选，遮罩上挖出的孔洞 ``(x, y, w, h)``。用来放行锚点控件自身
             （比如输入框）——否则遮罩会盖住它，它上面的按钮（Chip 的 ``×``）
             就永远点不到，点击只会变成"点外部关闭"。
+        restore_focus: 浮层收起时把焦点归还给触发者的回调（如 ``anchor.focus``）。
+            对应 Radix DismissableLayer 与 WCAG 2.4.3 的焦点顺序要求；为 ``None``
+            时不主动抢焦点，保持原有行为。
+        escape_dismiss: 为 ``True`` 时给面板包一层 ``KeyboardListener``，按 Escape
+            触发 ``on_dismiss``（WCAG 2.1.2）。默认 ``False`` 保持原控件树形状，
+            避免影响面板内输入框的焦点迁移路径。
 
     .. note::
         本函数每次组件重渲染都会执行，但只在首次挂载或遮罩 / 锚定结构变化时
@@ -314,6 +336,8 @@ def use_float_layer(
             content=content,
             hole=hole,
             on_dismiss=on_dismiss,
+            restore_focus=restore_focus,
+            escape_dismiss=escape_dismiss,
         )
 
     def drop() -> None:
@@ -321,6 +345,26 @@ def use_float_layer(
 
     ft.on_updated(sync)
     ft.on_unmounted(drop)
+
+
+def _wrap_dismissable(
+    content: ft.Control,
+    on_dismiss: Callable[[], None] | None,
+    escape_dismiss: bool = False,
+) -> ft.Control:
+    """给可关闭浮层补一条 Escape 退路（WCAG 2.1.2 无键盘陷阱）。
+
+    只在 ``on_dismiss`` 且 ``escape_dismiss`` 同时为真时包一层 ``KeyboardListener``；
+    ``autofocus=False``，不抢面板内输入框的焦点，也不拦截其它按键。
+    """
+    if on_dismiss is None or not escape_dismiss:
+        return content
+
+    def on_key_down(e: ft.KeyboardEvent) -> None:
+        if normalize_key(getattr(e, "key", e)) == "ESCAPE":
+            on_dismiss()
+
+    return ft.KeyboardListener(content=content, on_key_down=on_key_down)
 
 
 def _barrier_blocks(

@@ -547,6 +547,7 @@ class Calendar:
                 on_hover=(
                     None if not enabled else (lambda e, d=day: self._hover_cell(d, e))
                 ),
+                tooltip=format_date(day, long=True) if enabled else None,
                 content=pill,
             )
 
@@ -561,6 +562,7 @@ class Calendar:
             padding=_DAY_CELL_PAD,
             on_click=None if not enabled else (lambda _e, d=day: self.select(d)),
             on_hover=None if not enabled else (lambda e, d=day: self._hover_cell(d, e)),
+            tooltip=format_date(day, long=True) if enabled else None,
             content=ft.Column(
                 spacing=0,
                 tight=True,
@@ -619,6 +621,7 @@ class Calendar:
             height=self.cell_height + SPACE["3"],
             on_click=lambda _e, m=month: self._pick_month(year, m),
             on_hover=lambda e, k=key: self._hover_unit(k, e.data),
+            tooltip=calendar_title(year, month),
             content=ft.Row(
                 alignment=ft.MainAxisAlignment.CENTER,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

@@ -252,6 +252,17 @@ class Button(ft.Button):
                 ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
             }
 
+        # WCAG 2.2 AA 1.4.11 / 2.4.7：所有按钮键盘聚焦时统一 2px 描边。
+        # 实心按钮用「实底上的前景色」描边（与实底 ≥4.5:1），其余用主色描边
+        # （与表面 ≥5:1）；只写 FOCUSED 一态，不覆盖调用方给出的其它状态。
+        focus_side = ft.BorderSide(
+            2, self._style.on if self.variant == ButtonVariant.SOLID else ft.Colors.PRIMARY
+        )
+        if self.style.side is None:
+            self.style.side = {ft.ControlState.FOCUSED: focus_side}
+        elif isinstance(self.style.side, dict):
+            self.style.side.setdefault(ft.ControlState.FOCUSED, focus_side)
+
         if self.style.shape is None:
             if self.shape == ButtonShape.RECTANGLE:
                 self.style.shape = ft.ContinuousRectangleBorder()

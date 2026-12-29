@@ -976,6 +976,7 @@ class AdvancedTabs:
             top=menu_top,
             content=menu_content,
             on_dismiss=self._close_menu,
+            escape_dismiss=True,
         )
         if self.content_height is None:
             # 仅标签栏模式：不画内容区，也不套内容卡片的圆角外框 —— 内容归调用方。

@@ -300,6 +300,7 @@ class MultiSelect(Label):
             hole=None
             if self._anchor is None
             else (self._anchor[0], self._anchor[1], self._field_w, self._field_h),
+            escape_dismiss=True,
         )
 
         if floating:

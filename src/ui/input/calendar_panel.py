@@ -38,8 +38,10 @@ from typing import NamedTuple
 
 import flet as ft
 
+from ui.core.a11y import grid_next, normalize_key
 from ui.core.events import truthy
-from ui.core.format import calendar_title, first_weekday, month_cell, weekday_names
+from ui.core.focus import focus_indicator
+from ui.core.format import calendar_title, first_weekday, format_date, month_cell, weekday_names
 from ui.core.i18n import t
 from ui.core.tokens import accent_soft
 
@@ -375,6 +377,7 @@ class CalendarPanel(PanelField):
             bgcolor=HOVER_BG if self._hover == key else None,  # type: ignore[attr-defined]
             on_click=lambda _e: self._cal_zoom_out(),
             on_hover=lambda e, k=key: self._hover_key(k, truthy(e.data)),
+            tooltip=text,
             content=row,
         )
 
@@ -483,9 +486,12 @@ class CalendarPanel(PanelField):
                     ],
                 )
             )
-        return ft.Container(
-            height=CELL_H * GRID_ROWS,
-            content=ft.Column(spacing=0, controls=rows),
+        return ft.KeyboardListener(
+            content=ft.Container(
+                height=CELL_H * GRID_ROWS,
+                content=ft.Column(spacing=0, controls=rows),
+            ),
+            on_key_down=self._cal_on_key_down,
         )
 
     def _cal_day_cell(self, day: datetime.date, col: int = 0) -> ft.Control:
@@ -532,16 +538,76 @@ class CalendarPanel(PanelField):
                 content=text,
             )
 
-        return ft.Container(
+        focused = enabled and getattr(self, "_cal_focus", None) == day
+        label = format_date(day, long=True)
+        cell = ft.Container(
             width=CELL_W,
             height=CELL_H,
             alignment=ft.Alignment.CENTER,
             border_radius=self._band_radius(mark, col),
             bgcolor=BAND_BG if mark.band else None,
+            shadow=focus_indicator(focused),
+            tooltip=label,
             on_click=None if not enabled else (lambda _e, d=day: self._cal_pick(d)),
             on_hover=None if not enabled else (lambda e, d=day: self._cal_hover(d, e)),
             content=content,
         )
+        return ft.Semantics(
+            content=cell,
+            label=label,
+            identifier=f"calendar.day.{day.isoformat()}",
+            button=True,
+            focusable=enabled,
+            container=True,
+            selected=mark.selected,
+            tooltip=label,
+            on_tap=None if not enabled else (lambda _e, d=day: self._cal_pick(d)),
+        )
+
+    def _cal_on_key_down(self, e: ft.KeyboardEvent) -> None:
+        """日网格方向键 / Home / End / PageUp / PageDown / Enter（契约 ``calendar_panel``）。
+
+        6×7 网格按 APG date grid 走焦：跳过越界禁用格，首尾回绕；``PageUp`` /
+        ``PageDown`` 翻月；``Enter`` / ``Space`` 选中当前格。焦点环由
+        ``_cal_focus`` 驱动（仅键盘触发，鼠标悬停不亮）。
+        """
+        name = normalize_key(getattr(e, "key", e))
+        if name in ("PAGE_UP", "PAGE_DOWN"):
+            year, month = self._cal_views()[0]
+            delta = -1 if name == "PAGE_UP" else 1
+            total = year * 12 + (month - 1) + delta
+            self._cal_month_clicked(total // 12, total % 12 + 1, 0)
+            return
+        if self._mode == "year":  # type: ignore[attr-defined]
+            return
+        start = self._cal_grid_start(0)
+        days = [start + datetime.timedelta(days=i) for i in range(GRID_ROWS * GRID_COLS)]
+        disabled = {
+            divmod(i, GRID_COLS)
+            for i, d in enumerate(days)
+            if not self._cal_day_enabled(d)
+        }
+        focused = getattr(self, "_cal_focus", None)
+        if focused not in days or not self._cal_day_enabled(focused):
+            value = getattr(self, "value", None)
+            focused = value if value in days and self._cal_day_enabled(value) else next(
+                (d for d in days if self._cal_day_enabled(d)), None
+            )
+        if focused is None:
+            return
+        if name in ("ENTER", "SPACE"):
+            self._cal_pick(focused)
+            return
+        row, col = divmod(days.index(focused), GRID_COLS)
+        target = grid_next(
+            GRID_ROWS, GRID_COLS, row, col, name, loop=True, disabled=disabled
+        )
+        if target is None:
+            return
+        new_day = days[target[0] * GRID_COLS + target[1]]
+        if new_day != focused:
+            self._cal_focus = new_day
+            self.notify()
 
     @staticmethod
     def _band_radius(
@@ -661,6 +727,7 @@ class CalendarPanel(PanelField):
             expand=True,
             on_click=None if not enabled else on_click,
             on_hover=None if not enabled else on_hover,
+            tooltip=text if enabled else None,
             content=ft.Row(
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,

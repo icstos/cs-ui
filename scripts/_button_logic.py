@@ -173,7 +173,11 @@ check(
 check(
     "轻底文字使用语义色", soft.style.color[ft.ControlState.DEFAULT], success_look.text
 )
-check("轻底默认无边框", soft.style.side, None)
+check(
+    "轻底默认无边框",
+    (soft.style.side or {}).get(ft.ControlState.DEFAULT),
+    None,
+)
 check(
     "轻底悬停使用语义色状态层",
     soft.style.overlay_color[ft.ControlState.HOVERED],
@@ -209,7 +213,11 @@ check(
     primary_look.text,
 )
 check("彩色文字款无填充", colored_text.style.bgcolor, None)
-check("彩色文字款无边框", colored_text.style.side, None)
+check(
+    "彩色文字款默认无边框",
+    (colored_text.style.side or {}).get(ft.ControlState.DEFAULT),
+    None,
+)
 check(
     "默认文字款使用表面前景",
     Button("了解更多").style.color[ft.ControlState.DEFAULT],
@@ -377,7 +385,11 @@ check(
     ft.BorderSide(1, plain._style.text),
 )
 check("文字按钮没有填充", text.style.bgcolor, None)
-check("文字按钮没有可见边框", text.style.side, None)
+check(
+    "文字按钮默认没有可见边框",
+    (text.style.side or {}).get(ft.ControlState.DEFAULT),
+    None,
+)
 check(
     "禁用容器使用统一 12% 灰",
     primary.style.bgcolor[ft.ControlState.DISABLED],
@@ -436,6 +448,31 @@ check(
     disabled_layer("container"),
 )
 check("调用方 overlay 不被覆盖", overridden.style.overlay_color, ft.Colors.RED)
+
+print()
+print("=== 焦点可见（WCAG 2.2 AA 1.4.11 / 2.4.7）===")
+for label, button in (
+    ("实心", primary),
+    ("描边", plain),
+    ("文字", text),
+    ("轻底", soft),
+    ("彩色文字", colored_text),
+):
+    focused = button.style.side[ft.ControlState.FOCUSED]
+    check(f"{label}按钮焦点环宽度 2px", focused.width, 2)
+    check(
+        f"{label}按钮焦点环与相邻色 ≥3:1",
+        focused.color,
+        button._style.on if label == "实心" else ft.Colors.PRIMARY,
+    )
+custom_focus = Button(
+    "保存", style=ft.ButtonStyle(side={ft.ControlState.FOCUSED: ft.BorderSide(3, ft.Colors.RED)})
+)
+check(
+    "调用方自定义 FOCUSED 边框不被覆盖",
+    custom_focus.style.side[ft.ControlState.FOCUSED],
+    ft.BorderSide(3, ft.Colors.RED),
+)
 
 print()
 print("==============================================")

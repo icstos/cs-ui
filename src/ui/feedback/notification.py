@@ -232,7 +232,12 @@ class Notification:
                     content=self._body_text(),
                 )
             )
-        return ft.Container(
+        label = (
+            self.title
+            if isinstance(self.title, str) and self.title
+            else (self.content if isinstance(self.content, str) else "通知")
+        )
+        card = ft.Container(
             width=self.width,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
@@ -242,7 +247,21 @@ class Notification:
             ),
             shadow=elevation(2),
             on_click=self._clicked if self.on_click is not None else None,
+            tooltip=label if self.on_click is not None else None,
             content=ft.Column(controls=blocks, spacing=SPACE["1"], tight=True),
+        )
+        if self.on_click is None:
+            return card
+        # 可点通知卡补语义按钮：读屏可报出名称并支持键盘激活（4.1.2 / 2.1.1）。
+        return ft.Semantics(
+            content=card,
+            label=label,
+            identifier="notification.card",
+            button=True,
+            focusable=True,
+            container=True,
+            tooltip=label,
+            on_tap=self._clicked,
         )
 
     def _clicked(self, _e: ft.Event[ft.Container]) -> None:
