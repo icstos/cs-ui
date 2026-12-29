@@ -102,6 +102,40 @@ def carry_identities(old: object, new: object) -> None:
             carry_identities(ov, nv)
 
 
+def _unfreeze_tree(value: object, seen: set[int] | None = None) -> None:
+    """剥掉冻结 diff 给新浮层内容打上的 ``_frozen`` 标记。
+
+    ``session.patch_control(..., frozen=True)`` 在登记新增控件时会把整棵新树
+    标成 frozen（见 flet ``DiffBuilder._dataclass_added``），之后组件想原地
+    改某几个控件的属性（时间轮盘行文字 / 悬停底色）就会被 ``Prop.__set__``
+    拒绝。浮层面板本来就是服务端自己维护的可变控件树，这里在增量补丁发出后
+    恢复可写状态。
+    """
+    if isinstance(value, ft.Control):
+        if seen is None:
+            seen = set()
+        if id(value) in seen:
+            return
+        seen.add(id(value))
+        if hasattr(value, "_frozen"):
+            with contextlib.suppress(AttributeError):
+                delattr(value, "_frozen")
+        for item in getattr(value, "_values", {}).values():
+            _unfreeze_tree(item, seen)
+        for name in getattr(type(value), "_structural_fields", ()):
+            if name.startswith("_"):
+                continue
+            child = getattr(value, name, None)
+            if isinstance(child, (ft.Control, list, tuple, dict)):
+                _unfreeze_tree(child, seen)
+    elif isinstance(value, dict):
+        for item in value.values():
+            _unfreeze_tree(item, seen)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _unfreeze_tree(item, seen)
+
+
 def bind_subtree_controls(
     value: object,
     parent: ft.Control | None,
@@ -179,6 +213,7 @@ class _FloatLayer:
         self.page = page
         self.node: ft.Control | None = None
         self.sig: tuple | None = None
+        self.content: ft.Control | None = None
         self.restore_focus: Callable[[], None] | None = None
 
     def remove(self, *, restore: bool = False) -> bool:
@@ -190,6 +225,7 @@ class _FloatLayer:
         node = self.node
         self.node = None
         self.sig = None
+        self.content = None
         if node is None:
             return False
         try:
@@ -224,11 +260,59 @@ class _FloatLayer:
                 self.page.update()
             return
 
-        wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
         # on_dismiss 通常是 bound method，每次渲染都是新对象，只能记"有没有"。
         sig = (hole, on_dismiss is not None, top is not None, escape_dismiss)
         if self.node is not None and self.sig == sig:
             box = self.node.controls[-1]  # 定位容器永远排在遮罩之后，即最后一项
+            if (
+                content is self.content
+                and box.left == left
+                and box.top == top
+                and box.bottom == bottom
+            ):
+                # 内容与定位都没变（例如时间轮盘已在原地更新过）：整帧零成本跳过，
+                # 不做 carry / diff / page.update。
+                return
+            session = getattr(self.page, "session", None)
+            if hasattr(session, "patch_control"):
+                # 增量路径：直接对 box 做一次冻结 diff，只发变化字段。
+                # 旧做法是「换掉 box.content + page.update()」：非冻结 diff 会把
+                # 整棵新 content 判成 replace，每次交互都把 200+ 控件重新序列化。
+                same_content = content is self.content
+                if same_content:
+                    prev = {"left": box.left, "top": box.top, "bottom": box.bottom}
+                    curr = {"left": left, "top": top, "bottom": bottom}
+                else:
+                    wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
+                    prev = {
+                        "content": box.content,
+                        "left": box.left,
+                        "top": box.top,
+                        "bottom": box.bottom,
+                    }
+                    curr = {
+                        "content": wrapped,
+                        "left": left,
+                        "top": top,
+                        "bottom": bottom,
+                    }
+                    box.content = wrapped
+                session.patch_control(
+                    prev_control=prev,
+                    control=curr,
+                    parent=box,
+                    path=[],
+                    frozen=True,
+                )
+                if not same_content:
+                    _unfreeze_tree(wrapped)
+                box.left = left
+                box.top = top
+                box.bottom = bottom
+                self.content = content
+                return
+
+            wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
             box.left = left
             if top is not None:
                 box.top, box.bottom = top, None
@@ -242,17 +326,18 @@ class _FloatLayer:
             self.page.update()
             # 复用分支：新子树沿用旧 _i 走非冻结 diff，不会被当成「新增」重新挂载；
             # 必须显式补回父子链与 session 索引，否则浮层内控件点击会被事件护栏丢弃。
-            session = getattr(self.page, "session", None)
             index = (
                 getattr(session, "_Session__index", None)
                 if session is not None
                 else None
             )
             bind_subtree_controls(wrapped, box, index)
+            self.content = content
             return
 
         # 结构变了（首次挂载、遮罩孔洞、锚定方式）只能整块重建。
         self.remove()
+        wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
         barrier = _barrier_blocks(hole, on_dismiss) if on_dismiss is not None else []
         anchor = {"top": top} if top is not None else {"bottom": bottom}
         node = ft.Stack(
@@ -266,7 +351,7 @@ class _FloatLayer:
                 ft.Container(left=left, content=wrapped, **anchor),
             ],
         )
-        self.node, self.sig = node, sig
+        self.node, self.sig, self.content = node, sig, content
         self.page.overlay.append(node)
         self.page.update()
 

@@ -104,6 +104,15 @@ check("overlay 里仍只有一个节点", len(page.overlay), 1)
 check("内容换成最后一帧", box.content is last, True)
 check("node 就是 overlay 里那一个", page.overlay[0] is node, True)
 
+# 同一 content 对象 + 同一定位：整帧跳过（时间轮盘原地改字后的重渲染走这条）
+_updates_before = page.updates
+layer.sync(
+    visible=True, left=10, top=100, bottom=None,
+    content=last, hole=None, on_dismiss=dismiss,
+)
+check("同内容同定位的重渲染不触发 update", page.updates, _updates_before)
+check("同内容同定位仍复用节点", layer.node is node, True)
+
 # 定位数值变化不该触发重建
 layer.sync(
     visible=True, left=25, top=140, bottom=None,
@@ -339,6 +348,88 @@ check(
     and second_rows[0]._parent() is second_panel.content,
     True,
 )
+
+
+# ---------------------------------------------------------------------------
+section("真实 Session：浮层内容改走增量 diff，不再整页 update")
+
+
+class PatchSession:
+    """带 ``patch_control`` 的 session 桩：真实页面走这条增量路径。"""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+        self._Session__index: weakref.WeakValueDictionary[int, ft.Control] = (
+            weakref.WeakValueDictionary()
+        )
+
+    @staticmethod
+    def _freeze(value: object) -> None:
+        """模拟 flet：冻结 diff 登记新增控件时会给整棵新树打 ``_frozen``。"""
+        if isinstance(value, ft.Control):
+            if not hasattr(value, "_frozen"):
+                object.__setattr__(value, "_frozen", True)
+            for item in getattr(value, "_values", {}).values():
+                PatchSession._freeze(item)
+            for name in getattr(type(value), "_structural_fields", ()):
+                if not name.startswith("_"):
+                    child = getattr(value, name, None)
+                    if isinstance(child, (ft.Control, list, tuple, dict)):
+                        PatchSession._freeze(child)
+        elif isinstance(value, dict):
+            for item in value.values():
+                PatchSession._freeze(item)
+        elif isinstance(value, (list, tuple)):
+            for item in value:
+                PatchSession._freeze(item)
+
+    def patch_control(self, **kwargs) -> None:
+        self.calls.append(kwargs)
+        if kwargs.get("frozen"):
+            self._freeze(kwargs["control"].get("content"))
+
+
+class DeltaPage(FakePage):
+    def __init__(self) -> None:
+        super().__init__()
+        self.session = PatchSession()
+
+
+dpage = DeltaPage()
+dlayer = _FloatLayer(dpage)
+dc1 = pane("A")
+dlayer.sync(
+    visible=True, left=10, top=10, bottom=None,
+    content=dc1, hole=None, on_dismiss=dismiss,
+)
+_box = dlayer.node.controls[-1]  # type: ignore[union-attr]
+_initial_calls = len(dpage.session.calls)
+_updates_before = dpage.updates
+
+dc2 = pane("B")
+dlayer.sync(
+    visible=True, left=10, top=10, bottom=None,
+    content=dc2, hole=None, on_dismiss=dismiss,
+)
+check("内容变化走 session.patch_control 增量 diff", len(dpage.session.calls), _initial_calls + 1)
+_call = dpage.session.calls[-1]
+check("增量 diff 的 parent 是定位容器", _call["parent"] is _box, True)
+check("增量 diff 用 frozen 比较", _call["frozen"], True)
+check("增量 diff 后 box.content 换成新树", _box.content is dc2, True)
+check("增量 diff 后不再调用整页 page.update()", dpage.updates, _updates_before)
+
+# 冻结 diff 会把新增控件标 _frozen；浮层必须剥掉它，否则时间轮盘原地改属性会报错
+check("增量 diff 后内容根控件恢复可写", hasattr(dc2, "_frozen"), False)
+_child = dc2.content  # type: ignore[union-attr]
+check("增量 diff 后子控件恢复可写", hasattr(_child, "_frozen"), False)
+
+_updates_before = dpage.updates
+dlayer.sync(
+    visible=True, left=10, top=10, bottom=None,
+    content=dc2, hole=None, on_dismiss=dismiss,
+)
+check("同内容二次 sync 连 patch_control 都不调", len(dpage.session.calls), _initial_calls + 1)
+check("同内容二次 sync 不触发 page.update", dpage.updates, _updates_before)
 
 
 # ---------------------------------------------------------------------------

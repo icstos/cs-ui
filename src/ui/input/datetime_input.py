@@ -48,6 +48,7 @@ from __future__ import annotations
 import datetime
 import re
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 
 import flet as ft
@@ -56,7 +57,7 @@ from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.format import format_datetime
-from ui.core.i18n import t, use_t
+from ui.core.i18n import current_locale, t, use_t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.input.calendar_panel import (
@@ -78,6 +79,8 @@ from ui.input.panel_field import (
     FIELD_WIDTH,
     HOVER_BG,
     LABEL_SIZE,
+    NAV_RADIUS,
+    NAV_SIZE,
     PANEL_GAP,
     PANEL_PAD,
     TEXT_SIZE,
@@ -111,6 +114,10 @@ WHEEL_FADE = (1.0, 0.62, 0.40, 0.24)
 #: （``ui.datetime.hour`` / ``minute`` / ``second``）。
 TIME_KINDS = ("hour", "minute", "second")
 TIME_STEPS = {"hour": "hour_step", "minute": "minute_step", "second": "second_step"}
+
+#: 时间轮盘内部交互状态（悬停 / 滚轮 / 箭头）的键前缀。与 _hover 共用命名空间，
+#: 但面板缓存签名会忽略这一族键 —— 它们由控制原地换色处理，不触发整块重绘。
+_TIME_HOVER_PREFIX = "time:"
 
 #: 时间部分的常见写法（``09:30`` / ``9时30分`` / ``0930`` / ``093000``）。
 _TIME_TOKEN = re.compile(
@@ -273,6 +280,12 @@ class DateTimeInput(CalendarPanel, Label):
         self._views: list[tuple[int, int]] = [(self.value.year, self.value.month)]
         self._mode: str = "day"  # "day" = 月历， "month" = 年月网格
         self._compact = False  # 最近一次渲染的窗口档（决定时间轮盘是否放到月历下方）
+        # ---- 高性能渲染运行期状态（下划线开头 => 不参与 observable 通知） ----
+        self._page: ft.Page | None = None  # 最近一次渲染所在页面（原地推送用）
+        self._time_views: dict[str, list[tuple[ft.Container, ft.Text]]] | None = None
+        self._panel_cache: ft.Control | None = None  # 缓存的面板控件树
+        self._panel_sig: tuple | None = None  # 面板结构签名（不含时间数值）
+        self._time_stamp: tuple | None = None  # 缓存面板当前绘出的时间值
 
     # ------------------------------------------------------------------
     # 公开操作
@@ -296,6 +309,10 @@ class DateTimeInput(CalendarPanel, Label):
         self._hover = None
         self._text = None
         self._invalid = False
+        self._panel_cache = None
+        self._panel_sig = None
+        self._time_stamp = None
+        self._time_views = None
         self.notify()  # type: ignore[attr-defined]
 
     def toggle_open(self) -> None:
@@ -336,8 +353,14 @@ class DateTimeInput(CalendarPanel, Label):
             for k, v in (("hour", hour), ("minute", minute), ("second", second))
             if v is not None
         }
-        if changes:
-            self._assign(base.replace(**changes))
+        if not changes:
+            return
+        candidate = self._clamp(self._normalize(base.replace(**changes)))
+        if candidate == self.value and self._text is None and not self._invalid:
+            return
+        self._assign(base.replace(**changes))
+        # 时间轮盘已在手边：原地更新可见行并即时推送，不等组件重渲染。
+        self._sync_time_views(tuple(changes))
 
     # ------------------------------------------------------------------
     # 只读属性
@@ -453,6 +476,16 @@ class DateTimeInput(CalendarPanel, Label):
         idx = (values.index(self._time_current(kind)) + delta) % len(values)
         self.set_time(**{kind: values[idx]})
 
+    def _pick_time_offset(self, kind: str, offset: int) -> None:
+        """点轮盘里某一可见行：按它相对选中行的偏移取当前值（环状）。
+
+        行控件绑定的是**偏移**而不是某一刻的值 —— 盘面转动后同一行换了值，
+        点击仍落在它此刻显示的那个值上，闭包无需重建。
+        """
+        values = self._time_values(kind)
+        idx = values.index(self._time_current(kind))
+        self.set_time(**{kind: values[(idx + offset) % len(values)]})
+
     def _on_time_wheel(self, kind: str, e: ft.ScrollEvent) -> None:
         """列上滚轮 = 步进一格（向下滚 = 值变大，与"向下翻列表"一致）。"""
         delta = getattr(e, "scroll_delta", None)
@@ -472,6 +505,89 @@ class DateTimeInput(CalendarPanel, Label):
         return [
             (off, values[(idx + off) % len(values)]) for off in range(-half, half + 1)
         ]
+
+    def _time_stamp_value(self) -> tuple[int, ...]:
+        """当前时间轮盘显示的时间值（忽略日期，用于判断缓存盘面是否过期）。"""
+        return tuple(self._time_current(k) for k in self._kinds)
+
+    def _push_update(self, *controls: ft.Control) -> None:
+        """把已经原地改过的少量控件直接推给客户端（不发整棵树的 diff）。"""
+        page = self._page
+        if page is None:
+            return
+        with suppress(Exception):  # 页面已关闭 / 控件已卸载时不值得把 UI 弄崩
+            page.update(*controls)
+
+    def _sync_time_views(self, kinds: tuple[str, ...] | None = None) -> None:
+        """把已挂载的时间轮盘行文字对齐到当前值，并即时推送（逐行原位改字）。
+
+        只改文字控件的一个 ``value`` 字段（7 个/列），不重建面板、不触发浮层
+        重排 —— 这是「上一格 / 下一格」做到即点即响应的关键路径。
+        """
+        views = self._time_views
+        if not views:
+            return
+        changed: list[ft.Control] = []
+        for kind, rows in views.items():
+            if kinds is not None and kind not in kinds:
+                continue
+            for (_row, text), (_, value) in zip(rows, self._time_window(kind)):
+                label = f"{value:02d}"
+                if text.value != label:
+                    text.value = label
+                    changed.append(text)
+        self._time_stamp = self._time_stamp_value()
+        if changed:
+            self._push_update(*changed)
+
+    @staticmethod
+    def _time_row_style(offset: int, hovered: bool) -> tuple[ft.ColorValue | None, ft.ColorValue]:
+        """一行轮盘的（底色, 字色）：选中行固定实心，其余按纵深渐淡。"""
+        if offset == 0:
+            return SELECTED_BG, ft.Colors.ON_PRIMARY
+        if hovered:
+            return HOVER_BG, ft.Colors.ON_SURFACE
+        fade = WHEEL_FADE[min(abs(offset), len(WHEEL_FADE) - 1)]
+        return None, ft.Colors.with_opacity(fade, ft.Colors.ON_SURFACE)
+
+    def _on_time_row_hover(
+        self,
+        kind: str,
+        offset: int,
+        row: ft.Container,
+        text: ft.Text,
+        hovering: bool,
+    ) -> None:
+        """轮盘行悬停：只原地换这一行的底色 / 字色，不 notify、不重绘面板。"""
+        key = f"{_TIME_HOVER_PREFIX}{kind}:o{offset}"
+        if hovering:
+            self._hover = key
+        elif self._hover == key:
+            self._hover = None
+        hovered = self._hover == key
+        bgcolor, color = self._time_row_style(offset, hovered)
+        changed: list[ft.Control] = []
+        if row.bgcolor != bgcolor:
+            row.bgcolor = bgcolor
+            changed.append(row)
+        if text.color != color:
+            text.color = color
+            changed.append(text)
+        if changed:
+            self._push_update(*changed)
+
+    def _on_time_arrow_hover(
+        self, key: str, button: ft.Container, hovering: bool
+    ) -> None:
+        """▲ / ▼ 悬停：只改按钮底色，不 notify、不重绘面板。"""
+        if hovering:
+            self._hover = key
+        elif self._hover == key:
+            self._hover = None
+        bgcolor = HOVER_BG if self._hover == key else None
+        if button.bgcolor != bgcolor:
+            button.bgcolor = bgcolor
+            self._push_update(button)
 
     def _time_column(self, kind: str) -> ft.Control:
         """一列时间轮盘：列头 + ▲ + :data:`TIME_ROWS` 行 + ▼。"""
@@ -507,46 +623,61 @@ class DateTimeInput(CalendarPanel, Label):
         )
 
     def _time_row(self, kind: str, value: int, offset: int) -> ft.Control:
-        """轮盘里的一行。``offset == 0`` 是选中项（居中、填色）。"""
+        """轮盘里的一行。``offset == 0`` 是选中项（居中、填色）。
+
+        行与值解耦：点击 / 悬停都按 ``offset`` 定位，盘面转动时只需改文字控件
+        的 ``value``（见 :meth:`_sync_time_views`），控件与闭包原地复用。
+        """
         selected = offset == 0
-        key = f"t{kind}:{value}"
-        fade = WHEEL_FADE[min(abs(offset), len(WHEEL_FADE) - 1)]
+        key = f"{_TIME_HOVER_PREFIX}{kind}:o{offset}"
+        bgcolor, color = self._time_row_style(offset, self._hover == key)
 
-        bgcolor: ft.ColorValue | None
-        color: ft.ColorValue
-        if selected:
-            bgcolor, color = SELECTED_BG, ft.Colors.ON_PRIMARY
-        elif self._hover == key:
-            bgcolor, color = HOVER_BG, ft.Colors.ON_SURFACE
-        else:
-            bgcolor, color = None, ft.Colors.with_opacity(fade, ft.Colors.ON_SURFACE)
-
-        return ft.Container(
+        text = ft.Text(
+            f"{value:02d}",
+            size=TEXT_SIZE,
+            color=color,
+            weight=ft.FontWeight.W_600 if selected else ft.FontWeight.NORMAL,
+        )
+        row = ft.Container(
             height=TIME_ROW_H,
             alignment=ft.Alignment.CENTER,
             border_radius=ft.BorderRadius.all(CELL_RADIUS),
             bgcolor=bgcolor,
-            on_click=lambda _e, k=kind, v=value: self.set_time(**{k: v}),
-            on_hover=lambda e, kk=key: self._hover_key(kk, truthy(e.data)),
-            content=ft.Text(
-                f"{value:02d}",
-                size=TEXT_SIZE,
-                color=color,
-                weight=ft.FontWeight.W_600 if selected else ft.FontWeight.NORMAL,
-            ),
+            on_click=lambda _e, k=kind, off=offset: self._pick_time_offset(k, off),
+            content=text,
         )
+        row.on_hover = lambda e, k=kind, off=offset, r=row, tx=text: (
+            self._on_time_row_hover(k, off, r, tx, truthy(e.data))
+        )
+        if self._time_views is not None:
+            self._time_views.setdefault(kind, []).append((row, text))
+        return row
 
     def _time_arrow(self, kind: str, delta: int) -> ft.Control:
-        """列上的 ▲ / ▼：按步长增减一格（环形）。"""
+        """列上的 ▲ / ▼：按步长增减一格（环形）。悬停原地换底色，不重绘面板。"""
+        key = f"{_TIME_HOVER_PREFIX}{kind}:{'up' if delta < 0 else 'down'}"
+        tooltip = t("ui.datetime.prev_step") if delta < 0 else t("ui.datetime.next_step")
+        button = ft.Container(
+            width=NAV_SIZE,
+            height=NAV_SIZE,
+            alignment=ft.Alignment.CENTER,
+            border_radius=ft.BorderRadius.all(NAV_RADIUS),
+            bgcolor=HOVER_BG if self._hover == key else None,
+            on_click=lambda _e: self._step_time(kind, delta),
+            tooltip=ft.Tooltip(message=tooltip),
+            content=ft.Icon(
+                STEP_UP if delta < 0 else STEP_DOWN,
+                size=18,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        )
+        button.on_hover = lambda e, k=key, b=button: self._on_time_arrow_hover(
+            k, b, truthy(e.data)
+        )
         return ft.Container(
             height=TIME_ARROW_H,
             alignment=ft.Alignment.CENTER,
-            content=self._nav_button(
-                f"t{kind}:{'up' if delta < 0 else 'down'}",
-                STEP_UP if delta < 0 else STEP_DOWN,
-                lambda: self._step_time(kind, delta),
-                t("ui.datetime.prev_step") if delta < 0 else t("ui.datetime.next_step"),
-            ),
+            content=button,
         )
 
     def _time_block(self) -> ft.Control:
@@ -571,8 +702,59 @@ class DateTimeInput(CalendarPanel, Label):
         time_w = cols * TIME_COL_W + (cols - 1) * TIME_COL_GAP
         return PANEL_PAD * 2 + CAL_GRID_W + V_DIV_W + time_w + 2
 
+    def _panel_signature(self) -> tuple:
+        """除时间数值外的面板渲染输入：任何一项变了才需要重建整块面板。
+
+        时间轮盘的数值变化不进签名（由 :meth:`_sync_time_views` 原地改字）；
+        轮盘内的悬停键也排除在外（原地换色，不重绘）。
+        """
+        hover = self._hover
+        if isinstance(hover, str) and hover.startswith(_TIME_HOVER_PREFIX):
+            hover = None
+        labels = self.weekday_labels
+        value = self.value
+        return (
+            bool(self._compact),
+            self._kinds,
+            tuple(self._views),
+            self._mode,
+            value.date() if value is not None else None,
+            getattr(self, "_cal_focus", None),
+            getattr(self, "_hover_day", None),
+            hover,
+            self._today_enabled(),
+            self.show_clear_link,
+            self.first_day_weekday,
+            tuple(labels) if labels is not None else None,
+            self.min_datetime,
+            self.max_datetime,
+            tuple(self.year_range),
+            self.hour_step,
+            self.minute_step,
+            self.second_step,
+            self.disabled,
+            current_locale(),
+        )
+
+    def _panel_for_render(self) -> ft.Control:
+        """复用缓存面板；只有结构签名或时间数值真的变了才重建。"""
+        sig = self._panel_signature()
+        stamp = self._time_stamp_value()
+        if (
+            self._panel_cache is not None
+            and self._panel_sig == sig
+            and self._time_stamp == stamp
+        ):
+            return self._panel_cache
+        panel = self._build_panel()
+        self._panel_cache = panel
+        self._panel_sig = sig
+        self._time_stamp = stamp
+        return panel
+
     def _build_panel(self) -> ft.Control:
         """面板：``[月历 | 时间轮盘]`` + 分隔线 + 页脚；compact 时间轮盘放到下方。"""
+        self._time_views = {}
         calendar = ft.Container(
             width=CAL_GRID_W,
             content=ft.Column(
@@ -665,6 +847,7 @@ class DateTimeInput(CalendarPanel, Label):
         """构建日期时间选择器 UI。"""
         use_t()  # 订阅语言：列头、页脚、月历、占位符都要跟着切
         page = ft.context.page
+        self._page = page
         compact = use_compact()
         vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
         self._compact = compact
@@ -681,7 +864,14 @@ class DateTimeInput(CalendarPanel, Label):
         )
         show_panel = self.is_open and not self.disabled
         # 面板只在展开时才构建：月历 + 时间轮盘，收起着每帧造一遍纯属浪费。
-        panel = self._build_panel() if show_panel else ft.Container()
+        if show_panel:
+            panel = self._panel_for_render()
+        else:
+            self._panel_cache = None
+            self._panel_sig = None
+            self._time_stamp = None
+            self._time_views = None
+            panel = ft.Container()
         panel_w, panel_h = self._panel_w(), self._panel_h()
         floating = self._should_float(page)
 

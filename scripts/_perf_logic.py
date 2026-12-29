@@ -98,6 +98,7 @@ from _harness import build  # noqa: E402
 from ui.input.cascader import Cascader, CascaderNode  # noqa: E402
 from ui.input.date_input import DateInput  # noqa: E402
 from ui.input.datetime_input import DateTimeInput  # noqa: E402
+from ui.input.panel_field import HOVER_BG  # noqa: E402
 from ui.input.multi_select import MultiSelect  # noqa: E402
 
 _page = FakePage()
@@ -131,6 +132,64 @@ try:
         check(f"{label} 展开态构建面板", calls["n"], 1)
 finally:
     _context._context_page.reset(_token)
+
+
+# ---------------------------------------------------------------------------
+section("DateTimeInput：改时间只原地改字，不重建面板")
+# ---------------------------------------------------------------------------
+import datetime as _dt  # noqa: E402
+
+
+class _UpdatePage:
+    """记录 page.update(*controls) 调用的页面桩。"""
+
+    def __init__(self) -> None:
+        self.batches: list[tuple] = []
+
+    def update(self, *controls) -> None:
+        self.batches.append(tuple(controls))
+
+
+_dt_field = DateTimeInput(
+    value=_dt.datetime(2026, 9, 26, 9, 30), minute_step=5
+)
+_upage = _UpdatePage()
+_dt_field._page = _upage  # type: ignore[attr-defined]
+_dt_field._compact = False
+_dt_panel = _dt_field._panel_for_render()
+_dt_views = _dt_field._time_views
+_dt_builds = {"n": 0}
+_dt_orig_build = _dt_field._build_panel
+
+
+def _dt_counting_build():
+    _dt_builds["n"] += 1
+    return _dt_orig_build()
+
+
+_dt_field._build_panel = _dt_counting_build  # type: ignore[method-assign]
+_dt_field._step_time("minute", 1)
+check("步进不重建面板", _dt_builds["n"], 0)
+check("步进后复用同一面板对象", _dt_field._panel_for_render() is _dt_panel, True)
+check("步进只发一次批量更新", len(_upage.batches), 1)
+_pushed = _upage.batches[0]
+check("只推 7 个行文本（不是整棵面板）", len(_pushed), 7)
+check("推的全是 Text 控件", all(type(c).__name__ == "Text" for c in _pushed), True)
+check(
+    "分钟列行文字同步为新窗口",
+    [t.value for _, t in _dt_views["minute"]],
+    ["20", "25", "30", "35", "40", "45", "50"],
+)
+
+_dt_notifies: list[object] = []
+_dt_field.subscribe(lambda _s, field: _dt_notifies.append(field))
+_row, _row_text = _dt_views["minute"][3]
+_upage.batches.clear()
+_dt_field._on_time_row_hover("minute", -1, _row, _row_text, True)
+check("行悬停不触发 observable 通知", _dt_notifies, [])
+check("行悬停只推该行底色与字色", len(_upage.batches[0]), 2)
+check("行悬停底色变为 HOVER_BG", _row.bgcolor, HOVER_BG)
+check("行悬停字色在本月正文层", _row_text.color, ft.Colors.ON_SURFACE)
 
 
 # ---------------------------------------------------------------------------
