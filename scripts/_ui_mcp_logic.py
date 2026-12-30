@@ -165,21 +165,21 @@ print("=== 查询层 ===")
 check("不存在符号返回 None", api_store.get("NopeWidget"), None)
 check("中文别名解析到 Radio", api_store.get("单选")["name"], "Radio")
 check("模块限定名可查", api_store.get("ui.input.button.Button")["name"], "Button")
-check("外部基类可查", api_store.get("flet.Button")["kind"], "control")
+check("外部基类可查", api_store.get("flet.Container")["kind"], "control")
 
 # 只差大小写的一对：类型成员按桶序排在函数前，必须靠"逐字符相同"纠正
 check("viewport 解析到函数而不是 Viewport 类", api_store.get("viewport")["kind"], "function")
 check("Viewport 解析到数据类", api_store.get("Viewport")["kind"], "type")
 check("同名时给出下钻提示", "同名符号还有" in render_text(api_store.get("viewport")), True)
 
-inherited_hit = api_store.get("Button", query="on_")
+inherited_hit = api_store.get("Kbd", query="on_click")
 check_true("继承链能搜到 on_click", "on_click" in render_text(inherited_hit))
 
 member = api_store.get("SelectBox", member="ui")
 check("成员下钻 member_kind", member["member_kind"], "method")
 check_true("成员下钻渲染含签名", "ui()" in render_text(member))
 
-missing_member = api_store.get("Button", member="nonexistent")
+missing_member = api_store.get("SelectBox", member="nonexistent")
 check_true("成员不存在时给可用列表", "error" in missing_member and missing_member["available_members"])
 
 check("枚举成员搜索排序（前缀优先）", api_store.search_enum_members("StyleType", "P")[0], "PRIMARY")
@@ -195,7 +195,10 @@ print()
 print("=== 文本渲染 ===")
 text = render_text(api_store.get("Button"))
 check_true("渲染含 import 行", "import: from ui import Button" in text)
-check_true("渲染含继承摘要", "inherited from flet.Button" in text)
+check_true(
+    "渲染含继承摘要",
+    "inherited from flet.SegmentedButton" in render_text(api_store.get("SegmentedButton")),
+)
 check_true("渲染含真实用法", "real usage —" in text)
 check_true("渲染不含 JSON 花括号", "{" not in text)
 check_true("函数组件渲染含 signature", "signature: Table(" in render_text(api_store.get("Table")))

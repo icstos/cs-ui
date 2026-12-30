@@ -17,6 +17,11 @@
 
     :func:`overlay_usable` 用来探测当前处于哪条路径，调用方可据此降级。
 
+浮层复用节点需要触碰 flet 的几项运行时细节（控件身份、冻结标记、父子链、
+会话增量补丁）。这些访问全部收口在 :mod:`ui.core._flet_compat` 语义适配层：
+每项能力都先探测，失败会记录 warning/error 并返回失败，本模块据此把浮层
+**整块重建**（而不是留下半更新的节点），保证焦点与事件在 flet 升级后仍安全。
+
 用法::
 
     from ui.core.float_layer import use_float_layer
@@ -38,13 +43,20 @@
 from __future__ import annotations
 
 import contextlib
-import dataclasses
-import weakref
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable
 from typing import Any
 
 import flet as ft
 
+from ui.core._flet_compat import (
+    can_patch_overlay_tree,
+    can_rebind_overlay_tree,
+    carry_control_identities,
+    overlay_session_index,
+    patch_overlay_session,
+    rebind_overlay_parents,
+    unfreeze_overlay_tree,
+)
 from ui.core.a11y import normalize_key
 
 __all__ = ["BARRIER_COLOR", "carry_identities", "overlay_usable", "use_float_layer"]
@@ -54,125 +66,24 @@ BARRIER_COLOR = ft.Colors.with_opacity(0.01, ft.Colors.BLACK)
 
 
 def carry_identities(old: object, new: object) -> None:
-    """把旧控件树里每个控件的 ``_i`` 按结构位置搬到新树的同型控件上。
+    """把旧控件树里每个控件的身份按结构位置搬到新树的同型控件上。
 
-    这是保住面板内 ``TextField`` 焦点的**关键**，需要理解 flet 的两条 diff 路径：
+    这是保住面板内 ``TextField`` 焦点的**关键**：浮层面板不在
+    ``@ft.component`` 的冻结重渲染路径里，而是挂在 ``page.overlay`` 下的
+    裸控件树、靠 ``page.update()`` 刷新；不迁移控件身份，两棵新造的树会被
+    当成整块替换，输入框随之被重新挂载、每敲一个字符就失焦。
 
-    * ``@ft.component`` 重渲染走 ``patch_control(frozen=True)``：frozen 比较会
-      对每个新控件调 ``_migrate_state`` 继承旧 ``_i``，身份天然保住；
-    * 浮层面板不在这条路径里 —— 它是 ``page.overlay`` 下的裸控件树，靠
-      ``page.update()``（``frozen=False``）刷新。非冻结比较只认 ``src is dst``，
-      两棵独立构造的树必然 ``src is not dst``，于是整块 ``content`` 被 ``replace``：
-      ``added`` / ``removed`` 集合里的控件 ID 全不一样，session 会把它们
-      ``will_unmount`` / ``did_mount`` —— Flutter 侧 ``TextField`` 被重建，焦点丢失。
-      表现为每敲一个字符就失焦、必须重新点一次输入框。
+    配对规则：深度优先、同类型才迁移；控件数量/类型变了（比如切格式、隐藏
+    透明度条）时能配对的配对、多出来的保留新身份，交给 flet 正常地增删。
 
-    所以复用节点时先把旧树的 ID 迁移到新树，让 ``page.update()`` 看到的
-    ``added`` / ``removed`` ID 集合一致（session 中互相抵消、不触发 remount），
-    最终只剩属性级 ``replace``。只搬 ``_i``、**不打 ``_frozen`` 标记** ——
-    后者会让协议序列化跳过 ``__prev_*`` 快照，害得下一帧无法再 diff。
+    flet 私有细节的探测与失败回滚在 :func:`ui.core._flet_compat.carry_control_identities`；
+    这里保留原公开入口，迁移失败时由调用方走整块重建。
 
-    配对规则：深度优先、同类型才迁移。控件数量/类型变了（比如切格式、隐藏
-    透明度条）时，能配对的配对、多出来的保留新 ID，交给 flet 正常地增删。
+    Args:
+        old: 上一帧控件树。
+        new: 当前帧控件树。
     """
-    if not dataclasses.is_dataclass(new):
-        return
-    if (
-        isinstance(new, ft.Control)
-        and isinstance(old, ft.Control)
-        and type(old) is type(new)
-    ):
-        new._i = old._i
-    for field in dataclasses.fields(new):
-        if field.metadata.get("skip", False):
-            continue
-        nv = getattr(new, field.name, None)
-        ov = getattr(old, field.name, None) if dataclasses.is_dataclass(old) else None
-        if isinstance(nv, ft.Control):
-            carry_identities(ov, nv)
-        elif isinstance(nv, (list, tuple)) and nv:
-            if not isinstance(ov, (list, tuple)):
-                continue
-            for i, item in enumerate(nv):
-                if i < len(ov) and (
-                    isinstance(item, ft.Control) or dataclasses.is_dataclass(item)
-                ):
-                    carry_identities(ov[i], item)
-        elif dataclasses.is_dataclass(nv) and not isinstance(nv, ft.Control):
-            carry_identities(ov, nv)
-
-
-def _unfreeze_tree(value: object, seen: set[int] | None = None) -> None:
-    """剥掉冻结 diff 给新浮层内容打上的 ``_frozen`` 标记。
-
-    ``session.patch_control(..., frozen=True)`` 在登记新增控件时会把整棵新树
-    标成 frozen（见 flet ``DiffBuilder._dataclass_added``），之后组件想原地
-    改某几个控件的属性（时间轮盘行文字 / 悬停底色）就会被 ``Prop.__set__``
-    拒绝。浮层面板本来就是服务端自己维护的可变控件树，这里在增量补丁发出后
-    恢复可写状态。
-    """
-    if isinstance(value, ft.Control):
-        if seen is None:
-            seen = set()
-        if id(value) in seen:
-            return
-        seen.add(id(value))
-        if hasattr(value, "_frozen"):
-            with contextlib.suppress(AttributeError):
-                delattr(value, "_frozen")
-        for item in getattr(value, "_values", {}).values():
-            _unfreeze_tree(item, seen)
-        for name in getattr(type(value), "_structural_fields", ()):
-            if name.startswith("_"):
-                continue
-            child = getattr(value, name, None)
-            if isinstance(child, (ft.Control, list, tuple, dict)):
-                _unfreeze_tree(child, seen)
-    elif isinstance(value, dict):
-        for item in value.values():
-            _unfreeze_tree(item, seen)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            _unfreeze_tree(item, seen)
-
-
-def bind_subtree_controls(
-    value: object,
-    parent: ft.Control | None,
-    index: MutableMapping[int, Any] | None = None,
-) -> None:
-    """把新子树里每个控件的 ``_parent`` 链重新绑定到宿主，并（可选）登记进 session 索引。
-
-    浮层复用节点时新子树是本次渲染新造的控件：``carry_identities`` 只迁移 ``_i``，
-    不会补父子链；而 ``page.update()`` 的非冻结 diff 见到相同 ``_i`` 会当成同一个
-    控件、不把新对象当「新增」来 index —— 结果新控件既没有 ``_parent``（事件解析
-    ``control.page`` 抛 "must be added to the page first"），也不在 session 索引里
-    （事件护栏把点击直接判为已卸载丢弃，界面表现为「点了菜单没反应、也没报错」）。
-    本函数按树逐层重绑 ``_parent`` 并把控件按当前 ``_i`` 写回索引。
-    """
-    if dataclasses.is_dataclass(value):
-        if isinstance(value, ft.Control):
-            if parent is not None and parent is not value:
-                value._parent = weakref.ref(parent)
-            if index is not None:
-                index[value._i] = value
-            parent = value
-        for field in dataclasses.fields(value):
-            if field.metadata.get("skip", False) or field.name == "_parent":
-                continue
-            child = getattr(value, field.name, None)
-            if (
-                isinstance(child, ft.Control)
-                or dataclasses.is_dataclass(child)
-                or isinstance(child, (list, tuple, dict))
-            ):
-                bind_subtree_controls(child, parent, index)
-    elif isinstance(value, dict):
-        for item in value.values():
-            bind_subtree_controls(item, parent, index)
-    elif isinstance(value, (list, tuple)):
-        for item in value:
-            bind_subtree_controls(item, parent, index)
+    carry_control_identities(old, new)
 
 
 def overlay_usable(page: ft.Page) -> bool:
@@ -180,7 +91,7 @@ def overlay_usable(page: ft.Page) -> bool:
 
     ``page.render`` 把组件渲染进根视图，``page.views`` 保持为 ``[View]``；
     ``page.render_views`` 则把渲染结果整体赋给 ``page.views``，此时它是
-    一个未展开的组件对象而不是列表 —— 浮层层被视图栈遮住。
+    一个未展开的组件对象而不是列表 —— 浮层被视图栈遮住。
 
     这个判断是**行为性**的（而非读取某个内部开关），但它只用来决定
     "用浮层还是退化成流内展开"，判错的最坏结果是多占一点高度，不会失效。
@@ -196,23 +107,24 @@ class _FloatLayer:
 
     宿主是 ``@ft.component``：任何 observable 变化（比如在面板里敲一个字符）都会
     让 ``use_float_layer`` 的 ``on_updated`` 回调再跑一次。若每次都把浮层整块摘掉
-    换成新对象，面板内的 ``TextField`` 会被 remount —— 控件 ID 一变焦点就没了，
+    换成新对象，面板内的 ``TextField`` 会被 remount —— 控件身份一变焦点就没了，
     用户只能敲一个字符点一次输入框。
 
     所以结构没变时**复用同一个节点**，只改定位与 ``content``，并借
-    :func:`carry_identities` 把旧树控件 ID 迁移到新树 —— 这一步不能省：浮层走的是
-    ``page.update()``（非冻结 diff），不认组件重渲染那套自动 ``_migrate_state``，
-    不迁移就会把整棵 content 当作增删、remount 掉面板里的 ``TextField``。
-    只有遮罩孔洞 / 锚定方式这类结构性变化才重建 —— 那种情况控件树本来就要换形，
-    重建才是正确行为。
+    :func:`carry_identities` 把旧树控件身份迁移到新树；复用路径按 flet 能力择优：
+    真会话走冻结增量 diff（只发变化字段），否则走 ``page.update()`` 并重绑
+    父子链/索引；任何一步能力缺失或失败都退化为**整块重建**，不留下半更新节点。
+    只有遮罩孔洞 / 锚定方式这类结构性变化才必然重建 —— 那种情况控件树本来
+    就要换形，重建才是正确行为。
 
     ``page`` 只用到 ``overlay``（list）与 ``update()``，可用假对象单测。
     """
 
     def __init__(self, page: ft.Page) -> None:
+        """保存页面引用与当前挂载状态。"""
         self.page = page
         self.node: ft.Control | None = None
-        self.sig: tuple | None = None
+        self.sig: tuple[Any, ...] | None = None
         self.content: ft.Control | None = None
         self.restore_focus: Callable[[], None] | None = None
 
@@ -261,7 +173,12 @@ class _FloatLayer:
             return
 
         # on_dismiss 通常是 bound method，每次渲染都是新对象，只能记"有没有"。
-        sig = (hole, on_dismiss is not None, top is not None, escape_dismiss)
+        sig: tuple[Any, ...] = (
+            hole,
+            on_dismiss is not None,
+            top is not None,
+            escape_dismiss,
+        )
         if self.node is not None and self.sig == sig:
             box = self.node.controls[-1]  # 定位容器永远排在遮罩之后，即最后一项
             if (
@@ -271,71 +188,174 @@ class _FloatLayer:
                 and box.bottom == bottom
             ):
                 # 内容与定位都没变（例如时间轮盘已在原地更新过）：整帧零成本跳过，
-                # 不做 carry / diff / page.update。
+                # 不做迁移 / diff / page.update。
                 return
-            session = getattr(self.page, "session", None)
-            if hasattr(session, "patch_control"):
-                # 增量路径：直接对 box 做一次冻结 diff，只发变化字段。
-                # 旧做法是「换掉 box.content + page.update()」：非冻结 diff 会把
-                # 整棵新 content 判成 replace，每次交互都把 200+ 控件重新序列化。
-                same_content = content is self.content
-                if same_content:
-                    prev = {"left": box.left, "top": box.top, "bottom": box.bottom}
-                    curr = {"left": left, "top": top, "bottom": bottom}
-                else:
-                    wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
-                    prev = {
-                        "content": box.content,
-                        "left": box.left,
-                        "top": box.top,
-                        "bottom": box.bottom,
-                    }
-                    curr = {
-                        "content": wrapped,
-                        "left": left,
-                        "top": top,
-                        "bottom": bottom,
-                    }
-                    box.content = wrapped
-                session.patch_control(
-                    prev_control=prev,
-                    control=curr,
-                    parent=box,
-                    path=[],
-                    frozen=True,
-                )
-                if not same_content:
-                    _unfreeze_tree(wrapped)
-                box.left = left
-                box.top = top
-                box.bottom = bottom
-                self.content = content
+            if isinstance(box, ft.Container) and self._update_reused(
+                box,
+                content=content,
+                left=left,
+                top=top,
+                bottom=bottom,
+                on_dismiss=on_dismiss,
+                escape_dismiss=escape_dismiss,
+            ):
                 return
 
-            wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
-            box.left = left
-            if top is not None:
-                box.top, box.bottom = top, None
-            else:
-                box.bottom, box.top = bottom, None
-            # 漏了这一步，page.update()（非冻结 diff）会把整棵 content 当增删
-            # 处理、remount 掉面板里的 TextField —— 焦点丢失。
-            if isinstance(box.content, ft.Control):
-                carry_identities(box.content, wrapped)
-            box.content = wrapped
-            self.page.update()
-            # 复用分支：新子树沿用旧 _i 走非冻结 diff，不会被当成「新增」重新挂载；
-            # 必须显式补回父子链与 session 索引，否则浮层内控件点击会被事件护栏丢弃。
-            index = (
-                getattr(session, "_Session__index", None)
-                if session is not None
-                else None
+        # 结构变了（首次挂载、遮罩孔洞、锚定方式）或复用能力降级：整块重建。
+        self._rebuild(
+            left=left,
+            top=top,
+            bottom=bottom,
+            content=content,
+            hole=hole,
+            on_dismiss=on_dismiss,
+            escape_dismiss=escape_dismiss,
+            sig=sig,
+        )
+
+    def _update_reused(
+        self,
+        box: ft.Container,
+        *,
+        content: ft.Control,
+        left: float,
+        top: float | None,
+        bottom: float | None,
+        on_dismiss: Callable[[], None] | None,
+        escape_dismiss: bool,
+    ) -> bool:
+        """复用现有定位容器；成功返回 ``True``，任何能力缺失/失败返回 ``False``。"""
+        session = getattr(self.page, "session", None)
+        if can_patch_overlay_tree(session):
+            return self._patch_incremental(
+                box,
+                session,
+                content=content,
+                left=left,
+                top=top,
+                bottom=bottom,
+                on_dismiss=on_dismiss,
+                escape_dismiss=escape_dismiss,
             )
-            bind_subtree_controls(wrapped, box, index)
-            self.content = content
-            return
+        if can_rebind_overlay_tree(session):
+            return self._reuse_via_update(
+                box,
+                content=content,
+                left=left,
+                top=top,
+                bottom=bottom,
+                on_dismiss=on_dismiss,
+                escape_dismiss=escape_dismiss,
+            )
+        return False
 
-        # 结构变了（首次挂载、遮罩孔洞、锚定方式）只能整块重建。
+    def _patch_incremental(
+        self,
+        box: ft.Container,
+        session: object,
+        *,
+        content: ft.Control,
+        left: float,
+        top: float | None,
+        bottom: float | None,
+        on_dismiss: Callable[[], None] | None,
+        escape_dismiss: bool,
+    ) -> bool:
+        """增量路径：直接对定位容器做冻结 diff，只发变化字段。"""
+        same_content = content is self.content
+        previous_content = box.content
+        if same_content:
+            previous = {"left": box.left, "top": box.top, "bottom": box.bottom}
+            current: dict[str, Any] = {
+                "left": left,
+                "top": top,
+                "bottom": bottom,
+            }
+            wrapped: ft.Control | None = None
+        else:
+            wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
+            previous = {
+                "content": box.content,
+                "left": box.left,
+                "top": box.top,
+                "bottom": box.bottom,
+            }
+            current = {
+                "content": wrapped,
+                "left": left,
+                "top": top,
+                "bottom": bottom,
+            }
+            box.content = wrapped
+        if not patch_overlay_session(
+            session,
+            prev_control=previous,
+            control=current,
+            parent=box,
+            path=[],
+            frozen=True,
+        ):
+            box.content = previous_content
+            return False
+        if wrapped is not None and not unfreeze_overlay_tree(wrapped):
+            # 补丁已发出但解冻失败：恢复定位容器内容，让调用方整块重建保证一致。
+            box.content = previous_content
+            return False
+        box.left = left
+        box.top = top
+        box.bottom = bottom
+        self.content = content
+        return True
+
+    def _reuse_via_update(
+        self,
+        box: ft.Container,
+        *,
+        content: ft.Control,
+        left: float,
+        top: float | None,
+        bottom: float | None,
+        on_dismiss: Callable[[], None] | None,
+        escape_dismiss: bool,
+    ) -> bool:
+        """整页 diff 复用路径：迁移控件身份、重绑父子链与索引后再 ``page.update()``。"""
+        wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
+        old_content = box.content
+        if isinstance(old_content, ft.Control):
+            if not carry_control_identities(old_content, wrapped):
+                return False
+        old_left, old_top, old_bottom = box.left, box.top, box.bottom
+        session = getattr(self.page, "session", None)
+        index = overlay_session_index(session) if session is not None else None
+        box.left = left
+        if top is not None:
+            box.top, box.bottom = top, None
+        else:
+            box.bottom, box.top = bottom, None
+        box.content = wrapped
+        # 新子树沿用旧身份走非冻结 diff，不会被当成「新增」重新挂载；
+        # 必须显式补回父子链与 session 索引，否则浮层内控件点击会被事件护栏丢弃。
+        if not rebind_overlay_parents(wrapped, box, index):
+            box.left, box.top, box.bottom = old_left, old_top, old_bottom
+            box.content = old_content
+            return False
+        self.page.update()
+        self.content = content
+        return True
+
+    def _rebuild(
+        self,
+        *,
+        left: float,
+        top: float | None,
+        bottom: float | None,
+        content: ft.Control,
+        hole: tuple[float, float, float, float] | None,
+        on_dismiss: Callable[[], None] | None,
+        escape_dismiss: bool,
+        sig: tuple[Any, ...],
+    ) -> None:
+        """整块重建浮层节点（始终可用的安全路径）。"""
         self.remove()
         wrapped = _wrap_dismissable(content, on_dismiss, escape_dismiss)
         barrier = _barrier_blocks(hole, on_dismiss) if on_dismiss is not None else []
@@ -404,7 +424,7 @@ def use_float_layer(
     .. note::
         本函数每次组件重渲染都会执行，但只在首次挂载或遮罩 / 锚定结构变化时
         重建浮层节点；其余情况复用同一节点、只更新定位与 ``content``，并把旧树
-        控件 ID 迁移到新树。两步缺一不可：换节点或漏迁移 ID 都会让面板内的
+        控件身份迁移到新树。两步缺一不可：换节点或漏迁移身份都会让面板内的
         ``TextField`` 在逐字输入时被 remount、焦点丢失。
     """
     if (top is None) == (bottom is None):
@@ -484,4 +504,3 @@ def _barrier_blocks(
             block(left=x + w, top=y, right=0, height=h),  # 孔洞右侧
         ]
     )
-

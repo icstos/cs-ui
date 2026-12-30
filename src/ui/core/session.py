@@ -51,7 +51,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 import flet as ft
-from flet.components.utils import current_renderer
+
+from ui.core._flet_compat import run_with_renderer_context
 
 if TYPE_CHECKING:
     from ui.core.i18n import I18nState
@@ -337,12 +338,7 @@ class SessionContext(Generic[_T]):
 
     def __call__(self, value: _T, callback: Callable[[], _R]) -> _R:
         """在当前渲染器的上下文栈里压入 ``value`` 执行 ``callback``。"""
-        renderer = current_renderer()
-        renderer.push_context(self._key, value)
-        try:
-            return callback()
-        finally:
-            renderer.pop_context(self._key)
+        return run_with_renderer_context(self._key, value, callback)
 
     def __repr__(self) -> str:
         label = f" {self._name!r}" if self._name else ""

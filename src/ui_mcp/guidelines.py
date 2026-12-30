@@ -162,7 +162,13 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
 （否则面板里的 `TextField` 会 remount、光标与焦点立刻丢）。只在锚定方向 /
 遮罩孔洞这类结构变化时才重建节点。别自己往 `page.overlay.append` 堆节点。
 
-已知限制（flet 1.x，非本项目 bug）：`Pagination` 的"前往 __ 页"输入框、
+浮层复用依赖的 flet 运行时细节（控件身份、冻结标记、父子链、会话增量补丁、
+控件索引）**只能通过 `ui.core._flet_compat` 的语义函数访问**：
+`carry_control_identity` / `unfreeze_overlay_tree` / `rebind_overlay_parents` /
+`patch_overlay_session` 等。适配层会先做行为探测（`flet_compat_capabilities()`），
+能力缺失或调用失败时记录明确 warning/error 并返回失败，浮层直接**整块重建**
+而不是留下半更新节点；`scripts/_flet_compat_logic.py` 的 AST 门禁禁止其他
+生产文件直接出现这些私有标识。已知限制（flet 1.x，非本项目 bug）：`Pagination` 的"前往 __ 页"输入框、
 `ImageGridView` 的下拉在 frozen 树里点不开。""",
     },
     {
@@ -296,7 +302,9 @@ max_height=36)` 防前后缀顶高；但带 `helper_text` / `error_text` 时**�
 **七、页面方法与弹层。** `page.show_dialog()` / `page.add()` 等页面方法现在会
 顺带下发同一轮 handler 的改动；控件被隐藏、移除或移到别的 View 时，对话框 /
 选择器不再卡在屏幕上；`page.pop_views_until()` 不再重置调用方 auto-update。
-frozen 树**没有解冻**，结构仍只在构建期定。
+frozen 树**没有解冻**，结构仍只在构建期定；cs-ui 对浮层复用所需的 flet 私有
+运行时细节统一走 `ui.core._flet_compat`（行为探测 + 失败降级为整块重建），
+业务/组件代码不要直接访问这些私有字段或方法。
 
 **八、破坏性变更 / 弃用速查。** `View` 布局属性无效（见三）；`DataTable2`
 弃用（见四）；`DropdownM2` 不再接受 `fit_parent_size` / `text_vertical_align`

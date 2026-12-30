@@ -1424,7 +1424,7 @@ def _host(docs: tuple[Spec, ...]) -> ft.Control:
                         border=ft.Border.all(
                             1, ft.Colors.PRIMARY if index == current else _LINE
                         ),
-                        on_click=lambda _e, _i=index: set_current(_i),
+                        on_click=lambda _e, idx=index: set_current(idx),
                         content=ft.Text(
                             item.name,
                             size=12,

@@ -433,6 +433,156 @@ check("同内容二次 sync 不触发 page.update", dpage.updates, _updates_befo
 
 
 # ---------------------------------------------------------------------------
+section("行为：点击外部关闭 + 关闭后焦点归还触发按钮")
+
+
+class FocusPage(FakePage):
+    """只用于点击外部 / 焦点归还的页面桩。"""
+
+
+fpage = FocusPage()
+flayer = _FloatLayer(fpage)
+dismissed: list[bool] = []
+focus_calls: list[str] = []
+
+
+def _dismiss() -> None:
+    dismissed.append(True)
+
+
+def _restore_focus() -> None:
+    focus_calls.append("trigger-button")
+
+
+body = pane("outside")
+flayer.sync(
+    visible=True, left=10, top=20, bottom=None,
+    content=body, hole=None, on_dismiss=_dismiss,
+    restore_focus=_restore_focus,
+)
+assert flayer.node is not None
+barrier = flayer.node.controls[0]
+check("外部遮罩存在且为可点击 Container", isinstance(barrier, ft.Container), True)
+check(
+    "遮罩四边铺满页面（参与命中测试，拦截外部点击）",
+    (barrier.left, barrier.top, barrier.right, barrier.bottom),
+    (0, 0, 0, 0),
+)
+check("遮罩挂了点击回调", callable(barrier.on_click), True)
+barrier.on_click(None)  # type: ignore[union-attr]
+check("点击面板外部触发 on_dismiss", dismissed, [True])
+
+_updates_before = fpage.updates
+flayer.sync(
+    visible=False, left=10, top=20, bottom=None,
+    content=body, hole=None, on_dismiss=_dismiss,
+    restore_focus=_restore_focus,
+)
+check("关闭后浮层节点清空", (flayer.node, len(fpage.overlay)), (None, 0))
+check("关闭后焦点归还触发按钮", focus_calls, ["trigger-button"])
+check("关闭确实发了一次 page.update", fpage.updates, _updates_before + 1)
+
+# 卸载路径不归还焦点（页面可能正在销毁，避免回调到已卸载的触发者）
+flayer.sync(
+    visible=True, left=10, top=20, bottom=None,
+    content=pane("again"), hole=None, on_dismiss=_dismiss,
+    restore_focus=_restore_focus,
+)
+flayer.drop()
+check("drop 卸载不回调 restore_focus", focus_calls, ["trigger-button"])
+
+
+# ---------------------------------------------------------------------------
+section("行为：复用后事件控件可解析 control.page，点击不被事件护栏丢弃")
+
+
+class EventPage(FakePage):
+    """带会话控件索引的页面桩。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.session = FakeSession()
+
+
+def _event_panel(tag: str) -> tuple[ft.Container, ft.Container]:
+    """返回 (面板根, 可点击行控件)。"""
+    row = ft.Container(on_click=lambda e: None, content=ft.Text(tag))
+    return ft.Container(content=ft.Column(controls=[row])), row
+
+
+# flet 的 BaseControl.page 用 isinstance(parent, Page) 判定根，测试用真实 Page 实例占位
+root_page = object.__new__(ft.Page)
+epage = EventPage()
+elayer = _FloatLayer(epage)
+first_panel, first_row = _event_panel("A")
+elayer.sync(
+    visible=True, left=8, top=12, bottom=None,
+    content=first_panel, hole=None, on_dismiss=dismiss,
+)
+assert elayer.node is not None
+ebox = elayer.node.controls[-1]
+# 真实挂载时 flet 会设置父链；这里补上「定位容器 → Page」这一段（测试豁免）
+ebox._parent = weakref.ref(root_page)  # type: ignore[union-attr]
+eindex = epage.session._Session__index
+for item in (first_panel, first_panel.content, *first_panel.content.controls):  # type: ignore[union-attr]
+    eindex[item._i] = item
+
+second_panel, second_row = _event_panel("B")
+elayer.sync(
+    visible=True, left=8, top=12, bottom=None,
+    content=second_panel, hole=None, on_dismiss=dismiss,
+)
+check("复用后新行沿用旧身份", second_row._i, first_row._i)
+check("复用后新行已登记会话索引", eindex.get(second_row._i) is second_row, True)
+check("复用后事件控件可解析 control.page", second_row.page is root_page, True)
+check(
+    "事件护栏按身份取到的是新控件且能解析 page",
+    eindex.get(second_row._i).page is root_page,  # type: ignore[union-attr]
+    True,
+)
+check("事件控件点击回调仍可用", callable(second_row.on_click), True)
+
+
+# ---------------------------------------------------------------------------
+section("行为：增量冻结 diff 连续输入时 TextField 不失焦")
+
+frozen_prev = make_panel("#1F6FEB")
+frozen_ids = text_field_ids(frozen_prev)
+for typed in ("#1F6FE", "#1F6FEB2", "#1F6FEB20"):
+    frozen_next = make_panel(typed)
+    patch_obj, _added, _removed = ObjectPatch.from_diff(
+        {"content": frozen_prev},
+        {"content": frozen_next},
+        control_cls=BaseControl,
+        frozen=True,
+    )
+    patch_ops = patch_obj.patch
+    check(
+        f"键入 {typed!r} 后冻结 diff 自动沿用输入框身份",
+        text_field_ids(frozen_next),
+        frozen_ids,
+    )
+    value_paths = [
+        op["path"] for op in patch_ops
+        if isinstance(op.get("path"), list) and op["path"][-1] == "value"
+    ]
+    check(
+        f"键入 {typed!r} 后 patch 只更新 value 字段（不重建输入框）",
+        len(value_paths),
+        2,
+    )
+    check(
+        f"键入 {typed!r} 后没有非 value 字段被替换",
+        all(
+            not isinstance(op.get("path"), list) or op["path"][-1] == "value"
+            for op in patch_ops
+        ),
+        True,
+    )
+    frozen_prev = frozen_next
+
+
+# ---------------------------------------------------------------------------
 print(f"\nRESULT: {'ALL PASS' if not _fails else f'{len(_fails)} FAILED'}"
       f"  (passed={_passed})")
 if _fails:

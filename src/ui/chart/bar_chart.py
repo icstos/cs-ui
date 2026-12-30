@@ -300,7 +300,7 @@ def _negative() -> ft.Control:
     )
 
 
-def _values() -> ft.Control:
+def _value_labels() -> ft.Control:
     """柱顶数值：1.2 BarChartRod.label 把具体值直接标在柱上，不用悬停也能读数。"""
     return BarChart(
         data={
@@ -394,7 +394,7 @@ SPEC = Spec(
         ),
         Example(
             "柱顶数值",
-            _values,
+            _value_labels,
             hint="show_values=True：数值直接标在柱顶（堆叠时每段各标一个），不用悬停也能读数。",
             code=_VALUES_CODE,
         ),

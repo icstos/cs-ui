@@ -501,7 +501,7 @@ def _bolden_text(text: ft.Text) -> None:
 
     走 ``before_update`` 而不是 ``__init__`` 有两个原因：一是控制实例在
     ``__init__`` 之后就被冻结，属性写不进去，而 flet 在调 ``before_update``
-    前会临时解冻（见 ``BaseControl._before_update_safe``）；二是用户可以在
+    前会临时解除冻结；二是用户可以在
     构造之后才改字重，钩子要在**下发之前**最后看一眼。
 
     顶层属性在 Flutter 侧**压过** ``style``，所以顶层字重变细时要把样式里的

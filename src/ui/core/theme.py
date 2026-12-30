@@ -44,12 +44,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Literal
 
 import flet as ft
-from flet.components.component import Renderer
 
 from ui.core import fonts, palette, typography
+from ui.core._flet_compat import mount_component
 from ui.core.i18n import use_t
 from ui.core.session import SessionContext, UiSession, provide_session, session_for
 from ui.core.styles import outline_input
@@ -266,24 +266,13 @@ def themed(render: ColorRenderer) -> ft.Control:
 
     Returns:
         一个 ``ft.Component`` 节点（``ft.Control``），挂载后即订阅主题。
+        flet 组件渲染器能力缺失时退回一次性静态渲染（取当前模式配色）。
     """
-    return _mount_component(_themed_view, render)
-
-
-def _mount_component(
-    fn: Callable[..., ft.Control], *args: Any, **kwargs: Any
-) -> ft.Control:
-    """在任意上下文登记一个 ``@ft.component`` 节点并返回它（**不执行**函数体）。
-
-    ``@ft.component`` 装饰后的函数只能在渲染上下文里调用（``page.render`` 或
-    父组件重绘期间）；而 ``Tag(...)`` / ``Button(...)`` 这类控件既要能在组件树
-    里构造，也要能被命令式地 ``page.add(...)`` 添加。这里自带一次渲染器上下文
-    登记节点：函数体等挂载到页面后再执行，之后订阅 ``ThemeState`` 自行重绘。
-    """
-    impl = getattr(fn, "__component_impl__", fn)
-    renderer = Renderer()
-    with renderer.with_context():
-        return renderer.render_component(impl, args, kwargs)
+    node = mount_component(_themed_view, render)
+    if node is not None:
+        return node
+    # 兼容降级：无法登记可观察组件节点时至少把当前配色画正确（不随主题自动重绘）。
+    return render(theme_colors(current_mode()))
 
 
 def text_theme(family: str | None | Literal["auto"] = "auto") -> ft.TextTheme:
@@ -598,9 +587,9 @@ def _ThemeBridge(
 ) -> ft.Control:
     """订阅主题并把它写进 ``page``；把本页会话推入子树上下文。
 
-    ``state`` 是 **Observable 类型的组件参数** —— flet 会因此自动给本组件挂订阅
-    （见 ``Component._subscribe_observable_args``），主题一变本组件就重跑一遍
-    ``use_effect``。这是不依赖私有 API 的唯一可靠做法。
+    ``state`` 是 **Observable 类型的组件参数** —— flet 会因此自动给本组件挂订阅，
+    主题一变本组件就重跑一遍 ``use_effect``。这是不依赖任何私有订阅接口的
+    声明式做法（与 ``use_context`` 的订阅走同一套 observable 机制）。
     """
     page = ft.context.page
     deps = (

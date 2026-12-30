@@ -17,9 +17,12 @@ observable 原地改动会通知、富文本省略号未被吞、DataTable 默�
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import inspect
+import logging
 import sys
+import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -29,6 +32,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from ui.version import FLET_MIN, FLET_VERSION, _parse  # noqa: E402
+from ui.core import _flet_compat as compat  # noqa: E402
 
 _passes = 0
 _fails = 0
@@ -215,6 +219,334 @@ check(
     True,
 )
 check("GaugeChart 可用", hasattr(fch, "GaugeChart"), True)
+
+print()
+print("=== flet 私有能力适配层（_flet_compat） ===")
+
+caps = compat.flet_compat_capabilities(refresh=True)
+check(
+    "能力探测：当前 flet 私有能力齐全",
+    all(caps.to_dict().values()),
+    True,
+)
+check(
+    "能力探测：报告字段固定且可 JSON 化",
+    sorted(caps.to_dict()),
+    sorted([
+        "control_identity",
+        "control_parent",
+        "control_frozen",
+        "control_values",
+        "structural_fields",
+        "component_renderer",
+        "renderer_context",
+    ]),
+)
+check("能力报告支持 to_dict", isinstance(caps.to_dict()["control_identity"], bool), True)
+
+print()
+print("--- 语义函数：身份迁移 ---")
+old_ctrl = ft.Text("old")
+new_ctrl = ft.Text("new")
+old_id = old_ctrl._i
+new_id = new_ctrl._i
+check("carry_control_identity 同型迁移成功", compat.carry_control_identity(old_ctrl, new_ctrl), True)
+check("carry_control_identity 新控件沿用旧身份", new_ctrl._i, old_id)
+check("carry_control_identity 旧控件身份不变", old_ctrl._i, old_id)
+check("carry_control_identity 不同型不配对", compat.carry_control_identity(old_ctrl, ft.Container()), False)
+check("carry_control_identity 非控件安全返回", compat.carry_control_identity(object(), object()), False)
+
+old_tree = ft.Container(content=ft.Column(controls=[ft.TextField(value="a"), ft.Text("b")]))
+new_tree = ft.Container(content=ft.Column(controls=[ft.TextField(value="a2"), ft.Text("b2")]))
+old_tree_ids = [
+    old_tree._i,
+    old_tree.content._i,
+    *[item._i for item in old_tree.content.controls],
+]
+check("carry_control_identities 递归迁移成功", compat.carry_control_identities(old_tree, new_tree), True)
+new_tree_ids = [
+    new_tree._i,
+    new_tree.content._i,
+    *[item._i for item in new_tree.content.controls],
+]
+check("carry_control_identities 全树身份与旧树一致", new_tree_ids, old_tree_ids)
+
+print()
+print("--- 语义函数：解冻 / 重绑 / 增量 diff ---")
+panel = ft.Container(content=ft.Column(controls=[ft.TextField(value="x")]))
+panel_nodes = [panel, panel.content, panel.content.controls[0]]
+for node in panel_nodes:
+    object.__setattr__(node, "_frozen", True)
+check("冻结标记预置生效", all(hasattr(node, "_frozen") for node in panel_nodes), True)
+check("unfreeze_overlay_tree 成功", compat.unfreeze_overlay_tree(panel), True)
+check("unfreeze_overlay_tree 剥离整棵树冻结标记", any(hasattr(node, "_frozen") for node in panel_nodes), False)
+panel.content.controls[0].value = "y"
+check("解冻后控件可原地改属性", panel.content.controls[0].value, "y")
+
+root_page = object.__new__(ft.Page)
+host_box = ft.Container()
+host_box._parent = weakref.ref(root_page)
+rebind_panel = ft.Container(
+    content=ft.Column(
+        controls=[
+            ft.Container(on_click=lambda e: None, content=ft.Text("点我")),
+            ft.Text("说明"),
+        ]
+    )
+)
+rebind_index: weakref.WeakValueDictionary[int, ft.Control] = weakref.WeakValueDictionary()
+check(
+    "rebind_overlay_parents 成功",
+    compat.rebind_overlay_parents(rebind_panel, host_box, rebind_index),
+    True,
+)
+rebind_column = rebind_panel.content
+rebind_button = rebind_column.controls[0]
+check(
+    "父子链逐层重绑到宿主",
+    (
+        rebind_panel._parent() is host_box,
+        rebind_column._parent() is rebind_panel,
+        rebind_button._parent() is rebind_column,
+    ),
+    (True, True, True),
+)
+check(
+    "会话索引按控件身份登记新对象",
+    (
+        rebind_index.get(rebind_panel._i) is rebind_panel,
+        rebind_index.get(rebind_button._i) is rebind_button,
+    ),
+    (True, True),
+)
+check("重绑后事件控件可解析 control.page", rebind_button.page is root_page, True)
+
+
+class _PatchSession:
+    """只提供 patch_control 与控件索引的会话桩。"""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+        self._Session__index: weakref.WeakValueDictionary[int, ft.Control] = (
+            weakref.WeakValueDictionary()
+        )
+
+    def patch_control(self, **kwargs: object) -> None:
+        self.calls.append(kwargs)
+
+
+patch_session = _PatchSession()
+patch_parent = ft.Container()
+patch_ok = compat.patch_overlay_session(
+    patch_session,
+    prev_control={"left": 0, "top": 0, "bottom": None},
+    control={"left": 10, "top": 0, "bottom": None},
+    parent=patch_parent,
+    path=[],
+    frozen=True,
+)
+check("patch_overlay_session 调用成功", patch_ok, True)
+patch_call = patch_session.calls[-1]
+check(
+    "patch_overlay_session 透传字段快照与参数",
+    (
+        patch_call["prev_control"],
+        patch_call["control"],
+        patch_call["parent"] is patch_parent,
+        patch_call["path"],
+        patch_call["frozen"],
+    ),
+    (
+        {"left": 0, "top": 0, "bottom": None},
+        {"left": 10, "top": 0, "bottom": None},
+        True,
+        [],
+        True,
+    ),
+)
+check(
+    "overlay_session_index 取到会话索引",
+    compat.overlay_session_index(patch_session) is patch_session._Session__index,
+    True,
+)
+
+print()
+print("--- 能力缺失：明确日志 + 安全降级（不半成功） ---")
+
+
+class _ListLogHandler(logging.Handler):
+    """把 WARNING 及以上日志收进列表（替换 loguru sink 的标准库写法）。"""
+
+    def __init__(self, out: list[str]) -> None:
+        super().__init__(level=logging.WARNING)
+        self.out = out
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.out.append(record.getMessage())
+
+
+saved_caps = compat._CAPABILITIES
+saved_warned = set(compat._WARNED)
+try:
+    compat._WARNED.clear()
+    compat._CAPABILITIES = compat.FletCompatCapabilities(
+        control_identity=False,
+        control_parent=False,
+        control_frozen=False,
+        control_values=False,
+        structural_fields=False,
+        component_renderer=False,
+        renderer_context=False,
+    )
+    messages: list[str] = []
+    log_handler = _ListLogHandler(messages)
+    compat.logger.logger.addHandler(log_handler)
+    try:
+        degraded_old = ft.Text("old")
+        degraded_new = ft.Text("new")
+        degraded_before = degraded_new._i
+        check(
+            "降级：身份迁移返回 False",
+            compat.carry_control_identity(degraded_old, degraded_new),
+            False,
+        )
+        check("降级：控件身份未被半迁移", degraded_new._i, degraded_before)
+
+        degraded_tree = ft.Container(content=ft.Text("frozen"))
+        object.__setattr__(degraded_tree, "_frozen", True)
+        check("降级：解冻返回 False", compat.unfreeze_overlay_tree(degraded_tree), False)
+        check("降级：冻结标记未被半剥离", hasattr(degraded_tree, "_frozen"), True)
+        delattr(degraded_tree, "_frozen")
+
+        check(
+            "降级：重绑父子链返回 False",
+            compat.rebind_overlay_parents(ft.Container(content=ft.Text("x")), ft.Container(), None),
+            False,
+        )
+
+        class _MiniPage:
+            def __init__(self) -> None:
+                self.overlay: list[ft.Control] = []
+                self.updates = 0
+
+            def update(self) -> None:
+                self.updates += 1
+
+        from ui.core.float_layer import _FloatLayer
+
+        mini_page = _MiniPage()
+        degraded_layer = _FloatLayer(mini_page)  # type: ignore[arg-type]
+        first_content = ft.Container(content=ft.TextField(value="a"))
+        degraded_layer.sync(
+            visible=True, left=0, top=0, bottom=None,
+            content=first_content, hole=None, on_dismiss=None,
+        )
+        first_node = degraded_layer.node
+        second_content = ft.Container(content=ft.TextField(value="ab"))
+        degraded_layer.sync(
+            visible=True, left=0, top=0, bottom=None,
+            content=second_content, hole=None, on_dismiss=None,
+        )
+        check("降级：浮层整块重建而不是部分修改", degraded_layer.node is not first_node, True)
+        check("降级：overlay 仍只有一个浮层节点", len(mini_page.overlay), 1)
+        check(
+            "降级：新内容完整挂到重建后的节点",
+            degraded_layer.node.controls[-1].content is second_content,  # type: ignore[union-attr]
+            True,
+        )
+        check(
+            "降级：产生明确 warning 日志",
+            any("flet 兼容层能力缺失" in message for message in messages),
+            True,
+        )
+    finally:
+        compat.logger.logger.removeHandler(log_handler)
+finally:
+    compat._CAPABILITIES = saved_caps
+    compat._WARNED.clear()
+    compat._WARNED.update(saved_warned)
+    compat.reset_flet_compat_cache()
+    compat.flet_compat_capabilities()
+
+# 会话索引缺失时的日志（仅清对应去重键，其余保持）
+saved_warned = set(compat._WARNED)
+try:
+    compat._WARNED.discard("session_index")
+    index_messages: list[str] = []
+    index_handler = _ListLogHandler(index_messages)
+    compat.logger.logger.addHandler(index_handler)
+    try:
+        check("缺控件索引的会话返回 None", compat.overlay_session_index(object()), None)
+    finally:
+        compat.logger.logger.removeHandler(index_handler)
+    check(
+        "缺控件索引记录明确 warning",
+        any("session_index" in message for message in index_messages),
+        True,
+    )
+finally:
+    compat._WARNED.clear()
+    compat._WARNED.update(saved_warned)
+
+print()
+print("--- AST 静态检查：私有 flet 标识只能出现在 _flet_compat.py ---")
+FORBIDDEN_IDENTIFIERS = frozenset({
+    "_i",
+    "_frozen",
+    "_parent",
+    "_values",
+    "_structural_fields",
+    "patch_control",
+    "_migrate_state",
+    "_Session__index",
+    "_dataclass_added",
+    "_subscribe_observable_args",
+    "__component_impl__",
+})
+ALLOWED_PRIVATE_FILE = (ROOT / "src" / "ui" / "core" / "_flet_compat.py").resolve()
+violations: list[str] = []
+for source_path in sorted((ROOT / "src" / "ui").rglob("*.py")):
+    if source_path.resolve() == ALLOWED_PRIVATE_FILE:
+        continue
+    tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    relative = source_path.relative_to(ROOT).as_posix()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_IDENTIFIERS:
+            violations.append(f"{relative}:{node.lineno} attr {node.attr}")
+        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_IDENTIFIERS:
+            violations.append(f"{relative}:{node.lineno} name {node.id}")
+        elif isinstance(node, ast.arg) and node.arg in FORBIDDEN_IDENTIFIERS:
+            violations.append(f"{relative}:{node.lineno} arg {node.arg}")
+        elif isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("flet."):
+            violations.append(f"{relative}:{node.lineno} import {node.module}")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith("flet."):
+                    violations.append(f"{relative}:{node.lineno} import {alias.name}")
+check("生产代码直接访问 flet 私有实现仅限 _flet_compat.py", violations, [])
+
+# _flet_compat.py 的每个函数（含嵌套/私有）都必须有完整类型注解
+compat_tree = ast.parse(ALLOWED_PRIVATE_FILE.read_text(encoding="utf-8"))
+annotation_missing: list[str] = []
+for node in ast.walk(compat_tree):
+    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        continue
+    if node.returns is None:
+        annotation_missing.append(f"{node.name}: return")
+    for argument in [
+        *node.args.posonlyargs,
+        *node.args.args,
+        *node.args.kwonlyargs,
+    ]:
+        if argument.arg in ("self", "cls"):
+            continue
+        if argument.annotation is None:
+            annotation_missing.append(f"{node.name}: {argument.arg}")
+    if node.args.vararg is not None and node.args.vararg.annotation is None:
+        annotation_missing.append(f"{node.name}: *{node.args.vararg.arg}")
+    if node.args.kwarg is not None and node.args.kwarg.annotation is None:
+        annotation_missing.append(f"{node.name}: **{node.args.kwarg.arg}")
+check("_flet_compat 所有函数参数与返回值均有类型注解", annotation_missing, [])
 
 print()
 print("==============================================")
