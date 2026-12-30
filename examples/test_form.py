@@ -49,6 +49,10 @@ def App():
     volume_slider = Slider(min=0, max=100, divisions=10, slider_label="{value}%")
     gender = Radio(options=["男", "女", "其他"], value="男")
     tags = Chip(options=["Python", "Flet", "UI 框架", "开源"])
+    rating = ft.use_memo(
+        lambda: Rating(on_change=lambda v: print(f"评分: {v}")),
+        [],
+    )
 
     return Column(
         spacing=8,
@@ -104,7 +108,7 @@ def App():
             Divider(),
             ft.Text("8. Rating 评分控件", size=18, weight=ft.FontWeight.BOLD),
             ft.Text("点击星星进行评分", size=12, color="#6b7280"),
-            Rating(on_change=lambda v: print(f"评分: {v}")),
+            rating.ui(),
             Divider(),
             ft.Text("9. Radio 单选组", size=18, weight=ft.FontWeight.BOLD),
             gender.ui(),

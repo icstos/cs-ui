@@ -695,7 +695,7 @@ def _tile_choices() -> ft.Control:
             kit.use_stable(
                 lambda: Checkbox(label=tr("demo.field.notify"), value=True)
             ).ui(),
-            Rating(value=4),
+            kit.use_stable(lambda: Rating(value=4)).ui(),
         ],
     )
 
