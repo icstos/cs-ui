@@ -5,7 +5,9 @@ observable 原地改动会通知、富文本省略号未被吞、DataTable 默�
 动画开关 False 不被当成真值、图标可按名字索引、``FletApp.storage_prefix``
 可用于嵌入式存储隔离；1.2 起客户端回写受 ``ClientPolicy`` 控管、
 ``SegmentedButton.selected`` 是 ``set[str]``、``View.on_size_change`` 真的会触发；
-1.2.1 起组件重渲染出错不再冻结整页（逐个更新并上报错误）且父先于子调度。
+1.2.1 起组件重渲染出错不再冻结整页（逐个更新并上报错误）且父先于子调度；
+1.2.2 起 ``page.login()`` 的 OAuth 回调只认发起登录的浏览器（桌面端远程 Python
+需在浏览器确认），``OAuthState`` 带上绑定字段、``page.login()`` 报出真实 redirect_uri。
 任一条退化都会让界面静默变差（不抛异常），所以放进 `check_all` 当环境契约守着。
 
 用法::
@@ -16,6 +18,7 @@ observable 原地改动会通知、富文本省略号未被吞、DataTable 默�
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -42,8 +45,8 @@ def check(name: str, got: object, want: object) -> None:
 
 
 print("=== 版本 ===")
-check("运行时不低于 1.2.1 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
-check("下限就是正式版 1.2.1", FLET_MIN, "1.2.1")
+check("运行时不低于 1.2.2 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是正式版 1.2.2", FLET_MIN, "1.2.2")
 
 print()
 print("=== 1.2.1 正式版：重渲染容错 ===")
@@ -51,6 +54,31 @@ from flet.messaging.session import Session  # noqa: E402 - 1.2.1 新增的调度
 
 check("Session 按父先于子调度更新", hasattr(Session, "_Session__depth"), True)
 check("单个控件更新抛错不拖垮本轮", hasattr(Session, "_Session__run_update"), True)
+
+print()
+print("=== 1.2.2 正式版：OAuth 回调绑定发起浏览器 ===")
+try:  # flet-web 随 flet[all] 安装；只装核心包时按缺能力处理，不中断整套检查
+    from flet_web.fastapi.oauth_state import OAuthState  # noqa: E402 - 1.2.2 绑定字段
+except ImportError:
+    OAuthState = None  # type: ignore[assignment,misc]
+_oauth_fields: set[str] = (
+    {f.name for f in dataclasses.fields(OAuthState)} if OAuthState is not None else set()
+)
+check(
+    "OAuthState 记录发起登录的浏览器",
+    {"browser_id", "browser_id_cookie", "own_page"} <= _oauth_fields,
+    True,
+)
+check(
+    "OAuthState 支持远程 Python 桌面端确认页",
+    {"confirm", "confirm_token", "same_machine"} <= _oauth_fields,
+    True,
+)
+check(
+    "page.login() 报出真实 redirect_uri",
+    "redirectUrl" in inspect.getsource(ft.Page.login),
+    True,
+)
 
 print()
 print("=== observable 原地改动 ===")

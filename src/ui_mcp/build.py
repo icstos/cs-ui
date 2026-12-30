@@ -73,10 +73,9 @@ def build(
             if extra:
                 merged = list(dict.fromkeys([*(entry.get("aliases") or []), *extra]))
                 entry["aliases"] = merged
-            for entry in api[bucket]:
-                route = routes.get(entry["name"])
-                if route:
-                    entry["doc_route"] = route
+            route = routes.get(entry["name"])
+            if route:
+                entry["doc_route"] = route
 
     summary: dict[str, Any] = {"root": str(project), "files": {}}
 

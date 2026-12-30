@@ -11,7 +11,7 @@
 4. **中文检索** —— "按钮"必须命中 Button、"间距"必须命中 SPACE（依赖手写别名表）；
 5. **项目目录回流** —— `ui.core.catalog` 的中文名、SPEC 示例与官网路由都进索引，
    中文检索与 `get_api` 的真实用法覆盖全部文档组件；
-6. **条款与新鲜度** —— 经验条款要跟着框架更新（1.2.1 基线 / 响应式 / 色板 /
+6. **条款与新鲜度** —— 经验条款要跟着框架更新（1.2.2 基线 / 响应式 / 色板 /
    TextField 高度陷阱），`staleness()` 同时盯源码 mtime 与 ui/flet 版本漂移。
 
 跑法：``python scripts/_ui_mcp_logic.py``
@@ -287,30 +287,33 @@ check_true("主题条款讲 build_scheme，而不是 color_scheme_seed", "build_
 check_true("主题条款提醒 dark_theme 也要写", "dark_theme" in theme_body)
 check_true("布局条款记住 STRETCH 的代价", "intrinsic_height" in guidelines.get("layout")["body"])
 check_true("frozen 条款含结构补丁不上屏", "结构补丁" in guidelines.get("frozen")["body"])
-check_true("历史版本条款已并入 1.2.1（不单列 1.1.x / 1.2.0）", not ({"flet-1.1.3", "flet-1.1.4", "flet-1.2.0"} & topics))
-check_true("1.2.1 条款存在", "flet-1.2.1" in topics)
-guide_121 = guidelines.get("flet-1.2.1")["body"]
-check_true("1.2.1 条款讲客户端回写策略", "ClientPolicy.WRITABLE" in guide_121)
-check_true("1.2.1 条款讲 set 选中值", "selected" in guide_121 and "set[str]" in guide_121)
-check_true("1.2.1 条款讲 View 尺寸", "on_size_change" in guide_121)
-check_true("1.2.1 条款仍守 frozen 边界", "没有解冻" in guide_121)
-check_true("1.2.1 条款对齐正式版基线", "1.2.1 正式版" in guide_121 and "flet>=1.2.1" in guide_121)
-check_true("1.2.1 条款讲重渲染异常隔离", "其余组件继续更新" in guide_121)
-check_true("1.2.1 条款讲父先于子调度", "父先于子" in guide_121)
-check_true("1.2.1 条款讲页面尺寸钩子", "use_page_size" in guide_121)
-check_true("1.2.1 条款讲 DataTable 滚动模式", "DataTable 滚动模式" in guide_121)
-check_true("1.2.1 条款讲柱顶数值", "BarChartRod.label" in guide_121)
-check_true("1.2.1 条款讲键盘枚举", "KeyboardKey" in guide_121)
-check_true("1.2.1 条款并入按需行构建", "build_rows_on_demand" in guide_121)
-check_true("1.2.1 条款并入存储前缀", "storage_prefix" in guide_121)
-check_true("1.2.1 条款并入 Web 链接安全", "javascript:" in guide_121)
-check_true("1.2.1 条款并入 frozen 边界", "frozen" in guide_121 and "只在构建期定" in guide_121)
+check_true("历史版本条款已并入 1.2.2（不单列 1.1.x / 1.2.0 / 1.2.1）", not ({"flet-1.1.3", "flet-1.1.4", "flet-1.2.0", "flet-1.2.1"} & topics))
+check_true("1.2.2 条款存在", "flet-1.2.2" in topics)
+guide_122 = guidelines.get("flet-1.2.2")["body"]
+check_true("1.2.2 条款讲客户端回写策略", "ClientPolicy.WRITABLE" in guide_122)
+check_true("1.2.2 条款讲 set 选中值", "selected" in guide_122 and "set[str]" in guide_122)
+check_true("1.2.2 条款讲 View 尺寸", "on_size_change" in guide_122)
+check_true("1.2.2 条款仍守 frozen 边界", "没有解冻" in guide_122)
+check_true("1.2.2 条款对齐正式版基线", "1.2.2 正式版" in guide_122 and "flet>=1.2.2" in guide_122)
+check_true("1.2.2 条款讲 OAuth 回调绑定发起浏览器", "发起登录" in guide_122 and "oauth_callback" in guide_122)
+check_true("1.2.2 条款讲同 host 要求", "redirect_url" in guide_122 and "同 host" in guide_122)
+check_true("1.2.2 条款讲远程 Python 桌面端确认页", "确认页" in guide_122)
+check_true("1.2.2 条款保留 1.2.1 重渲染异常隔离", "其余组件继续更新" in guide_122)
+check_true("1.2.2 条款保留父先于子调度", "父先于子" in guide_122)
+check_true("1.2.2 条款讲页面尺寸钩子", "use_page_size" in guide_122)
+check_true("1.2.2 条款讲 DataTable 滚动模式", "DataTable 滚动模式" in guide_122)
+check_true("1.2.2 条款讲柱顶数值", "BarChartRod.label" in guide_122)
+check_true("1.2.2 条款讲键盘枚举", "KeyboardKey" in guide_122)
+check_true("1.2.2 条款并入按需行构建", "build_rows_on_demand" in guide_122)
+check_true("1.2.2 条款并入存储前缀", "storage_prefix" in guide_122)
+check_true("1.2.2 条款并入 Web 链接安全", "javascript:" in guide_122)
+check_true("1.2.2 条款并入 frozen 边界", "frozen" in guide_122 and "只在构建期定" in guide_122)
 check_true("令牌条款给出正文 14", "body 14" in guidelines.get("tokens")["body"])
 check("未知条款给出现有 topic", "responsive" in guidelines.get("nope")["topics"], True)
 check_true("概览不写死会漂移的组件数量", "95 个组件" not in guidelines.get("overview")["body"])
 check_true("概览说明 docs 路由与官方示例", "docs:" in guidelines.get("overview")["body"])
-check_true("1.2.1 条款讲 TextField 高度陷阱", "TextField.height" in guide_121)
-check_true("1.2.1 条款讲 helper/error 不能下发紧约束", "紧高度约束" in guide_121)
+check_true("1.2.2 条款讲 TextField 高度陷阱", "TextField.height" in guide_122)
+check_true("1.2.2 条款讲 helper/error 不能下发紧约束", "紧高度约束" in guide_122)
 check_true("选择器条款讲浮层节点复用", "carry_identities" in guidelines.get("selectors")["body"])
 verify_body = guidelines.get("verify")["body"]
 for script in ("_input_logic.py", "_float_layer_logic.py", "_flet_compat_logic.py", "_ui_mcp_logic.py", "_a11y_logic.py"):
@@ -323,7 +326,7 @@ for token in ("ui.core.a11y", "audit_a11y.py", "normalize_key", "ft.Semantics", 
 
 print()
 print("=== 索引新鲜度 ===")
-check("索引版本与 1.2.1 正式版基线一致", (meta["version"], meta["flet"]), ("1.2.1", "1.2.1"))
+check("索引版本与 1.2.2 正式版基线一致", (meta["version"], meta["flet"]), ("1.2.2", "1.2.2"))
 check_true("staleness 盯 examples 整目录", "examples/**/*.py" in WATCHED_GLOBS)
 status = staleness()
 check_true("staleness 同时报索引/运行版本", {"index", "runtime"} <= set(status["versions"]))

@@ -191,8 +191,8 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
 - 辅助函数：`pandas_to_datatable(df)` 直接把 DataFrame 转成表。""",
     },
     {
-        "topic": "flet-1.2.1",
-        "title": "flet 1.2.1 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
+        "topic": "flet-1.2.2",
+        "title": "flet 1.2.2 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
         "tags": [
             "版本",
             "flet",
@@ -208,13 +208,25 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
             "BarChart",
             "重渲染",
             "异常隔离",
+            "OAuth",
+            "page.login",
         ],
         "body": """\
-cs-ui 当前基线是 **flet 1.2.1 正式版**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.1` / `flet>=1.2.1,<1.3.0` / `flet-charts>=1.2.1,<1.3.0`
+cs-ui 当前基线是 **flet 1.2.2 正式版**：`pyproject.toml` 的 `version` /
+`dependencies` 是 `1.2.2` / `flet>=1.2.2,<1.3.0` / `flet-charts>=1.2.2,<1.3.0`
 （图表包与 flet 同基线、上界与 `FLET_SERIES` 一致），`ui.version.FLET_MIN` 为
-`1.2.1`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+`1.2.2`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
+
+**1.2.2 补丁：OAuth 回调只认发起登录的那个浏览器。** `page.login()` 走
+`/oauth_callback`（带 `provider.redirect_url` 的 Web 应用）时，1.2.2 起回调必须
+回到**发起登录的同一个浏览器**（按浏览器 ID cookie 与会话绑定）：应用要与
+`redirect_url` **同 host**（`www.example.com` 发起的登录不能在 `example.com` 完成；
+本机 `localhost` 与 `127.0.0.1` 互通）；嵌在别的站点 `<iframe>` 里的应用不能这样
+登录，必须单独开标签页；Python 跑在另一台机器上的桌面端会在浏览器里先出确认页。
+cs-ui 不封装登录，但应用若用 flet 内置 `page.login()` 必须升到 1.2.2；本地开发
+把应用地址与 `redirect_url` 用同一个 host 名即可。HTML 侧另有安全头
+（`frame-ancestors 'none'`、`Referrer-Policy: no-referrer`）。
 
 **1.2.1 补丁：组件重渲染出错不再冻结整页。** 1.2.0 及以前，声明式应用里只要某个
 `@ft.component` 重渲染抛异常，整页会静默卡死（无报错，其余组件也一起停更）；
@@ -319,10 +331,11 @@ pango / libwebkit2gtk 要求、Android 需要 JDK 21 / AGP 9.1.1 / Kotlin 2.4.10
   `open_window()` 标题以 `_` 开头不再当浏览器 target。外链只放 `http(s:)`。
 - **frozen 边界没松**：树仍然只在构建期定，运行期只能改属性（见 `frozen` 条款）。
 
-想确认环境真的在 1.2.1 上，跑 `python scripts/_flet_compat_logic.py`：它实测
+想确认环境真的在 1.2.2 上，跑 `python scripts/_flet_compat_logic.py`：它实测
 `ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`、
 DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size`，1.2.1 的
-重渲染异常隔离与父先于子调度，以及第十节那些“一直成立”的行为事实。""",
+重渲染异常隔离与父先于子调度、1.2.2 的 OAuth 回调绑定字段，以及第十节那些
+“一直成立”的行为事实。""",
     },
     {
         "topic": "layout",
@@ -568,7 +581,7 @@ Agent / 开发的查询入口（不用翻源码）：
 `adapted`（框架已落地语义与键盘适配，如 menu/pagination/calendar_panel）、
 `partial`（已登记、仍有已知缺口，默认审计不失败，但 `--gaps` 会列出来，禁止悄悄漏掉）。
 
-**Flet 1.2.1 的能力边界（先认清再写）**：
+**Flet 1.2.2 的能力边界（先认清再写）**：
 - 没有 `ft.Focus` widget、`ft.Control.focus()` 或 `page` 焦点查询 API；
   自绘可聚焦节点统一用 `ft.Semantics(label=..., button=True, focusable=...,
   identifier=..., on_did_gain_accessibility_focus=..., on_did_lose_accessibility_focus=...)`。
@@ -617,7 +630,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_input_logic.py              # Input 补高公式与前后缀内边距
     python scripts/_float_layer_logic.py        # 浮层节点复用 / 焦点保持
     python scripts/_a11y_logic.py               # 键盘与语义契约 / 导航算法 / 焦点环对比度
-    python scripts/_flet_compat_logic.py        # flet 1.2.1 基线行为实测
+    python scripts/_flet_compat_logic.py        # flet 1.2.2 基线行为实测
     python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶
     python scripts/_feedback_logic.py           # Message / Notification 栈
