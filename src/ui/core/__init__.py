@@ -161,6 +161,16 @@ _ORIGIN: dict[str, str] = {
     "theme_state": ".theme",
     "use_theme": ".theme",
     "use_theme_colors": ".theme",
+    # session —— 页面级 UI 会话（主题 / 语言 / 响应式 / 减弱动效按页隔离）
+    "SessionContext": ".session",
+    "UiSession": ".session",
+    "all_sessions": ".session",
+    "bind_session": ".session",
+    "current_session": ".session",
+    "default_session": ".session",
+    "provide_session": ".session",
+    "session_for": ".session",
+    "unbind_session": ".session",
     # responsive —— 断点 → 三档窗口类；只在跨档时通知
     "COLUMNS": ".responsive",
     "ResponsiveState": ".responsive",

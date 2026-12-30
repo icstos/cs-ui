@@ -51,6 +51,7 @@ from flet.components.component import Renderer
 
 from ui.core import fonts, palette, typography
 from ui.core.i18n import use_t
+from ui.core.session import SessionContext, UiSession, provide_session, session_for
 from ui.core.styles import outline_input
 from ui.core.tokens import (
     PRIMARY_SEEDS,
@@ -119,12 +120,12 @@ def _norm_surfaces(name: str | None) -> str:
 @ft.observable
 @dataclass
 class ThemeState:
-    """全局主题状态。
+    """页面主题状态（明暗模式 / 主色 / 字体 / 表面策略）。
 
-    这是一个**模块级单例**（:func:`theme_state`），由 :func:`ThemeProvider` 负责
-    写进 ``page``。选单例而不是 context，是因为主题在 flet 里本来就是全局的
-    （``page.theme`` / ``page.theme_mode``），再造一层 context 只会让"这个颜色
-    到底跟谁走"变得难查。
+    每个页面由 :class:`~ui.core.session.UiSession` 持有一份自己的
+    :class:`ThemeState`；:func:`theme_state` 在没有页面上下文时回退到默认会话。
+    状态本身是 observable 的：组件通过 :func:`use_theme` 订阅它，字段一变
+    只重绘读过主题的组件。
     """
 
     mode: str = "system"
@@ -185,37 +186,43 @@ class ThemeState:
         self.mode = MODES[(idx + 1) % len(MODES)]
 
 
-#: 进程级单例
+#: 默认会话的主题状态（无页面上下文时 :func:`theme_state` 返回它）
 _state = ThemeState()
 
-#: 主题 context。默认值就是上面的单例，所以**没挂 Provider 也能用**；
+#: 主题 context。默认值按「当前页面的会话」动态解析，所以**没挂 Provider 也能用**；
 #: 真正的价值在于 :func:`ft.use_context` 碰到 ``Observable`` 值会**自动订阅** ——
 #: 而"在组件体里读 observable 字段"是**不会**订阅的（flet 1.x 只在
 #: 「组件参数是 Observable」「use_state」「use_context」这三处订阅）。
 #: 换句话说：走 context 才有声明式的自动重绘，直接读全局单例是静默失效的。
-theme_context = ft.create_context(default_value=_state)
+theme_context: SessionContext[ThemeState] = SessionContext(
+    lambda session: session.theme, name="theme"
+)
 
 
-def theme_state() -> ThemeState:
-    """拿到全局主题状态单例。
+def theme_state(page: ft.Page | None = None) -> ThemeState:
+    """拿到页面的主题状态。
+
+    Args:
+        page: 目标页面；``None``（默认）取当前页面的会话，不在页面上下文时
+            回退到默认会话 —— 单页代码与纯逻辑测试不需要改。
 
     组件里请用 :func:`use_theme` —— 它会自动订阅、主题一变就重绘；
-    这个函数只是给**非组件环境**（启动代码、单测）用的。
+    这个函数给**非组件环境**（启动代码、事件回调、单测）用。
     """
-    return _state
+    return session_for(page).theme
 
 
 def current_mode() -> str:
-    """当前实际生效的模式（``"light"`` / ``"dark"``）。
+    """当前页面实际生效的模式（``"light"`` / ``"dark"``）。
 
     给 :mod:`ui.core.tokens` 的 :func:`~ui.core.tokens.semantic` 做隐式默认值用 ——
-    所以它是模块级函数而不是需要传参的显式依赖。
+    所以它是模块级函数而不是需要传参的显式依赖；多页面下按当前页面的会话取值。
     """
-    return _state.mode_name
+    return theme_state().mode_name
 
 
 def use_theme() -> ThemeState:
-    """订阅全局主题。**必须在组件体内调用**。
+    """订阅当前页面的主题。**必须在组件体内调用**。
 
     flet 的 ``use_context`` 会在拿到 ``Observable`` 值时自动挂订阅，所以这里
     读到的状态一变，本组件就重绘 —— 调用方不需要手动 ``page.update()``，
@@ -518,7 +525,14 @@ def apply_theme(
     登记、平台回退链由 :func:`ui.core.fonts.body_font_fallback` 给出，主题与文本
     样式必须共用同一组族名——否则一半会退回系统默认。
     """
-    st = state or _state
+    session = session_for(page)  # 根节点绑定页面 ↔ 会话
+    if state is None:
+        st = session.theme
+    else:
+        st = state
+        if session.theme is not st:
+            # 显式传入状态时让它成为该页的主题（旧调用方式兼容）
+            session.theme = st
     # 字体要先定：Theme 与各文本样式必须共用同一组系统字体，否则一半会退回系统默认。
     fonts.apply_fonts(page, st.font_family)
     page.theme = build_theme(st, "light")
@@ -557,7 +571,7 @@ def apply_theme(
 
 @ft.component
 def ThemeProvider(*, build: Callable[[], ft.Control]) -> ft.Control:
-    """把全局主题挂到页面，并在主题变化时重新下发。
+    """把当前页面的主题状态挂到页面，并在主题变化时重新下发。
 
     必须放在**根视图**里（``page.render(lambda: ThemeProvider(build=...))``）——
     它要写 ``page.theme``，写在页面组件里会晚一帧，表现为"切模式闪一下旧配色"。
@@ -570,12 +584,19 @@ def ThemeProvider(*, build: Callable[[], ft.Control]) -> ft.Control:
 
     ``build`` 用关键字传：做成位置参数很容易和"传一个控件"的直觉撞车。
     """
-    return _ThemeBridge(state=_state, build=build)
+    page = ft.context.page
+    session = session_for(page)  # 根节点绑定页面 ↔ 会话
+    return _ThemeBridge(state=session.theme, session=session, build=build)
 
 
 @ft.component
-def _ThemeBridge(*, state: ThemeState, build: Callable[[], ft.Control]) -> ft.Control:
-    """订阅主题并把它写进 ``page``。
+def _ThemeBridge(
+    *,
+    state: ThemeState,
+    session: UiSession,
+    build: Callable[[], ft.Control],
+) -> ft.Control:
+    """订阅主题并把它写进 ``page``；把本页会话推入子树上下文。
 
     ``state`` 是 **Observable 类型的组件参数** —— flet 会因此自动给本组件挂订阅
     （见 ``Component._subscribe_observable_args``），主题一变本组件就重跑一遍
@@ -589,15 +610,21 @@ def _ThemeBridge(*, state: ThemeState, build: Callable[[], ft.Control]) -> ft.Co
         state.font_family,
         state.surfaces,
     )
-    # 空依赖 -> 只在首次渲染调用一次，主题变化时复用同一棵子树
-    node = ft.use_memo(build, [])
+    # 空依赖 -> 只在首次渲染调用一次：把本页会话推给子树（use_theme / use_i18n /
+    # use_responsive 看到的就是这一页的状态），主题变化时复用同一棵子树不重建。
+    node = ft.use_memo(lambda: provide_session(session, build), [])
     ft.use_effect(lambda: apply_theme(page, state), list(deps))
     return node
 
 
-def set_system_brightness(name: str) -> None:
-    """测试与无平台环境下直接设定系统亮度（``"light"`` / ``"dark"``）。"""
-    _state.platform_brightness = "dark" if str(name).lower() == "dark" else "light"
+def set_system_brightness(name: str, page: ft.Page | None = None) -> None:
+    """测试与无平台环境下直接设定系统亮度（``"light"`` / ``"dark"``）。
+
+    Args:
+        name: 亮度名，非 ``"dark"`` 一律归为 ``"light"``。
+        page: 目标页面；``None`` 作用于当前页面会话（无页面时是默认会话）。
+    """
+    theme_state(page).platform_brightness = "dark" if str(name).lower() == "dark" else "light"
 
 
 # ---------------------------------------------------------------------------

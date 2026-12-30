@@ -16,9 +16,10 @@ import flet as ft
 from ui.core import fonts
 from ui.core.config import logger
 from ui.core.constants import StyleType
-from ui.core.i18n import t, use_t
+from ui.core.i18n import use_t
 from ui.core.responsive import apply_responsive
-from ui.core.theme import apply_theme, theme_state
+from ui.core.session import provide_session, session_for
+from ui.core.theme import apply_theme
 from ui.core.tokens import FONT_SIZE, RADIUS
 from ui.input.button import Button
 
@@ -69,14 +70,14 @@ def Template() -> ft.Control:
 
 @ft.component
 def NotFoundView() -> ft.Control:
-    use_t()  # 订阅语言：用户切语言时这一页也要跟着变
+    tr = use_t()  # 订阅本页语言：用户切语言时这一页也要跟着变
     return ft.Container(
         content=ft.Column(
             controls=[
                 ft.Text("404", size=90),
-                ft.Text(t("ui.app.not_found")),
+                ft.Text(tr("ui.app.not_found")),
                 Button(
-                    t("ui.app.back_home"),
+                    tr("ui.app.back_home"),
                     style_type=StyleType.PRIMARY,
                     width=200,
                     on_click=lambda _: ft.context.page.navigate("/"),
@@ -135,10 +136,11 @@ class App:
     def _app(self) -> ft.Control:
         page = ft.context.page
         page.title = self.name
-        # 主题只有一个事实源：ui.core.theme。apply_theme 同时写下明暗两套 ——
+        # 根节点绑定页面 ↔ 会话：主题 / 语言 / 响应式 / 减弱动效都按页隔离。
+        session = session_for(page)
+        # 主题的事实源是会话里的 ThemeState。apply_theme 同时写下明暗两套 ——
         # 只写 page.theme 的话深色模式没有为深色准备的那棵树。
-        st = theme_state()
-        apply_theme(page, st)
+        apply_theme(page, session.theme)
         # 响应式与主题同一个位置：都是"页面级、框架级、只做一次"的事。
         # 宽度只在**跨档**时触发重绘，拖动窗口不会变成幻灯片。
         apply_responsive(page)
@@ -146,8 +148,12 @@ class App:
             self.auto_routing()
         # manage_views=False + page.render（根视图）：视图栈会盖住页面浮层，
         # MultiSelect 这类需要悬挂面板的组件会失效。相应地，页面组件必须返回
-        # 普通控件而不是 ft.View。
-        return ft.Router([self.route], not_found=NotFoundView, manage_views=False)
+        # 普通控件而不是 ft.View。把本页会话推进渲染上下文，子树里的
+        # use_theme() / use_i18n() / use_responsive() 只看到本页状态。
+        return provide_session(
+            session,
+            lambda: ft.Router([self.route], not_found=NotFoundView, manage_views=False),
+        )
 
     def add_route(self, route: ft.Route | list[ft.Route]) -> None:
         if isinstance(route, ft.Route):

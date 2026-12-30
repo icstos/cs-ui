@@ -1,6 +1,6 @@
 """国际化 (i18n)：语言注册、翻译查表、声明式切换。
 
-和 :mod:`ui.core.theme` 是同一套架构：**模块级 observable 单例 + context + hook**，
+和 :mod:`ui.core.theme` 是同一套架构：**页面会话里的 observable 状态 + context + hook**，
 所以切语言和切明暗的手感完全一致 —— 只重绘订阅过的组件，不重建整棵控件树。
 
 四条设计约束（都是被真实问题逼出来的）：
@@ -63,6 +63,13 @@ from ui.core.config import logger
 from ui.core.locales import CATALOGS as FRAMEWORK_CATALOGS
 from ui.core.locales import DEFAULT_LOCALE, FALLBACK_LOCALE
 from ui.core.paths import config_dir as _config_dir
+from ui.core.session import (
+    SessionContext,
+    UiSession,
+    all_sessions,
+    provide_session,
+    session_for,
+)
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE
 
 __all__ = [
@@ -511,14 +518,16 @@ def reset_registry() -> None:
 
 
 def _bump_revision() -> None:
-    """通知订阅者"文案变了"。
+    """通知订阅者"文案变了"：推进**所有活跃会话**的 i18n revision。
 
-    在模块导入阶段（注册内置语言包、应用启动时注册文案）状态可能还没建好，
-    而那时也**不可能有订阅者**，所以静默跳过。
+    语言包是进程级注册表、所有页面共享；热更新一份文案时每个打开了页面的
+    订阅者都要重绘，而不只是当前页。模块导入阶段状态可能还没建好，而那时也
+    不可能有订阅者，因此 ``_state`` 尚未定义时静默跳过。
     """
-    state = globals().get("_state")
-    if state is not None:
-        state.revision += 1
+    if "_state" not in globals():
+        return
+    for session in all_sessions():
+        session.i18n.revision += 1
 
 
 # ---------------------------------------------------------------------------
@@ -653,11 +662,12 @@ def _warn_once(state: I18nState, tag: str, message: str) -> None:
 @ft.observable
 @dataclass
 class I18nState:
-    """全局多语言状态。
+    """页面多语言状态（语言 / 回退链 / 缺键诊断）。
 
-    模块级单例（:func:`i18n_state`），由 :func:`I18nProvider` 写进 ``page``。
-    和 :class:`ui.core.theme.ThemeState` 一样选单例而不是每处 new 一个：
-    语言本来就是应用级全局设置，再造一层"这个文案跟谁走"只会更难查。
+    每个页面由 :class:`~ui.core.session.UiSession` 持有一份自己的
+    :class:`I18nState`；:func:`i18n_state` 在没有页面上下文时回退到默认会话。
+    和 :class:`ui.core.theme.ThemeState` 一样是 observable：组件通过
+    :func:`use_i18n` 订阅，切语言只重绘读过文案的组件。
     """
 
     locale: str = canonical(DEFAULT_LOCALE) or DEFAULT_LOCALE
@@ -811,59 +821,75 @@ class I18nState:
         self._warned.clear()
 
 
-#: 进程级单例
+#: 默认会话的多语言状态（无页面上下文时 :func:`i18n_state` 返回它）
 _state = I18nState()
 
-#: 语言 context。默认值就是这个单例，所以**不挂 Provider 也能用**；
+#: 语言 context。默认值按「当前页面的会话」动态解析，所以**不挂 Provider 也能用**；
 #: 真正的作用是 :func:`ft.use_context` 会替组件挂上 observable 订阅 ——
 #: 直接在组件体里读单例字段**不会**订阅，切语言时会静默不更新。
-i18n_context = ft.create_context(default_value=_state)
+i18n_context: SessionContext[I18nState] = SessionContext(
+    lambda session: session.i18n, name="i18n"
+)
 
 
-def i18n_state() -> I18nState:
-    """拿全局状态单例（给组件外用；组件里请用 :func:`use_i18n`）。"""
-    return _state
+def i18n_state(page: ft.Page | None = None) -> I18nState:
+    """拿到页面的多语言状态（给组件外用；组件里请用 :func:`use_i18n`）。
+
+    Args:
+        page: 目标页面；``None`` 取当前页面的会话，不在页面上下文时回退默认会话。
+    """
+    return session_for(page).i18n
 
 
-def configure(*, fallback: str | None = None, strict: bool | None = None) -> None:
-    """调全局配置。``strict=True`` 会让缺键立即报错（CI 用）。"""
+def configure(
+    *,
+    fallback: str | None = None,
+    strict: bool | None = None,
+    page: ft.Page | None = None,
+) -> None:
+    """调配置。``strict=True`` 会让缺键立即报错（CI 用）；作用于当前页面会话。"""
+    state = i18n_state(page)
     if fallback is not None:
         resolved = i18n_registry.resolve(fallback)
-        _state.fallback = resolved or canonical(fallback)
-        _state._refresh()
+        state.fallback = resolved or canonical(fallback)
+        state._refresh()
     if strict is not None:
-        _state.strict = bool(strict)
+        state.strict = bool(strict)
 
 
-def set_locale(code: str, *, persist: bool = True) -> bool:
+def set_locale(
+    code: str, *, persist: bool = True, page: ft.Page | None = None
+) -> bool:
     """切语言（组件外调用；组件里直接 ``use_i18n().set_locale(...)``）。"""
-    return _state.set_locale(code, persist=persist)
+    return i18n_state(page).set_locale(code, persist=persist)
 
 
-def current_locale() -> str:
-    return _state.locale
+def current_locale(page: ft.Page | None = None) -> str:
+    """当前页面会话的语言码（无页面时为默认会话）。"""
+    return i18n_state(page).locale
 
 
-def current_language() -> Language:
-    return _state.language
+def current_language(page: ft.Page | None = None) -> Language:
+    """当前页面会话的语言元数据（无页面时为默认会话）。"""
+    return i18n_state(page).language
 
 
 def t(key: str, /, **params: Any) -> str:
-    """取当前语言的译文（**不订阅**，适合日志、菜单构造等非渲染场景）。
+    """取当前页面语言的译文（**不订阅**，适合日志、菜单构造等非渲染场景）。
 
     组件里要跟着切语言重绘，请用 :func:`use_t`。
     """
-    return _state.t(key, **params)
+    return i18n_state().t(key, **params)
 
 
 def tn(key: str, count: float, /, **params: Any) -> str:
     """取复数译文（不订阅）。组件里用 ``use_t().n(key, count)``。"""
-    return _state.tn(key, count, **params)
+    return i18n_state().tn(key, count, **params)
 
 
 def tl(key: str, /) -> list[str]:
     """取成组译文（不订阅）。组件里用 ``use_t().list(key)``。"""
-    return _state.tl(key)
+    return i18n_state().tl(key)
 
 
 class Translator:
@@ -902,7 +928,7 @@ class Translator:
 
 
 def use_i18n() -> I18nState:
-    """订阅全局多语言状态。**必须在组件体内调用**。"""
+    """订阅当前页面的多语言状态。**必须在组件体内调用**。"""
     return ft.use_context(i18n_context)
 
 
@@ -1001,20 +1027,30 @@ def I18nProvider(
     那段文案不会更新 —— 这是 flet 订阅模型的固有行为（只有读 observable 的
     组件才会重绘），``use_t()`` 就是为此存在的一行订阅。
     """
-    return _I18nBridge(build=build, initial=locale, store=store, detect=detect)
+    page = ft.context.page
+    session = session_for(page)  # 根节点绑定页面 ↔ 会话
+    return _I18nBridge(
+        build=build,
+        state=session.i18n,
+        session=session,
+        initial=locale,
+        store=store,
+        detect=detect,
+    )
 
 
 @ft.component
 def _I18nBridge(
     *,
     build: Callable[[], ft.Control],
+    state: I18nState,
+    session: UiSession,
     initial: str | None,
     store: LocaleStore | None,
     detect: bool,
 ) -> ft.Control:
-    """订阅状态 → 首帧绑定 → 同步 page / 写盘 → 返回缓存好的子树。"""
+    """订阅状态 → 首帧绑定 → 同步 page / 写盘 → 下发本页会话上下文。"""
     page = ft.context.page
-    state = use_i18n()
 
     if not state._bound:
         state._bound = True
@@ -1022,7 +1058,8 @@ def _I18nBridge(
 
     # 语言或消息表变了才重新下发；子树本身复用（不重建、不丢状态）
     ft.use_effect(lambda: _apply(page, state), [state.locale, state.revision])
-    return ft.use_memo(build, [])
+    # 空依赖：只在首次渲染时把本页的 theme / i18n / responsive 推给子树
+    return ft.use_memo(lambda: provide_session(session, build), [])
 
 
 # ---------------------------------------------------------------------------
@@ -1131,7 +1168,7 @@ def validate(reference: str | None = None) -> dict[str, list[str]]:
     Returns:
         ``{语言 code: [缺失的键]}``；全部齐全时返回 ``{code: []}``。
     """
-    base = i18n_registry.resolve(reference or _state.fallback) or ""
+    base = i18n_registry.resolve(reference or i18n_state().fallback) or ""
     base_keys = set(i18n_registry.messages(base))
     report: dict[str, list[str]] = {}
     for language in i18n_registry.languages():
@@ -1143,6 +1180,6 @@ def validate(reference: str | None = None) -> dict[str, list[str]]:
     return report
 
 
-def missing_keys() -> dict[str, int]:
-    """运行期缺过的键及次数（读的是全局状态）。"""
-    return _state.missing()
+def missing_keys(page: ft.Page | None = None) -> dict[str, int]:
+    """运行期缺过的键及次数（读当前页面会话，无页面时读默认会话）。"""
+    return i18n_state(page).missing()

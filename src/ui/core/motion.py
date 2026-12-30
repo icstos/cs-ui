@@ -81,6 +81,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from ui.core.session import current_session, session_for
 from ui.core.tokens import DURATION
 
 __all__ = [
@@ -255,7 +256,10 @@ _INSTANT_STYLE: ft.AnimationStyle = ft.AnimationStyle(
     duration=DURATION["instant"], curve=EASING["linear"]
 )
 
-_REDUCED: bool = False
+
+def _is_reduced() -> bool:
+    """当前页面会话是否开启「减弱动效」（无页面上下文时看默认会话）。"""
+    return current_session().motion_reduced
 
 
 def motion_spec(role: str = DEFAULT_ROLE) -> MotionSpec:
@@ -283,7 +287,7 @@ def animate(role: str = DEFAULT_ROLE, *, duration: int | None = None) -> ft.Anim
     Returns:
         缓存的 :class:`flet.Animation`，调用方不要原地修改它的字段。
     """
-    if _REDUCED:
+    if _is_reduced():
         return _INSTANT_ANIM
     target = motion_spec(role)
     if duration is None or int(duration) == target.duration_ms:
@@ -309,7 +313,7 @@ def animate_style(
     Returns:
         缓存的 :class:`flet.AnimationStyle`。
     """
-    if _REDUCED:
+    if _is_reduced():
         return _INSTANT_STYLE
     target = motion_spec(role)
     if duration is None or int(duration) == target.duration_ms:
@@ -336,7 +340,7 @@ def duration_of(role: str = DEFAULT_ROLE) -> int:
     Returns:
         毫秒时长（int）。
     """
-    if _REDUCED:
+    if _is_reduced():
         return DURATION["instant"]
     return motion_spec(role).duration_ms
 
@@ -365,19 +369,25 @@ def motion_table() -> tuple[dict[str, str | int], ...]:
     return tuple(item.to_dict() for item in MOTION.values())
 
 
-def reduced_motion() -> bool:
-    """当前是否开启了「减弱动效」（默认 ``False``）。"""
-    return _REDUCED
+def reduced_motion(page: ft.Page | None = None) -> bool:
+    """当前页面会话是否开启了「减弱动效」（默认 ``False``）。
+
+    Args:
+        page: 目标页面；``None`` 取当前页面的会话，不在页面上下文时看默认会话。
+    """
+    return session_for(page).motion_reduced
 
 
-def set_reduced_motion(enabled: bool) -> None:
-    """全局开关：开启后所有通过本模块取到的动效时长归零。
+def set_reduced_motion(enabled: bool, page: ft.Page | None = None) -> None:
+    """设置页面会话的「减弱动效」开关：开启后该页通过本模块取到的动效时长归零。
 
+    开关存在 :class:`~ui.core.session.UiSession` 里，因此 A 页开启不会影响 B 页。
     应在应用启动时按用户偏好 / 系统设置调用一次。已经建好的控件树不会自动
     重发属性，下一次构建（调用 :func:`animate` / :func:`animate_style`）生效。
 
     Args:
         enabled: ``True`` 关闭非必要动画，``False`` 恢复编排表时长。
+        page: 目标页面；``None`` 作用于当前页面的会话，不在页面上下文时作用于
+            默认会话（旧单页调用方式不变）。
     """
-    global _REDUCED
-    _REDUCED = bool(enabled)
+    session_for(page).motion_reduced = bool(enabled)

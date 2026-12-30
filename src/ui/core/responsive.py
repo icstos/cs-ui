@@ -58,6 +58,13 @@ from typing import Any
 
 import flet as ft
 
+from ui.core.session import (
+    SessionContext,
+    UiSession,
+    current_session,
+    default_session,
+    session_for,
+)
 from ui.core.tokens import BREAKPOINT
 
 __all__ = [
@@ -231,11 +238,14 @@ class Viewport:
 @ft.observable
 @dataclass
 class ResponsiveState:
-    """全局响应式状态（模块级单例，见 :func:`responsive_state`）。
+    """页面响应式状态（档位）。
 
-    **只有一个 observable 字段**是有意的：``size_class`` 赋值即通知，所以只要保证
-    "值没变就不赋值"，就不会出现拖动窗口时每像素重绘一次。精确宽度不在这里 ——
-    它在 :func:`viewport` 里，更新它不触发重绘。
+    每个页面由 :class:`~ui.core.session.UiSession` 持有一份自己的
+    :class:`ResponsiveState`；:func:`responsive_state` 在没有页面上下文时
+    回退到默认会话。**只有一个 observable 字段**是有意的：``size_class``
+    赋值即通知，所以只要保证"值没变就不赋值"，就不会出现拖动窗口时每像素
+    重绘一次。精确宽度放在会话的 :attr:`UiSession.viewport` 里，更新它不触发
+    重绘。
     """
 
     size_class: str = "expanded"
@@ -256,34 +266,65 @@ class ResponsiveState:
         return self.size_class == "expanded"
 
 
+#: 默认会话的响应式状态（无页面上下文时 :func:`responsive_state` 返回它）
 _state = ResponsiveState()
-_viewport = Viewport()
-
-#: 已挂过 ``on_resize`` 的页面。用弱集合而不是给 Page 加属性：flet 的控件是
-#: dataclass，往上塞未声明的字段是不受支持的写法，页面销毁也收不回来。
-_BOUND_PAGES: weakref.WeakSet[ft.Page] = weakref.WeakSet()
-
-#: 供 :func:`use_responsive` 订阅；``default_value`` 让没挂 Provider 的孤立组件
-#: 也能拿到单例（与 :data:`ui.core.theme.theme_context` 同一套做法）。
-responsive_context = ft.create_context(default_value=_state)
 
 
-def responsive_state() -> ResponsiveState:
-    """拿到全局响应式状态单例。
+class _BoundPages:
+    """已挂过 ``on_resize`` 的页面集合（按对象身份弱持有）。
+
+    不能直接用 ``weakref.WeakSet[ft.Page]``：flet 1.2 的 ``ft.Page`` 定义了
+    ``__eq__`` 而 ``__hash__`` 为 ``None``（不可哈希），放进 ``WeakSet`` 会抛
+    ``TypeError``。这里用「id → weakref.ref」达到同样效果：不持有页面强引用，
+    页面销毁自动清理；比较时核对 ``ref() is page`` 防止 id 复用误判。
+    """
+
+    def __init__(self) -> None:
+        self._refs: dict[int, weakref.ref[ft.Page]] = {}
+
+    def __contains__(self, page: object) -> bool:
+        ref = self._refs.get(id(page))
+        return ref is not None and ref() is page
+
+    def add(self, page: ft.Page) -> None:
+        page_id = id(page)
+
+        def _cleanup(ref: weakref.ref[ft.Page]) -> None:
+            current = self._refs.get(page_id)
+            if current is ref:
+                self._refs.pop(page_id, None)
+
+        self._refs[page_id] = weakref.ref(page, _cleanup)
+
+
+_BOUND_PAGES = _BoundPages()
+
+#: 供 :func:`use_responsive` 订阅；默认值按当前页面会话动态解析，所以没挂
+#: Provider 的孤立组件也能拿到状态（与 :data:`ui.core.theme.theme_context` 同一套做法）。
+responsive_context: SessionContext[ResponsiveState] = SessionContext(
+    lambda session: session.responsive, name="responsive"
+)
+
+
+def responsive_state(page: ft.Page | None = None) -> ResponsiveState:
+    """拿到页面的响应式状态。
+
+    Args:
+        page: 目标页面；``None`` 取当前页面的会话，不在页面上下文时回退默认会话。
 
     组件里请用 :func:`use_responsive` —— 它会自动订阅，跨档时重绘。这个函数
     只给**非组件环境**（启动代码、纯控件 ``init()``、单测）用。
     """
-    return _state
+    return session_for(page).responsive
 
 
-def viewport() -> Viewport:
-    """当前窗口尺寸快照（不订阅、不重绘）。"""
-    return _viewport
+def viewport(page: ft.Page | None = None) -> Viewport:
+    """当前页面会话的窗口尺寸快照（不订阅、不重绘）。"""
+    return session_for(page).viewport
 
 
 def use_responsive() -> ResponsiveState:
-    """订阅全局响应式状态。**必须在组件体内调用**。
+    """订阅当前页面的响应式状态。**必须在组件体内调用**。
 
     返回的对象一跨档就换值，本组件随之重绘 —— 所以调用方可以放心地用它做
     "窄屏换成另一种布局"这类结构性判断（``if r.is_compact: ...``）。
@@ -346,29 +387,38 @@ def _coerce(value: Any) -> float:
     return number
 
 
-def update(width: float | int | None, height: float | int | None = None) -> str:
-    """写入新窗口尺寸，返回新档位。**跨档才会触发重绘**。
-
-    这是整个响应式体系唯一的写入口 —— 启动时写一次，``page.on_resize`` 每次
-    触发时再写一次，除此之外没有别的路径，所以"什么时候重绘"是可以静态推理的。
-    """
-    global _viewport
+def _update_session(
+    session: UiSession,
+    width: float | int | None,
+    height: float | int | None = None,
+) -> str:
+    """把新尺寸写进指定会话，返回新档位。**跨档才会触发重绘**。"""
     w = _coerce(width)
     h = _coerce(height)
-    _viewport = Viewport(w, h)
+    session.viewport = Viewport(w, h)
     cls = size_class(w)
     # 先比较再赋值：observable 的"赋值即通知"没有去重，无条件写就是每像素一帧。
-    if cls != _state.size_class:
-        _state.size_class = cls
+    if cls != session.responsive.size_class:
+        session.responsive.size_class = cls
     return cls
 
 
-def reset() -> None:
-    """复位到初始假设（测试用；正常运行时不需要）。"""
-    global _viewport
-    _viewport = Viewport()
-    if _state.size_class != "expanded":
-        _state.size_class = "expanded"
+def update(width: float | int | None, height: float | int | None = None) -> str:
+    """写入新窗口尺寸，返回新档位。**跨档才会触发重绘**。
+
+    作用于**当前页面的会话**（不在页面上下文时为默认会话）。这是响应式体系
+    唯一的公开写入口 —— 启动时写一次，``page.on_resize`` 每次触发时再写一次，
+    除此之外没有别的路径，所以"什么时候重绘"是可以静态推理的。
+    """
+    return _update_session(current_session(), width, height)
+
+
+def reset(page: ft.Page | None = None) -> None:
+    """把页面会话复位到初始假设（测试用；正常运行时不需要）。"""
+    session = session_for(page)
+    session.viewport = Viewport()
+    if session.responsive.size_class != "expanded":
+        session.responsive.size_class = "expanded"
 
 
 def apply_responsive(page: ft.Page) -> None:
@@ -390,14 +440,19 @@ def apply_responsive(page: ft.Page) -> None:
     400 ms）。读到的宽度稳定就停；跨档时照常只通知一次。
     """
 
-    _read(page)
+    session = session_for(page)  # 根节点绑定页面 ↔ 会话
+    _read(page, session)
     if page in _BOUND_PAGES:
         return
 
-    previous = page.on_resize
+    previous = getattr(page, "on_resize", None)
 
     def _on_resize(e: ft.PageResizeEvent) -> None:
-        update(getattr(e, "width", None), getattr(e, "height", None))
+        _update_session(
+            session_for(page),
+            getattr(e, "width", None),
+            getattr(e, "height", None),
+        )
         if previous is not None:
             previous(e)
 
@@ -405,20 +460,20 @@ def apply_responsive(page: ft.Page) -> None:
     _BOUND_PAGES.add(page)
 
     async def _settle() -> None:
-        last = _viewport.width
+        last = session.viewport.width
         for delay in (0.0, 0.05, 0.15, 0.4):
             await asyncio.sleep(delay)
-            _read(page)
-            if abs(_viewport.width - last) < 1:
+            _read(page, session)
+            if abs(session.viewport.width - last) < 1:
                 return  # 宽度不再变，说明已经拿到真实值
-            last = _viewport.width
+            last = session.viewport.width
 
     with contextlib.suppress(Exception):  # 页面还没挂上事件循环时不需要补读
         page.run_task(_settle)
 
 
-def _read(page: ft.Page) -> None:
-    """读一次页面尺寸。
+def _read(page: ft.Page, session: UiSession | None = None) -> None:
+    """读一次页面尺寸并写入指定会话（``session=None`` 时写默认会话，兼容旧测试）。
 
     只接受 **> 0** 的宽度：``page.width`` 在客户端布局之前是 0，而 ``0`` 在断点
     表里是合法值（``xs``），直接写进去会把档位判成 compact —— 页面会先按窄屏
@@ -427,5 +482,6 @@ def _read(page: ft.Page) -> None:
     width = getattr(page, "width", None)
     if not width or width <= 0:
         return
-    update(width, getattr(page, "height", None))
+    target = session if session is not None else default_session()
+    _update_session(target, width, getattr(page, "height", None))
 
