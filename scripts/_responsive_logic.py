@@ -30,7 +30,11 @@ from ui.core import responsive as r  # noqa: E402
 from ui.core import tokens  # noqa: E402
 from ui.display.descriptions import Descriptions  # noqa: E402
 from ui.layout.grid import Grid, fit_columns  # noqa: E402
-from ui.layout.page import PageLayout  # noqa: E402
+from ui.layout.page import (  # noqa: E402
+    PageLayout,
+    _layout_for,
+    _should_set_width,
+)
 
 _fails: list[str] = []
 _passed = 0
@@ -50,17 +54,6 @@ def ok(name: str, cond: bool, detail: str = "") -> None:
     check(f"{name}{(' ' + detail) if detail else ''}", bool(cond), True)
 
 
-class _Size:
-    """假的 LayoutSizeChangeEvent —— 组件只读 width，不需要真的页面。"""
-
-    def __init__(self, width: float) -> None:
-        self.width = width
-        self.height = 800
-
-
-def _still(control: object) -> None:
-    """把 update 打成空操作：没挂到页面上的控件调用 update 会抛。"""
-    control.update = lambda *a, **k: None  # type: ignore[attr-defined]
 
 
 # ---------------------------------------------------------------------------
@@ -280,61 +273,219 @@ check("max_cols 小于 1 时也不会出 0 列", min(Grid(min_col_width=100, max
 
 # ---------------------------------------------------------------------------
 print()
-print("-- PageLayout：三档的内边距 / 限宽 / 页头排布 --")
+print("-- PageLayout：纯函数折算三档的内边距 / 限宽 / 页头排布 --")
 # ---------------------------------------------------------------------------
-p = PageLayout(title="标题", subtitle="副标题", actions=[ft.Button("操作")], controls=[ft.Text("内容")], max_content_width="content")
-_still(p)
-_still(p._column)
+xl = tokens.BREAKPOINT["xl"]
+md = tokens.BREAKPOINT["md"]
 
-p._on_self_size(_Size(tokens.BREAKPOINT["xl"] + 100))
-check("宽档内边距 32", p.padding, ft.Padding.all(32))
-check("宽档页头是 Row（操作在右）", type(p._column.controls[0]).__name__, "Row")
-ok("宽档按上限居中", type(p.content).__name__ == "Row")
-check("居中容器取 content 档宽度", p.content.controls[0].width, tokens.CONTENT_MAX["content"])
+wide_cls, wide_pad, wide_limit, wide_compact = _layout_for(
+    xl + 100, None, "content", has_actions=True
+)
+check("宽档 → expanded", wide_cls, "expanded")
+check("宽档内边距 32", wide_pad, ft.Padding.all(32))
+check("宽档限宽取 content 上限", wide_limit, tokens.CONTENT_MAX["content"])
+check("宽档有操作时页头不折行", wide_compact, False)
 
-p._on_self_size(_Size(tokens.BREAKPOINT["md"] + 10))
-check("中档内边距 24", p.padding, ft.Padding.all(24))
+mid_cls, mid_pad, mid_limit, mid_compact = _layout_for(
+    md + 10, None, "content", has_actions=True
+)
+check("中档 → medium", mid_cls, "medium")
+check("中档内边距 24", mid_pad, ft.Padding.all(24))
+check("中档有操作时页头不折行", mid_compact, False)
+check(
+    "中档限宽按可用宽度让位并量化 8px",
+    mid_limit,
+    ((md + 10 - 48) // 8) * 8,
+)
 
-p._on_self_size(_Size(tokens.BREAKPOINT["md"] - 10))
-check("窄档内边距 16", p.padding, ft.Padding.all(16))
-check("窄档页头折成两行（Column）", type(p._column.controls[0]).__name__, "Column")
-# 限宽靠"夹取"而不是"拆掉外壳"：结构在构建期定死，换档只改宽度 ——
-# 换外壳意味着整棵子树重挂，那才是真的会掉帧。
-check("窄档仍然只有一层外壳", type(p.content).__name__, "Row")
-narrow_w = tokens.BREAKPOINT["md"] - 10
+narrow_w = md - 10
+narrow_cls, narrow_pad, narrow_limit, narrow_compact = _layout_for(
+    narrow_w, None, "content", has_actions=True
+)
+check("窄档 → compact", narrow_cls, "compact")
+check("窄档内边距 16", narrow_pad, ft.Padding.all(16))
+check("窄档且有操作时页头折成 Column（header_compact=True）", narrow_compact, True)
 check(
     "窄档限宽自动让位到可用宽度（不再溢出）",
-    p.content.controls[0].width,
+    narrow_limit,
     ((narrow_w - 32) // 8) * 8,
 )
-ok("窄档的宽度小于上限", int(p.content.controls[0].width) < tokens.CONTENT_MAX["content"])
-check("内容一个都没少", len(p.controls), 1)
-
-p._on_self_size(_Size(tokens.BREAKPOINT["xl"] + 400))
+ok("窄档限宽确实小于 content 上限", narrow_limit < tokens.CONTENT_MAX["content"])
 check(
-    "再放大回上限值",
-    p.content.controls[0].width,
-    tokens.CONTENT_MAX["content"],
+    "compact 但没有 actions 时页头不折行",
+    _layout_for(narrow_w, None, None, has_actions=False)[3],
+    False,
 )
-ok("限宽取 8px 整数倍（量化，避免每像素重绘）", int(p.content.controls[0].width) % 8 == 0)
 
-explicit_pad = PageLayout(title="t", controls=[], padding=ft.Padding.all(7))
-_still(explicit_pad)
-_still(explicit_pad._column)
-explicit_pad._on_self_size(_Size(500))
-check("显式给的内边距不被档位覆盖", explicit_pad.padding, ft.Padding.all(7))
+quant = _layout_for(1000, None, "content")[2]
+check("限宽取 8px 整数倍（量化，避免每像素重绘）", quant % 8, 0)
+check("同一 8px 桶内限宽不变", _layout_for(1003, None, "content")[2], quant)
+ok("跨过 8px 桶限宽才变", _layout_for(1009, None, "content")[2] != quant)
 
-wide_limit = PageLayout(title="t", controls=[], max_content_width="reading")
-_still(wide_limit)
-_still(wide_limit._column)
-check("未量到宽度时先按上限", wide_limit._limit(), tokens.CONTENT_MAX["reading"])
-wide_limit._on_self_size(_Size(600))
+explicit_pad = ft.Padding.all(7)
 check(
-    "窄容器上上限自然让位（min 的结果，不是特判）",
-    wide_limit._limit(),
+    "显式给的内边距不被档位覆盖（宽档）",
+    _layout_for(xl + 100, explicit_pad, None)[1],
+    explicit_pad,
+)
+check(
+    "显式给的内边距不被档位覆盖（窄档）",
+    _layout_for(500, explicit_pad, None)[1],
+    explicit_pad,
+)
+check(
+    "显式内边距也参与限宽的可用宽度",
+    _layout_for(600, explicit_pad, "reading")[2],
+    ((600 - 14) // 8) * 8,
+)
+
+check(
+    "未量到宽度时 limit 先按 reading 上限",
+    _layout_for(None, None, "reading")[2],
+    tokens.CONTENT_MAX["reading"],
+)
+check(
+    "宽屏 reading 取上限",
+    _layout_for(2000, None, "reading")[2],
+    tokens.CONTENT_MAX["reading"],
+)
+check(
+    "窄容器上 reading 上限自然让位（min 的结果，不是特判）",
+    _layout_for(600, None, "reading")[2],
     ((600 - 32) // 8) * 8,
 )
-ok("让位后确实小于上限", wide_limit._limit() < tokens.CONTENT_MAX["reading"])
+ok(
+    "让位后确实小于 reading 上限",
+    _layout_for(600, None, "reading")[2] < tokens.CONTENT_MAX["reading"],
+)
+check("max_content_width 可用像素值", _layout_for(2000, None, 800)[2], 800)
+check("max_content_width=None 不限宽", _layout_for(1000, None, None)[2], None)
+
+check(
+    "首次上报：视口猜成宽档但自身是窄容器 → 写 width",
+    _should_set_width(None, 600, None, None, guess_width=1400, has_actions=True),
+    True,
+)
+check(
+    "同一档内拖动且不限宽 → 不写 width",
+    _should_set_width(900, 901, None, None, guess_width=1400),
+    False,
+)
+check(
+    "跨档 → 写 width",
+    _should_set_width(900, 700, None, None, guess_width=1400),
+    True,
+)
+check(
+    "同档且 8px 量化后的限宽不变 → 不写 width",
+    _should_set_width(900, 901, None, "wide", guess_width=1400),
+    False,
+)
+check(
+    "同档但 8px 量化后的限宽变化 → 写 width",
+    _should_set_width(900, 908, None, "wide", guess_width=1400),
+    True,
+)
+check(
+    "首次上报恰好命中上限且同档 → 不写 width",
+    _should_set_width(None, 2000, None, "content", guess_width=1400),
+    False,
+)
+
+# 组件快照冒烟：初始渲染（尚未量到自身宽度，档位按视口猜）
+r.update(1400, 900)
+wide_ui = build(
+    lambda: PageLayout(
+        title="标题",
+        subtitle="副标题",
+        actions=[ft.Button("操作")],
+        controls=[ft.Text("内容")],
+        max_content_width="content",
+        spacing=18,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        bgcolor="#123456",
+    )
+)
+ok("初始渲染得到根 Container", isinstance(wide_ui, ft.Container))
+check("宽档初始 padding 32", wide_ui.padding, ft.Padding.all(32))
+check("expand=None 默认 True", wide_ui.expand, True)
+check("bgcolor 透传到根 Container", wide_ui.bgcolor, "#123456")
+ok("根 Container 挂了 on_size_change", wide_ui.on_size_change is not None)
+ok("要求限宽时外层套居中 Row", isinstance(wide_ui.content, ft.Row))
+wide_row = wide_ui.content
+check(
+    "居中 Row：水平居中 + 纵向拉伸 + expand",
+    (wide_row.alignment, wide_row.vertical_alignment, wide_row.expand),
+    (ft.MainAxisAlignment.CENTER, ft.CrossAxisAlignment.STRETCH, True),
+)
+wide_inner = wide_row.controls[0]
+ok("Row 内是限宽 Container", isinstance(wide_inner, ft.Container))
+check("初始未量宽时限宽容器取上限", wide_inner.width, tokens.CONTENT_MAX["content"])
+ok("限宽容器内是内容 Column", isinstance(wide_inner.content, ft.Column))
+wide_col = wide_inner.content
+check(
+    "内容 Column：spacing / 对齐 / 滚动 / expand",
+    (wide_col.spacing, wide_col.horizontal_alignment, wide_col.scroll, wide_col.expand),
+    (18, ft.CrossAxisAlignment.STRETCH, ft.ScrollMode.AUTO, True),
+)
+check("Column 依次是页头 + 内容", len(wide_col.controls), 2)
+ok("宽档页头是 Row", isinstance(wide_col.controls[0], ft.Row))
+wide_title_block = wide_col.controls[0].controls[0]
+wide_title = wide_title_block.controls[0]
+check(
+    "标题单行省略",
+    (wide_title.no_wrap, wide_title.overflow, wide_title.size),
+    (True, ft.TextOverflow.ELLIPSIS, 20),
+)
+wide_subtitle = wide_title_block.controls[1]
+check(
+    "副标题单行省略",
+    (wide_subtitle.no_wrap, wide_subtitle.overflow, wide_subtitle.size),
+    (True, ft.TextOverflow.ELLIPSIS, 14),
+)
+
+r.update(600, 900)
+narrow_ui = build(
+    lambda: PageLayout(
+        title="标题",
+        subtitle="副标题",
+        actions=[ft.Button("操作")],
+        controls=[ft.Text("内容")],
+        max_content_width="reading",
+    )
+)
+check("窄档初始 padding 16", narrow_ui.padding, ft.Padding.all(16))
+ok("窄档仍套限宽 Row", isinstance(narrow_ui.content, ft.Row))
+narrow_row = narrow_ui.content
+narrow_col = narrow_row.controls[0].content
+ok("窄档 + 有操作时页头折成 Column", isinstance(narrow_col.controls[0], ft.Column))
+narrow_header = narrow_col.controls[0]
+check("折行页头两段：标题块 + 操作行", len(narrow_header.controls), 2)
+ok("操作行是 wrap Row", isinstance(narrow_header.controls[1], ft.Row))
+check("折行后标题块不再 expand", narrow_header.controls[0].expand, False)
+check(
+    "窄档初始未量宽时仍先按 reading 上限",
+    narrow_row.controls[0].width,
+    tokens.CONTENT_MAX["reading"],
+)
+
+plain_ui = build(lambda: PageLayout(title="标题", controls=[ft.Text("内容")]))
+check("max_content_width=None 不套居中 Row", isinstance(plain_ui.content, ft.Column), True)
+check("无操作时页头仍是 Row", isinstance(plain_ui.content.controls[0], ft.Row), True)
+
+no_header_ui = build(lambda: PageLayout(controls=[ft.Text("内容")]))
+check(
+    "无标题无操作时页头不渲染，只剩内容",
+    len(no_header_ui.content.controls),
+    1,
+)
+check(
+    "显式 padding 优先于档位（组件）",
+    build(lambda: PageLayout(padding=ft.Padding.all(7))).padding,
+    ft.Padding.all(7),
+)
+check("expand=False 原样保留", build(lambda: PageLayout(expand=False)).expand, False)
+check("expand=int 原样保留", build(lambda: PageLayout(expand=2)).expand, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -417,7 +568,7 @@ print("-- 私有运行时字段不得成为 dataclass 字段 --")
 # 只看真正的实例字段：flet 1.2 在基类上用 ClassVar 声明 ``_client_writable`` 等
 # 运行时规则，它们会出现在 ``__dataclass_fields__`` 里，但不是本类声明的字段。
 _FLET_FIELDS = {"_values", "_dirty", "_i", "_c", "_internals"}
-for _cls in (PageLayout, Descriptions, Grid):
+for _cls in (Descriptions, Grid):
     _bad = [
         f.name
         for f in dataclasses.fields(_cls)

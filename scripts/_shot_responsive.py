@@ -87,6 +87,7 @@ def _table() -> ft.Control:
     )
 
 
+@ft.component
 def _page() -> ft.Control:
     global _DESC
     _DESC = Descriptions(
@@ -123,23 +124,38 @@ def _page() -> ft.Control:
     )
 
 
+def _rendered_root(page: ft.Page) -> ft.Container | None:
+    """从页面控件树里取 PageLayout 渲染出的根 Container（走公开控件结构）。"""
+    raw = getattr(page.views[0], "controls", None)
+    if isinstance(raw, (list, tuple)):
+        candidates = list(raw)
+    elif raw is not None:
+        candidates = [raw]
+    else:
+        candidates = []
+    for item in candidates:
+        node = ft.unwrap_component(item)
+        if isinstance(node, ft.Container) and isinstance(
+            node.content, (ft.Row, ft.Column)
+        ):
+            return node
+    return None
+
+
 def main(page: ft.Page) -> None:
     page.title = "RSPROBE"
     page.window.width = WIDTH
     page.window.height = HEIGHT
     apply_theme(page, ThemeState(mode="dark" if DARK else "light"))
     apply_responsive(page)
-    layout: ft.Control | None = None
 
     # 等一拍再**建**再挂：窗口尺寸是"异步落地"的，main() 里读到的 page.width 还是
-    # 启动时那个值。等 apply_responsive 收到 resize 之后再构造，viewport() 才是真的
-    # —— 这也是应用里"页面依赖启动宽度"时的正确写法（建在 try 之前也没用，
-    # 因为控件的 init() 在构造时就跑了）。
+    # 启动时那个值。等 apply_responsive 收到 resize 之后再渲染，viewport() 才是真的
+    # —— 这也是应用里"页面依赖启动宽度"时的正确写法。PageLayout 现在是函数组件，
+    # 本身就需要在渲染上下文里构建（page.render 负责）。
     async def _mount() -> None:
-        nonlocal layout
         await asyncio.sleep(0.8)
-        layout = _page()
-        page.add(layout)
+        page.render(_page)
         print(
             f"probe width={WIDTH} -> viewport={viewport().width}"
             f" class={viewport().size_class}",
@@ -149,21 +165,29 @@ def main(page: ft.Page) -> None:
     page.run_task(_mount)
 
     if os.environ.get("CS_UI_PROBE_DEBUG"):
-        # 首帧之后再对账一次：page.width / viewport / PageLayout 自己量到的宽度与档位。
+        # 首帧之后再对账一次：page.width / viewport / PageLayout 渲染出的公开结构。
         # 用来区分"事件没来"和"事件来了但没上屏"。
         async def _diag() -> None:
             await asyncio.sleep(2.5)
-            if layout is None:
+            root = _rendered_root(page)
+            if root is None:
                 print("DIAG not mounted yet", flush=True)
                 return
-            inner = layout.content.controls[0] if layout._centered else None
-            col = layout._column
-            head = col.controls[0] if col and col.controls else None
+            centered = isinstance(root.content, ft.Row)
+            inner = root.content.controls[0] if centered else None
+            col = (
+                inner.content
+                if isinstance(inner, ft.Container)
+                else root.content
+            )
+            head = col.controls[0] if isinstance(col, ft.Column) and col.controls else None
+            pad = root.padding
             print(
                 f"DIAG page.width={page.width} vp={viewport().width}"
-                f" vp_cls={viewport().size_class} self_w={layout._width}"
-                f" cls={layout._cls} hdr={type(head).__name__}"
-                f" padL={getattr(layout.padding, 'left', layout.padding)}"
+                f" vp_cls={viewport().size_class}"
+                f" hdr={type(head).__name__}"
+                f" padL={getattr(pad, 'left', pad)}"
+                f" centered={centered}"
                 f" inner={getattr(inner, 'width', None)}"
                 f" desc_col={getattr(_DESC, 'column', None)}",
                 flush=True,

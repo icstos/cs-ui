@@ -10,21 +10,25 @@
 
 用法::
 
-    PageLayout(
-        title="用户管理",
-        subtitle="管理系统用户、角色与权限",
-        controls=[user_table, Pagination(...)],
-    )
+    @ft.component
+    def UsersPage() -> ft.Control:
+        return PageLayout(
+            title="用户管理",
+            subtitle="管理系统用户、角色与权限",
+            controls=[user_table, Pagination(...)],
+        )
+
+PageLayout 是 ``@ft.component`` 函数组件：根 ``ft.Container`` 的 ``on_size_change``
+把实测宽度交给 ``use_state``，宽度跨档或限宽按 8px 变化时触发组件重渲染，重新
+派生内边距、页头排布与限宽容器 —— 量的是**自己**，不是窗口。
 """
 
 from __future__ import annotations
 
-from dataclasses import field
-
 import flet as ft
 
 from ui.core.constants import StyleType
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.responsive import size_class, viewport
 from ui.core.tokens import (
     CONTENT_MAX,
@@ -45,259 +49,258 @@ TITLE_SIZE = FONT_SIZE["headline"]
 SUBTITLE_SIZE = FONT_SIZE["body"]
 
 
-@ft.control
-class PageLayout(ft.Container):
-    """标准页面骨架容器，继承自 :class:`flet.Container`。
+def _hpad(pad: ft.PaddingValue) -> int:
+    """左右内边距之和。``padding`` 允许是 int / Padding / 字符串，都得认。"""
+    if isinstance(pad, (int, float)):
+        return int(pad) * 2
+    if isinstance(pad, ft.Padding):
+        return int(pad.left or 0) + int(pad.right or 0)
+    return 0
+
+
+def _limit_for(
+    width: float | int | None,
+    pad: ft.PaddingValue,
+    max_content_width: int | str | None,
+) -> int | None:
+    """内容宽度：不超过 ``max_content_width``，也不超过自己装得下的宽度。
+
+    没量到自身宽度（``width is None``）时先退回上限 ``cap``；量到之后按
+    ``avail = width - 左右内边距`` 夹取，并量化到 8px 网格避免每像素重渲染。
+    窄容器上 ``cap`` 被可用宽度压住，所以"窄容器自动失效"不是特判，是 min() 的
+    必然结果 —— 也就不会出现"宽度钉死、内容溢出"。
+    """
+    value = max_content_width
+    if value is None:
+        return None
+    cap = (
+        CONTENT_MAX.get(value.strip().lower())
+        if isinstance(value, str)
+        else int(value)
+    )
+    if cap is None:
+        return None
+    if width is None:
+        return cap
+    avail = int(max(0, float(width) - _hpad(pad)))
+    # 8px 量化：一整段拖动只改上百次，而不是每像素一次。
+    return max(8, min(int(cap), avail) // 8 * 8)
+
+
+def _layout_for(
+    width: float | int | None,
+    padding: ft.PaddingValue | None,
+    max_content_width: int | str | None,
+    *,
+    guess_width: float | int | None = None,
+    has_actions: bool = False,
+) -> tuple[str, ft.PaddingValue, int | None, bool]:
+    """把「自身宽度 + 公开 props」折算成渲染所需的纯结果。
+
+    返回 ``(cls, pad, limit, header_compact)``：
+
+    * ``width=None`` 表示还没量到自身宽度，档位先按 ``guess_width``（通常是当前
+      ``viewport().width``）猜一次，与旧 ``init()`` 的行为一致；
+    * 显式 ``padding`` 优先，不被档位覆盖；
+    * ``limit`` 按 :func:`_limit_for` 夹取，有宽度时量化到 8px；
+    * ``header_compact`` 只在 compact 且有 actions 时为 True（页头折成 Column）。
+    """
+    basis = guess_width if width is None else width
+    cls = size_class(basis)
+    pad = padding if padding is not None else ft.Padding.all(PAGE_PAD[cls])
+    limit = _limit_for(width, pad, max_content_width)
+    header_compact = cls == "compact" and bool(has_actions)
+    return cls, pad, limit, header_compact
+
+
+def _should_set_width(
+    old_width: float | int | None,
+    new_width: float | int | None,
+    padding: ft.PaddingValue | None,
+    max_content_width: int | str | None,
+    *,
+    guess_width: float | int | None = None,
+    has_actions: bool = False,
+) -> bool:
+    """自身宽度上报是否值得写进 ``use_state``。
+
+    只在「size_class 变化」或「限宽存在且 8px 量化后的 limit 变化」时返回
+    True；同一档内拖动且不影响限宽时不触发组件重渲染。
+    """
+    old_cls, _, old_limit, _ = _layout_for(
+        old_width,
+        padding,
+        max_content_width,
+        guess_width=guess_width,
+        has_actions=has_actions,
+    )
+    new_cls, _, new_limit, _ = _layout_for(
+        new_width,
+        padding,
+        max_content_width,
+        guess_width=guess_width,
+        has_actions=has_actions,
+    )
+    return new_cls != old_cls or (
+        max_content_width is not None and new_limit != old_limit
+    )
+
+
+def _build_header(
+    title: str,
+    subtitle: str,
+    actions: list[ft.Control],
+    *,
+    compact: bool,
+) -> ft.Control | None:
+    """构建标题区；无标题且无操作按钮时返回 None。"""
+    has_title = bool(title or subtitle)
+    if not has_title and not actions:
+        return None
+
+    left: list[ft.Control] = []
+    if title:
+        # 页头只允许一行：标题变长时该省略，而不是把右侧操作挤出屏幕，
+        # 或者把页头撑成三行、把内容整体往下推。
+        left.append(
+            ft.Text(
+                title,
+                size=TITLE_SIZE,
+                weight=FONT_WEIGHT["bold"],
+                no_wrap=True,
+                overflow=ft.TextOverflow.ELLIPSIS,
+            )
+        )
+    if subtitle:
+        left.append(
+            ft.Text(
+                subtitle,
+                size=SUBTITLE_SIZE,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+                no_wrap=True,
+                overflow=ft.TextOverflow.ELLIPSIS,
+            )
+        )
+
+    title_block = ft.Column(controls=left, spacing=2, expand=not compact)
+    if compact and actions:
+        # 窄窗口：操作折到标题下方一行。挤在同一行里，要么标题被压成省略号、
+        # 要么按钮被裁掉一半 —— 都不如换行体面。
+        return ft.Column(
+            spacing=SPACE["2"],
+            controls=[
+                title_block,
+                ft.Row(
+                    controls=list(actions),
+                    wrap=True,
+                    spacing=SPACE["2"],
+                    run_spacing=SPACE["2"],
+                ),
+            ],
+        )
+
+    return ft.Row(
+        controls=[title_block, *actions],
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=SPACE["3"],
+    )
+
+
+@ft.component
+def PageLayout(
+    title: str = "",
+    subtitle: str = "",
+    actions: list[ft.Control] | None = None,
+    controls: list[ft.Control] | None = None,
+    padding: ft.PaddingValue | None = None,
+    max_content_width: int | str | None = None,
+    spacing: int = SPACE["3"],
+    scroll: ft.ScrollMode | None = ft.ScrollMode.AUTO,
+    horizontal_alignment: ft.CrossAxisAlignment = ft.CrossAxisAlignment.START,
+    bgcolor: ft.ColorValue = ft.Colors.TRANSPARENT,
+    expand: bool | int | None = None,
+) -> ft.Control:
+    """标准页面骨架组件：页头 + 可滚动内容列，按自身宽度自适应。
 
     Args:
-        controls: 页面内容控件列表。
         title: 页面标题，为空则不渲染标题区。
         subtitle: 页面副标题。
-        actions: 标题右侧的操作区控件（如按钮）；**窄窗口自动折到标题下方**。
-        padding: 页面内边距；``None``（默认）表示跟着窗口档位走
+        actions: 标题右侧的操作区控件（如按钮）；**窄容器自动折到标题下方**。
+        controls: 页面内容控件列表。
+        padding: 页面内边距；``None``（默认）表示跟着自身宽度档位走
             （16 / 24 / 32，见 :data:`~ui.core.tokens.PAGE_PAD`）。
         max_content_width: 内容最大宽度 —— ``"reading"``（720）/ ``"content"``（1120）/
-            ``"wide"``（1440）/ 具体像素。``None`` 表示不限宽。窄窗口下自动失效。
+            ``"wide"``（1440）/ 具体像素。``None`` 表示不限宽。窄容器下自动失效。
         spacing: 内容间距，默认 12。
         scroll: 滚动模式，默认 ``AUTO``；传 ``None`` 关闭滚动。
         horizontal_alignment: 内容水平对齐方式。
         bgcolor: 页面背景色。
+        expand: 是否填满父容器剩余空间；``None``（默认）视作 ``True``。
 
     Notes:
-        响应式只做三件事，且**都不重建内容**：换内边距、按上限居中、窄屏把页头
-        操作折到第二行。跨档时才执行一次（拖动窗口的过程中不参与），
-        所以它不会成为滚动与拖拽的负担。这些都在 ``init`` 与 ``on_size_change``
-        里完成 —— 因此组件树（冻结）中它是静态的，见 ``SPEC`` 里的 warn。
+        响应式只做三件事：换内边距、按上限居中、窄容器把页头操作折到第二行。
+        根 ``ft.Container`` 用 ``on_size_change`` 量**自己**的宽度（不看窗口），
+        只在跨档或限宽按 8px 变化时写回 ``use_state``；组件随之重渲染并重新派生
+        等价的控件树。同一档内拖动不触发重渲染。
     """
+    width, set_width = ft.use_state(None)
+    guess_width = viewport().width
+    action_list = list(actions) if actions else []
+    control_list = list(controls) if controls else []
+    cls, pad, limit, _ = _layout_for(
+        width,
+        padding,
+        max_content_width,
+        guess_width=guess_width,
+        has_actions=bool(action_list),
+    )
 
-    controls: list[ft.Control] = field(default_factory=list)
-    title: str = ""
-    subtitle: str = ""
-    actions: list[ft.Control] = field(default_factory=list)
-    padding: ft.PaddingValue | None = None
-    max_content_width: int | str | None = None
-    spacing: int = SPACE["3"]
-    scroll: ft.ScrollMode | None = ft.ScrollMode.AUTO
-    horizontal_alignment: ft.CrossAxisAlignment = ft.CrossAxisAlignment.START
-    bgcolor: ft.ColorValue = ft.Colors.TRANSPARENT
+    def _on_self_size(e: ft.LayoutSizeChangeEvent) -> None:
+        """自身宽度变了：跨档或限宽（8px 量化）变化时写回 state 触发重渲染。"""
+        new_width = getattr(e, "width", None)
+        if new_width is None:
+            return
+        if _should_set_width(
+            width,
+            new_width,
+            padding,
+            max_content_width,
+            guess_width=guess_width,
+            has_actions=bool(action_list),
+        ):
+            set_width(new_width)
 
-    # ---- 运行时状态（不属于公开 API） ----
-    #
-    # 注意：这些**不能写成带类型注解的字段**。``@ft.control`` 会把它变成 dataclass
-    # 字段，而 flet 序列化时会遍历所有 ``ft.Control`` 类型的字段 —— 于是 ``_column``
-    # 会被当成 PageLayout 的另一个子控件，和 ``content`` 里那一份**各挂一次**。
-    # 之后对 ``_column`` 调 update()，补丁会打到客户端那份看不见的副本上：
-    # 对象状态全对、界面纹丝不动。不带注解的类属性不参与 dataclass，也就不会被序列化。
-    _column = None  # ft.Column | None
-    _header = None  # ft.Control | None
-    _centered = False
-    _pad_user = None  # ft.PaddingValue | None
-    _cls = "expanded"
-    _header_compact = False
-    _width = None  # float | None
-    _limit_applied = None  # int | None
+    body: list[ft.Control] = []
+    header = _build_header(title, subtitle, action_list, compact=cls == "compact")
+    if header is not None:
+        body.append(header)
+    body.extend(control_list)
 
-    def init(self) -> None:
-        if self.expand is None:
-            self.expand = True
+    column = ft.Column(
+        controls=body,
+        spacing=spacing,
+        scroll=scroll,
+        horizontal_alignment=horizontal_alignment,
+        expand=True,
+    )
 
-        # 初始档位只能先按窗口猜一次：控件此刻还没量过，首个 on_size_change 会纠正它。
-        self._cls = size_class(viewport().width)
-
-        body: list[ft.Control] = []
-        self._header_compact = self._header_shape()
-        self._header = self._build_header()
-        if self._header is not None:
-            body.append(self._header)
-        body.extend(self.controls)
-
-        self._column = ft.Column(
-            controls=body,
-            spacing=self.spacing,
-            scroll=self.scroll,
-            horizontal_alignment=self.horizontal_alignment,
+    # 限宽只在**要求**限宽时才套一层 Row：不需要的页面不该多一次布局。
+    content: ft.Control = column
+    if max_content_width is not None:
+        content = ft.Row(
             expand=True,
+            alignment=ft.MainAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+            controls=[ft.Container(width=limit, content=column)],
         )
-        # 用户显式给的内边距要留住 —— 否则第二次计算时会把自己的结果当成"显式值"。
-        self._pad_user = self.padding
-        self.padding = self._pad()
 
-        # 限宽只在**要求**限宽时才套一层 Row：不需要的页面不该多一次布局。
-        # 结构在构建期定死，运行期只改里面那个 Container 的宽度 —— 换档不重挂子树。
-        if self.max_content_width is not None:
-            self._limit_applied = self._limit()
-            self.content = ft.Row(
-                expand=True,
-                alignment=ft.MainAxisAlignment.CENTER,
-                vertical_alignment=ft.CrossAxisAlignment.STRETCH,
-                controls=[
-                    ft.Container(width=self._limit_applied, content=self._column)
-                ],
-            )
-            self._centered = True
-        else:
-            self.content = self._column
-
-        # 量**自己**的宽度，不看窗口：PageLayout 可能放在侧栏、分栏、对话框里，
-        # 那些场景下"窗口很宽"与"我很窄"同时成立，按窗口判断必然错。
-        self.on_size_change = self._on_self_size
-
-    # ------------------------------------------------------------------
-    # 响应式
-    # ------------------------------------------------------------------
-    def _on_self_size(self, e: ft.LayoutSizeChangeEvent) -> None:
-        """自身宽度变了：跨档就换内边距与页头排布，限宽则每 8px 跟一次。
-
-        限宽必须跟着**实际宽度**走，不能只在跨档时算一次：容器从 1200 收到 900
-        仍属同一档，若宽度还钉在 1120，内容就会溢出被裁掉。所以这里按 8px 量化 ——
-        一整段拖动只触发上百次属性更新，而不是每像素一次。
-
-        在 ``@ft.component`` 渲染出的**冻结树**里，这里的每一次赋值都会被 flet
-        拒绝（``Frozen controls cannot be updated``），连 ``update()`` 也调不动。
-        那种场景下的响应式要走 ``use_responsive()`` + 整页重渲染（档位一变重新
-        构建页面），所以这里直接返回：初始值来自 ``init()`` 时的档位，页面照常渲染。
-        """
-        if self._column is None or hasattr(self, "_frozen"):
-            return
-        width = getattr(e, "width", None)
-        self._width = width
-        cls = size_class(width)
-
-        if cls != self._cls:
-            self._cls = cls
-            self.padding = self._pad()
-            # 只有**形态真的变了**才重建页头（紧凑 ↔ 非紧凑）。同一形态只是宽度
-            # 不同时重建毫无意义，而且白送一次结构补丁 —— 那是最贵也最容易出事
-            # 的一种更新（见 ``_swap_header`` 的说明）。
-            if self._header_shape() != self._header_compact:
-                self._swap_header()
-            self.update()
-
-        if not self._centered:
-            return
-        limit = self._limit()
-        if limit is None or limit == self._limit_applied:
-            return
-        self._limit_applied = limit
-        inner = self.content.controls[0] if self.content is not None else None
-        if isinstance(inner, ft.Container):
-            inner.width = limit
-            self.update()
-
-    def _header_shape(self) -> bool:
-        """页头是不是"紧凑形态"（操作折到第二行）。没有操作时两种形态一样。"""
-        return self._cls == "compact" and bool(self.actions)
-
-    def _swap_header(self) -> None:
-        """换掉页头那一格。
-
-        只动 ``controls[0]`` 这一格、不做整列重建：列表按格替换是 flet 补丁里
-        最稳的一种（新增/删除整棵子树时，客户端会在布局过程中重挂，容易把整帧
-        卡住）。代价是这一格必须"一格换一格"。
-        """
-        header = self._build_header()
-        if header is None or self._header is None:
-            return
-        self._header_compact = self._header_shape()
-        self._column.controls[0] = header
-        self._header = header
-        self._column.update()
-
-    def _hpad(self) -> int:
-        """左右内边距之和。``padding`` 允许是 int / Padding / 字符串，都得认。"""
-        pad = self._pad()
-        if isinstance(pad, (int, float)):
-            return int(pad) * 2
-        if isinstance(pad, ft.Padding):
-            return int(pad.left or 0) + int(pad.right or 0)
-        return 0
-
-    def _pad(self) -> ft.PaddingValue:
-        """内边距：显式给了就照给的，否则按档位取。"""
-        if self._pad_user is not None:
-            return self._pad_user
-        return ft.Padding.all(PAGE_PAD[self._cls])
-
-    def _limit(self) -> int | None:
-        """内容宽度：不超过 ``max_content_width``，也不超过自己装得下的宽度。
-
-        两件事一次做完：宽屏居中限宽（``cap`` 生效），窄屏自然铺满
-        （``cap`` 被可用宽度压住）。所以"窄容器上自动失效"不是特判，
-        是 min() 的必然结果 —— 也就不会出现"宽度钉死、内容溢出"。
-        """
-        value = self.max_content_width
-        if value is None:
-            return None
-        cap = (
-            CONTENT_MAX.get(value.strip().lower())
-            if isinstance(value, str)
-            else int(value)
-        )
-        if cap is None:
-            return None
-        if self._width is None:
-            return cap
-        avail = int(max(0, self._width - self._hpad()))
-        # 8px 量化：一整段拖动只改上百次，而不是每像素一次。
-        return max(8, min(int(cap), avail) // 8 * 8)
-
-    # ------------------------------------------------------------------
-    # 内部方法
-    # ------------------------------------------------------------------
-
-    def _build_header(self) -> ft.Control | None:
-        """构建标题区；无标题且无操作按钮时返回 None。"""
-        has_title = bool(self.title or self.subtitle)
-        if not has_title and not self.actions:
-            return None
-
-        left: list[ft.Control] = []
-        if self.title:
-            # 页头只允许一行：标题变长时该省略，而不是把右侧操作挤出屏幕，
-            # 或者把页头撑成三行、把内容整体往下推。
-            left.append(
-                ft.Text(
-                    self.title,
-                    size=TITLE_SIZE,
-                    weight=FONT_WEIGHT["bold"],
-                    no_wrap=True,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
-            )
-        if self.subtitle:
-            left.append(
-                ft.Text(
-                    self.subtitle,
-                    size=SUBTITLE_SIZE,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                    no_wrap=True,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
-            )
-
-        compact = self._cls == "compact"
-        title_block = ft.Column(controls=left, spacing=2, expand=not compact)
-        if compact and self.actions:
-            # 窄窗口：操作折到标题下方一行。挤在同一行里，要么标题被压成省略号、
-            # 要么按钮被裁掉一半 —— 都不如换行体面。
-            return ft.Column(
-                spacing=SPACE["2"],
-                controls=[
-                    title_block,
-                    ft.Row(
-                        controls=list(self.actions),
-                        wrap=True,
-                        spacing=SPACE["2"],
-                        run_spacing=SPACE["2"],
-                    ),
-                ],
-            )
-
-        return ft.Row(
-            controls=[title_block, *self.actions],
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            spacing=SPACE["3"],
-        )
+    return ft.Container(
+        expand=True if expand is None else expand,
+        padding=pad,
+        bgcolor=bgcolor,
+        on_size_change=_on_self_size,
+        content=content,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -677,16 +680,11 @@ SPEC = Spec(
             "而不是把右侧操作挤出屏幕、或把页头撑成三行。"
         ),
         info(
-            "响应式量的是**自身宽度**（on_size_change），不是窗口宽度。所以把它放进"
-            "侧栏、分栏、对话框里同样正确：「窗口很宽，我很窄」时它会按窄的排版。"
-            "同一档内拖动只改内边距与限宽两个属性，不重建任何子树；页头形态在构建期"
-            "按档位定下来 —— 页面用组件挂载时，档位一变整页重渲染，形态自然跟着换。"
-        ),
-        warn(
-            "把 PageLayout 放进 @ft.component 渲染出的树里时，它是**冻结**的："
-            "on_size_change 里的赋值会被 flet 拒绝（Frozen controls cannot be updated）。"
-            "那种场景要在组件里 use_responsive()，档位一变整页重渲染，而不是让 "
-            "PageLayout 在事件里改自己。"
+            "响应式量的是**自身宽度**（根 Container 的 on_size_change），不是窗口宽度。"
+            "所以把它放进侧栏、分栏、对话框里同样正确：「窗口很宽，我很窄」时它会按窄的"
+            "排版。处理器只在档位变化或 8px 量化后的限宽变化时把实测宽度写进 use_state，"
+            "组件随即重渲染并重新派生 padding、页头形态与限宽容器；同一档内拖动不触发"
+            "重渲染，也不原地改写已挂载的控件树。"
         ),
         info(
             "max_content_width 在窄容器上自动失效 —— 小屏幕上再限宽等于把内容挤没。"
