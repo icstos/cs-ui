@@ -897,6 +897,9 @@ def code_panel(source: str) -> ft.Control:
 # -- 示例卡 -----------------------------------------------------------------
 @ft.component
 def _example_card(item: Example) -> ft.Control:
+    from ui.core.theme import use_theme
+
+    use_theme()  # 订阅主题：示例里现算的语义色（semantic_text / accent_*）跟着换档
     show_code, set_show_code = ft.use_state(False)
 
     head: list[ft.Control] = [

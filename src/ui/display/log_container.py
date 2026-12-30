@@ -35,8 +35,9 @@ from ui.core import fonts
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_line
 from ui.core.i18n import t, use_t
+from ui.core.theme import use_theme_colors
+from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, ThemeModeColors
 from ui.input.button import Button
-from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, semantic_text
 
 __all__ = ["LogContainer"]
 
@@ -80,22 +81,23 @@ _ROLE: dict[str, str] = {
 }
 
 
-def _color(line: str) -> ft.ColorValue:
-    """这一行的文字颜色：有级别词按级别，没有就是正文色。
+def _color(line: str, colors: ThemeModeColors) -> ft.ColorValue:
+    """这一行的文字颜色：有级别词按当前档语义色，没有就是正文色。
 
-    在渲染期调用（而不是模块加载时算成常量），主题一换颜色跟着换。
+    由调用方在渲染期传入当前 ``theme_mode`` 的配色配置（而不是在这里取一次
+    模块级常量）：主题一换颜色就跟着换。
     """
     match = _LEVEL.search(line)
     if match is None:
         return TEXT
-    return semantic_text(_ROLE[match.group(1).lower()])
+    return colors.text(_ROLE[match.group(1).lower()])
 
 
-def _log_text(line: str) -> ft.Text:
+def _log_text(line: str, colors: ThemeModeColors) -> ft.Text:
     return ft.Text(
         line,
         size=FONT_SIZE["small"],
-        color=_color(line),
+        color=_color(line, colors),
         font_family=fonts.monospace_family(),
         font_family_fallback=fonts.monospace_font_fallback(),
         style=ft.TextStyle(height=1.6),
@@ -136,7 +138,8 @@ class LogContainer:
     def ui(self) -> ft.Control:
         """渲染成控件。放进页面时调它：``Column([logs.ui()])``。"""
         use_t()
-        lines = [_log_text(text) for text in self.logs]
+        colors = use_theme_colors()  # 订阅主题：级别色按当前 theme_mode 取
+        lines = [_log_text(text, colors) for text in self.logs]
         if not lines:
             # 空面板不能是一块空框：深色主题下它和「加载失败」长得一模一样。
             # 贴顶而不是居中 —— 日志从顶部开始流，居中会让人等一条永远不会

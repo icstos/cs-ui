@@ -91,16 +91,27 @@ import ui
 
 button = api_store.get("Button")
 check(
-    "Button 自家字段数（height/elevation/style_type/variant/size/shape/plain/is_primary）",
-    len(button["properties"]),
-    8,
+    "Button 是主题感知函数组件（渲染为 ft.Button）",
+    (button["kind"], button["pattern"]),
+    ("function", "function"),
 )
-check("Button 基类", button["bases"], ["flet.Button"])
-check(
-    "Button.plain 的行尾注释被捞出来",
-    next(p for p in button["properties"] if p["name"] == "plain").get("doc"),
-    "中心是否镂空",
+button_args = {a["name"]: a for a in button["args"]}
+check("Button 第一个参数是 content", button["args"][0]["name"], "content")
+check_true(
+    "Button 签名含自家参数（style_type / variant / size / shape / plain / is_primary / height / elevation）",
+    {
+        "style_type",
+        "variant",
+        "size",
+        "shape",
+        "plain",
+        "is_primary",
+        "height",
+        "elevation",
+    }
+    <= set(button_args),
 )
+check("Button 的 elevation 默认 0", button_args["elevation"]["default"], "0")
 
 input_entry = api_store.get("Input")
 input_names = [p["name"] for p in input_entry["properties"]]

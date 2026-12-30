@@ -62,6 +62,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from functools import lru_cache
+
 import flet as ft
 
 from ui.core import palette
@@ -96,6 +100,10 @@ __all__ = [
     "SPACE",
     "SPACE_STEPS",
     "STATE",
+    "THEME_COLORS",
+    "THEME_MODES",
+    "AccentTone",
+    "ThemeModeColors",
     "accent_fill",
     "accent_on",
     "accent_soft",
@@ -113,6 +121,7 @@ __all__ = [
     "semantic",
     "semantic_text",
     "state_layer",
+    "theme_colors",
 ]
 
 # ---------------------------------------------------------------------------
@@ -359,7 +368,8 @@ DISABLED_OPACITY: dict[str, float] = {"label": 0.38, "container": 0.12}
 #
 #   SEMANTIC      填充：徽标实底 / 状态点 / 进度段
 #   SEMANTIC_ON   该填充上的前景（徽标里的文字与图标）
-#   SEMANTIC_TEXT 该角色作为页面文字 / 图标 / 细边框时的颜色
+#   SEMANTIC_TEXT 该角色作为页面文字 / 图标 / 细边框时的颜色（对自身 12% 淡底
+#                 也解到同一目标对比度，所以比填充更极端一档）
 #
 # 取值不再手挑，而是由 :func:`ui.core.palette.semantic_scale` **按目标对比度
 # 解出来**：四个角色都解到同一个 5.0:1（深色 7.0:1），于是"成功"与"警告"在
@@ -400,7 +410,9 @@ SEMANTIC_TEXT: dict[str, dict[str, str]] = {
 #: 这个数字只能有一处：散在九个组件里各写一遍时，0.10 / 0.12 / 0.15 / 0.18 都
 #: 有，"轻轻染一点色"于是成了深浅不同的四种红。取 12% 与 M3 的
 #: "selected state layer" 同值 —— 这是唯一一个 flet 内置控件也在用的档位。
-SEMANTIC_TINT: float = 0.12
+#: 数值本体定义在 :data:`ui.core.palette.SEMANTIC_TINT`：配色解算（淡底上的
+#: 文字对比度）与这里叠淡底必须同值，所以只保留一个事实源、这里只是引用。
+SEMANTIC_TINT: float = palette.SEMANTIC_TINT
 
 #: 大面积淡底（对话框标题带、提示条整行）的透明度。
 #:
@@ -420,6 +432,136 @@ M3_ACCENT: dict[str, tuple[ft.Colors, ft.Colors]] = {
 
 #: 全部可用的强调角色：M3 的三个 + 框架补的五个语义角色。
 ACCENT_ROLES: tuple[str, ...] = (*M3_ACCENT, *SEMANTIC_ROLES)
+
+
+# ---------------------------------------------------------------------------
+# 基于 theme_mode 的配色配置
+#
+# 上面的 SEMANTIC / SEMANTIC_ON / SEMANTIC_TEXT 只回答了"某个角色某一档是什么
+# 颜色"；控件真正需要的是**一整套按当前 theme_mode 取用的配置**：
+#
+#   * 语义色是 Python 按模式解出的具体 hex，构造控件时取一次就固化了 ——
+#     切到深色后深墨文字压在深底上，对比度直接掉到读不清；
+#   * M3 的三族（primary/secondary/tertiary）是角色名，由 Flutter 运行时解析，
+#     不需要按模式换值，但和语义色放在同一张表里，组件只认一个入口。
+#
+# 于是把八个角色 × 两档模式收成 :data:`THEME_COLORS`：键是 theme_mode
+# （``"light"`` / ``"dark"``），值是 :class:`ThemeModeColors`。组件在
+# ``@ft.component`` 里用 :func:`ui.core.theme.use_theme_colors` 取当前档
+# （订阅主题变化），或对 ``@ft.control`` 类用 :func:`ui.core.theme.themed`
+# 包一层随主题重绘的节点 —— 取到的是哪一档，颜色就是哪一档的，不会再"串档"。
+# ---------------------------------------------------------------------------
+#: 明暗两档 ``theme_mode``（:attr:`ui.core.theme.ThemeState.mode_name` 的取值域）。
+THEME_MODES: tuple[str, str] = ("light", "dark")
+
+
+@dataclass(frozen=True, slots=True)
+class AccentTone:
+    """一个强调角色在某一档 ``theme_mode`` 下的完整配色（不可变五色组）。
+
+    Attributes:
+        role: 强调角色名（``primary`` / ``secondary`` / ``tertiary`` /
+            ``success`` / ``warning`` / ``danger`` / ``info`` / ``neutral``）。
+        fill: 实底色 —— 徽标、状态点、实心按钮、进度段。
+        on: ``fill`` 上的前景 —— 实底上的文字与图标。
+        text: 压在表面色上的文字 / 图标 / 细边框。
+        soft: ``text`` 的 12% 淡底（小块：图标底座、标签、选中胶囊）。
+        wash: ``text`` 的 8% 淡底（大面积：提示条整行、错误块）。
+    """
+
+    role: str
+    fill: ft.ColorValue
+    on: ft.ColorValue
+    text: ft.ColorValue
+    soft: str
+    wash: str
+
+
+@dataclass(frozen=True, slots=True)
+class ThemeModeColors:
+    """一档 ``theme_mode`` 下的全部强调角色配色配置。
+
+    ``fill`` / ``on`` / ``text`` / ``soft`` / ``wash`` 是 :func:`accent_fill`
+    等函数的唯一数据源；组件拿到的永远是一档模式下的完整配置，不会把浅色档
+    的文字色配到深色档的底上。
+
+    Attributes:
+        mode: 这档配置服务的明暗模式（``"light"`` / ``"dark"``）。
+        tones: 角色名 → :class:`AccentTone`，覆盖 :data:`ACCENT_ROLES` 全部八个角色。
+    """
+
+    mode: str
+    tones: Mapping[str, AccentTone]
+
+    def tone(self, role: str = "primary") -> AccentTone:
+        """取某角色的五色组。未知角色退回 ``neutral``（不抛异常）。"""
+        return self.tones.get(role) or self.tones["neutral"]
+
+    def fill(self, role: str = "primary") -> ft.ColorValue:
+        """某角色的实底色。"""
+        return self.tone(role).fill
+
+    def on(self, role: str = "primary") -> ft.ColorValue:
+        """某角色实底上的前景色。"""
+        return self.tone(role).on
+
+    def text(self, role: str = "primary") -> ft.ColorValue:
+        """某角色压在表面色上的文字 / 图标色。"""
+        return self.tone(role).text
+
+    def soft(self, role: str = "primary") -> str:
+        """某角色的小面积淡底（12%）。"""
+        return self.tone(role).soft
+
+    def wash(self, role: str = "primary") -> str:
+        """某角色的大面积淡底（8%）。"""
+        return self.tone(role).wash
+
+
+def _tone_of(role: str, mode: str) -> AccentTone:
+    """装配一个角色在一档模式下的 :class:`AccentTone`（唯一装配点）。"""
+    if role in M3_ACCENT:
+        fill, on = M3_ACCENT[role]
+        text: ft.ColorValue = fill
+    else:
+        fill = SEMANTIC[role][mode]
+        on = SEMANTIC_ON[role][mode]
+        text = SEMANTIC_TEXT[role][mode]
+    return AccentTone(
+        role=role,
+        fill=fill,
+        on=on,
+        text=text,
+        soft=ft.Colors.with_opacity(SEMANTIC_TINT, text),
+        wash=ft.Colors.with_opacity(SEMANTIC_WASH, text),
+    )
+
+
+@lru_cache(maxsize=2)
+def _mode_colors(mode: str) -> ThemeModeColors:
+    return ThemeModeColors(
+        mode=mode,
+        tones={role: _tone_of(role, mode) for role in ACCENT_ROLES},
+    )
+
+
+def theme_colors(mode: str | None = None) -> ThemeModeColors:
+    """取某一档 ``theme_mode`` 的强调色配置（明暗各一份，缓存命中为零成本）。
+
+    Args:
+        mode: ``"light"`` / ``"dark"``；``None``（默认）取当前生效模式；
+            非法值退回 ``"light"``。
+
+    Returns:
+        :class:`ThemeModeColors`：八个强调角色的 fill / on / text / soft / wash。
+    """
+    return _mode_colors(_opt_mode(mode))
+
+
+#: theme_mode → 该档全部强调角色的配色配置（``"light"`` / ``"dark"``）。
+THEME_COLORS: dict[str, ThemeModeColors] = {
+    mode: _mode_colors(mode) for mode in THEME_MODES
+}
 
 # ---------------------------------------------------------------------------
 # 预设品牌色：交给 ``ui.core.palette.build_scheme`` 算出整套 M3 色板
@@ -481,17 +623,20 @@ def semantic(role: str, mode: str | None = None) -> str:
             状态色错一次的代价远小于让整页崩掉）。
         mode: ``"light"`` / ``"dark"``；``None`` 表示跟随当前主题。
     """
-    return SEMANTIC.get(role, SEMANTIC["neutral"])[_opt_mode(mode)]
+    key = role if role in SEMANTIC_ROLES else "neutral"
+    return str(theme_colors(mode).fill(key))
 
 
 def on_semantic(role: str, mode: str | None = None) -> str:
     """取语义色**实底上的前景色**（配 :func:`semantic` 用）。"""
-    return SEMANTIC_ON.get(role, SEMANTIC_ON["neutral"])[_opt_mode(mode)]
+    key = role if role in SEMANTIC_ROLES else "neutral"
+    return str(theme_colors(mode).on(key))
 
 
 def semantic_text(role: str, mode: str | None = None) -> str:
     """取语义色作为**页面文字 / 图标 / 细边框**时的取值（不做背景）。"""
-    return SEMANTIC_TEXT.get(role, SEMANTIC_TEXT["neutral"])[_opt_mode(mode)]
+    key = role if role in SEMANTIC_ROLES else "neutral"
+    return str(theme_colors(mode).text(key))
 
 
 # ---------------------------------------------------------------------------
@@ -516,30 +661,25 @@ def accent_fill(role: str = "primary", mode: str | None = None) -> ft.ColorValue
     """强调色的**实底**颜色。
 
     传 ``primary`` / ``secondary`` / ``tertiary`` 得到 M3 角色（运行时解析，
-    永远跟着品牌色走）；传 ``success`` 这类语义角色得到明暗各一套的具体色值。
+    永远跟着品牌色走）；传 ``success`` 这类语义角色得到该档 ``theme_mode``
+    解出的具体色值（未知角色退回 ``neutral``）。
     """
-    if role in M3_ACCENT:
-        return M3_ACCENT[role][0]
-    return semantic(role, mode)
+    return theme_colors(mode).fill(role)
 
 
 def accent_on(role: str = "primary", mode: str | None = None) -> ft.ColorValue:
     """强调色**实底上**的前景（文字与图标）。"""
-    if role in M3_ACCENT:
-        return M3_ACCENT[role][1]
-    return on_semantic(role, mode)
+    return theme_colors(mode).on(role)
 
 
 def accent_text(role: str = "primary", mode: str | None = None) -> ft.ColorValue:
     """强调色压在**表面色**上时（镂空按钮的字、提示条标题）的取值。
 
-    与 :func:`accent_fill` 刻意不同：实底要够深扛白字，压在白底上的字要够深
-    扛白底 —— 两者在浅色主题下恰好同档，在深色主题下必须分开（实底变亮、
-    文字也得变亮，但亮的幅度不一样）。
+    与 :func:`accent_fill` 刻意不同：实底按页面表面解对比度（还要扛住 ``on`` 上
+    的字）；文字档还要在自己的 12% 淡底（Tag、轻底按钮）上读得清，所以浅色档
+    比实底再深一档、深色档再亮一档 —— 实底与文字在明暗两档都得分开取。
     """
-    if role in M3_ACCENT:
-        return M3_ACCENT[role][0]
-    return semantic_text(role, mode)
+    return theme_colors(mode).text(role)
 
 
 def accent_soft(role: str = "primary", mode: str | None = None) -> str:
@@ -548,7 +688,7 @@ def accent_soft(role: str = "primary", mode: str | None = None) -> str:
     图标底座、状态胶囊、计数徽标这类 20~30px 的小块用它。
     铺满一整行的底请改 :func:`accent_wash`。
     """
-    return ft.Colors.with_opacity(SEMANTIC_TINT, accent_text(role, mode))
+    return theme_colors(mode).soft(role)
 
 
 def accent_wash(role: str = "primary", mode: str | None = None) -> str:
@@ -557,7 +697,7 @@ def accent_wash(role: str = "primary", mode: str | None = None) -> str:
     对话框标题带、提示条整行这类铺满宽度的地方用它 —— 同一透明度下面积越大
     看着越重，所以大块要比小块淡一档。
     """
-    return ft.Colors.with_opacity(SEMANTIC_WASH, accent_text(role, mode))
+    return theme_colors(mode).wash(role)
 
 
 def overlay(alpha: float, *, role: str = ft.Colors.ON_SURFACE) -> str:

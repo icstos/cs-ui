@@ -28,7 +28,7 @@ from ui.core.fonts import (  # noqa: E402
     monospace_family,
     monospace_font_fallback,
 )
-from ui.core.tokens import semantic_text  # noqa: E402
+from ui.core.tokens import semantic_text, theme_colors  # noqa: E402
 from ui.input._code_text import (  # noqa: E402
     CodeHeader,
     CodePalette,
@@ -89,6 +89,7 @@ def _header(
         cfg,
         palette or CodePalette(),
         lambda key: key,
+        colors=theme_colors("light"),
         font_family="Consolas",
         copied=copied,
         on_copy=lambda: None,

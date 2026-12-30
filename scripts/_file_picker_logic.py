@@ -38,6 +38,7 @@ import flet as ft  # noqa: E402
 from _harness import build  # noqa: E402
 from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
 from ui.core.tokens import CONTROL_HEIGHT, RADIUS, SPACE  # noqa: E402
+from ui.feedback._look import feedback_style  # noqa: E402
 from ui.input.button import Button  # noqa: E402
 from ui.input.file_picker import (  # noqa: E402
     DirPicker,
@@ -90,9 +91,9 @@ def buttons_of(control) -> list[ft.Button]:
     return [c for c in walk(control) if isinstance(c, ft.Button)]
 
 
-def trigger(control) -> Button:
-    """选择器的触发按钮 = 子树里第一个本库 Button。"""
-    return next(c for c in buttons_of(control) if isinstance(c, Button))
+def trigger(control) -> ft.Button:
+    """选择器的触发按钮 = 子树里第一个按钮（本库 Button 渲染出的 ft.Button）。"""
+    return next(iter(buttons_of(control)))
 
 
 def _shape_radius(shape) -> int | None:
@@ -102,12 +103,10 @@ def _shape_radius(shape) -> int | None:
     return getattr(shape, "radius", None)
 
 
-def _signature(btn: Button) -> tuple:
+def _signature(btn: ft.Button) -> tuple:
     """除文案与图标之外的视觉签名：三者必须一致。"""
     style = btn.style
     return (
-        btn.variant,
-        btn.style_type,
         btn.height,
         _shape_radius(style.shape),
         style.text_style.size,
@@ -116,6 +115,9 @@ def _signature(btn: Button) -> tuple:
         style.text_style.font_family_fallback,
         style.icon_size,
         style.animation_duration,
+        style.bgcolor[ft.ControlState.DEFAULT],
+        style.color[ft.ControlState.DEFAULT],
+        style.side[ft.ControlState.DEFAULT],
     )
 
 
@@ -123,13 +125,28 @@ def _signature(btn: Button) -> tuple:
 section("出口：一个 helper 管三个选择器")
 
 helper = _choose_button("选择文件", ft.Icons.INSERT_DRIVE_FILE_OUTLINED, None)
-check("_choose_button 返回本库 Button", isinstance(helper, Button), True)
-check("_choose_button 是描边款", helper.variant, ButtonVariant.OUTLINE)
-check("_choose_button 用中性语义色", helper.style_type, StyleType.DEFAULT)
+rendered_helper = build(lambda: helper)
+check(
+    "_choose_button 返回本库 Button（渲染为 ft.Button）",
+    isinstance(rendered_helper, ft.Button),
+    True,
+)
+check(
+    "_choose_button 是描边款（表面底）",
+    rendered_helper.style.bgcolor[ft.ControlState.DEFAULT],
+    ft.Colors.SURFACE,
+)
+check(
+    "_choose_button 用中性语义色",
+    rendered_helper.style.color[ft.ControlState.DEFAULT],
+    feedback_style(StyleType.DEFAULT).text,
+)
 check(
     "同文案 + 同图标的两次调用视觉签名相同",
-    _signature(helper),
-    _signature(_choose_button("选择文件夹", ft.Icons.FOLDER_OPEN, None)),
+    _signature(rendered_helper),
+    _signature(
+        build(lambda: _choose_button("选择文件夹", ft.Icons.FOLDER_OPEN, None))
+    ),
 )
 
 # ---------------------------------------------------------------------------
@@ -143,10 +160,21 @@ check("FilePicker 带触发按钮", len(buttons_of(picked)) >= 1, True)
 check("DirPicker 带触发按钮", len(buttons_of(dir_picked)) >= 1, True)
 check("FileSaver 带触发按钮", len(buttons_of(saved)) >= 1, True)
 check(
-    "三棵树里没有裸 ft.Button（原生胶囊）",
-    [type(b) for b in buttons_of(picked) + buttons_of(dir_picked) + buttons_of(saved)],
-    [Button]
-    * (len(buttons_of(picked)) + len(buttons_of(dir_picked)) + len(buttons_of(saved))),
+    "三棵树里的按钮都渲染成本库 Button 的描边形态",
+    [
+        (
+            type(b).__name__,
+            b.style.bgcolor[ft.ControlState.DEFAULT],
+            b.style.mouse_cursor,
+        )
+        for b in buttons_of(picked) + buttons_of(dir_picked) + buttons_of(saved)
+    ],
+    [("Button", ft.Colors.SURFACE, ft.MouseCursor.CLICK)]
+    * (
+        len(buttons_of(picked))
+        + len(buttons_of(dir_picked))
+        + len(buttons_of(saved))
+    ),
 )
 
 file_btn = trigger(picked)

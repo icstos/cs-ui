@@ -40,14 +40,14 @@ from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.fonts import monospace_family, monospace_font_fallback
 from ui.core.motion import animate
+from ui.core.theme import use_theme_colors
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
     RADIUS,
     SPACE,
-    accent_wash,
-    semantic_text,
+    ThemeModeColors,
     state_layer,
 )
 
@@ -133,7 +133,7 @@ def _block_text(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, indent=2, default=str)
 
 
-def _marker(status: str) -> ft.Control:
+def _marker(status: str, colors: ThemeModeColors) -> ft.Control:
     if status == "running":
         return ft.ProgressRing(
             width=16, height=16, stroke_width=2, color=ft.Colors.PRIMARY
@@ -142,7 +142,7 @@ def _marker(status: str) -> ft.Control:
         return ft.Icon(
             ft.Icons.ERROR_ROUNDED,
             size=ICON_SIZE["lg"],
-            color=semantic_text("danger"),
+            color=colors.text("danger"),
         )
     if status == "pending":
         return ft.Icon(
@@ -162,12 +162,12 @@ def _mono(text: str, **kwargs: Any) -> ft.Text:
     )
 
 
-def _block(text: str, *, tone: str = "") -> ft.Container:
+def _block(text: str, colors: ThemeModeColors, *, tone: str = "") -> ft.Container:
     """结果 / 错误块：浅色代码底，超过 _MAX_LINES 行时限高滚动。"""
     capped = text.count("\n") + 1 > _MAX_LINES
     return ft.Container(
         height=_MAX_LINES * _BLOCK_LINE + SPACE["4"] if capped else None,
-        bgcolor=accent_wash(tone) if tone else ft.Colors.SURFACE_CONTAINER_LOW,
+        bgcolor=colors.wash(tone) if tone else ft.Colors.SURFACE_CONTAINER_LOW,
         border_radius=RADIUS["md"],
         padding=ft.Padding.symmetric(
             horizontal=SPACE["2"], vertical=SPACE["2"]
@@ -180,7 +180,7 @@ def _block(text: str, *, tone: str = "") -> ft.Container:
                 _mono(
                     text,
                     size=FONT_SIZE["small"],
-                    color=semantic_text(tone) if tone else ft.Colors.ON_SURFACE,
+                    color=colors.text(tone) if tone else ft.Colors.ON_SURFACE,
                     selectable=True,
                     style=ft.TextStyle(height=1.5),
                 )
@@ -189,9 +189,9 @@ def _block(text: str, *, tone: str = "") -> ft.Container:
     )
 
 
-def _input_view(value: Mapping[str, Any] | str) -> ft.Control:
+def _input_view(value: Mapping[str, Any] | str, colors: ThemeModeColors) -> ft.Control:
     if not isinstance(value, Mapping):
-        return _block(value)
+        return _block(value, colors)
     rows: list[ft.Control] = []
     for key, item in value.items():
         rows.append(
@@ -245,14 +245,14 @@ def _section(label: str, control: ft.Control) -> ft.Column:
     )
 
 
-def _body(call: ToolCall) -> ft.Container:
+def _body(call: ToolCall, colors: ThemeModeColors) -> ft.Container:
     sections: list[ft.Control] = []
     if _has_input(call):
-        sections.append(_section("参数", _input_view(call.input)))
+        sections.append(_section("参数", _input_view(call.input, colors)))
     if call.output is not None:
-        sections.append(_section("结果", _block(_block_text(call.output))))
+        sections.append(_section("结果", _block(_block_text(call.output), colors)))
     if call.error:
-        sections.append(_section("错误", _block(call.error, tone="danger")))
+        sections.append(_section("错误", _block(call.error, colors, tone="danger")))
     if call.call_id:
         sections.append(
             _mono(
@@ -279,6 +279,7 @@ def _header(
     open_now: bool,
     interactive: bool,
     hovered: bool,
+    colors: ThemeModeColors,
     on_click: Callable[[], None] | None,
     on_hover: Callable[[ft.Event[ft.Container]], None] | None,
 ) -> ft.Container:
@@ -290,7 +291,7 @@ def _header(
             width=_MARKER_BOX,
             height=_MARKER_BOX,
             alignment=ft.Alignment.CENTER,
-            content=_marker(status),
+            content=_marker(status, colors),
         ),
         _mono(
             call.name,
@@ -305,7 +306,7 @@ def _header(
             content=ft.Text(
                 meta,
                 size=FONT_SIZE["caption"],
-                color=semantic_text("danger") if status == "error" else _MUTED,
+                color=colors.text("danger") if status == "error" else _MUTED,
                 max_lines=1,
                 overflow=ft.TextOverflow.ELLIPSIS,
             ),
@@ -361,6 +362,7 @@ def Tool(
     """
     override, set_override = ft.use_state(None)
     hovered, set_hovered = ft.use_state(False)
+    colors = use_theme_colors()  # 订阅主题：语义红 / 错误淡底按当前 theme_mode 取色
 
     if open is not None:
         open_now = open
@@ -390,12 +392,13 @@ def Tool(
             open_now=open_now,
             interactive=interactive,
             hovered=hovered,
+            colors=colors,
             on_click=_toggle if interactive else None,
             on_hover=_hover if interactive else None,
         )
     ]
     if open_now and has_body:
-        blocks.append(_body(call))
+        blocks.append(_body(call, colors))
 
     return ft.Container(
         width=width,

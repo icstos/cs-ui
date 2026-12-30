@@ -18,14 +18,22 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import field
+from collections.abc import Mapping
+from typing import Any
 
 import flet as ft
 
 from ui.core import fonts
-from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
+from ui.core.constants import (
+    ButtonShape,
+    ButtonSize,
+    ButtonVariant,
+    FeedbackStyle,
+    StyleType,
+)
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.motion import duration_of
+from ui.core.theme import themed
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,
@@ -33,6 +41,7 @@ from ui.core.tokens import (
     ICON_SIZE,
     RADIUS,
     SPACE,
+    ThemeModeColors,
     disabled_layer,
     state_layer,
 )
@@ -114,172 +123,318 @@ def _merge_states(
     return merged
 
 
-@ft.control
-class Button(ft.Button):
-    # 注意：基类的 height 是 kw_only 字段；子类若用裸注解重新声明，
-    # dataclasses 会把它换成 kw_only=False 的新 Field，而位置仍沿用基类顺序 ——
-    # 结果是 height 抢到第 0 个位置参数，Button("文字") 会把文字塞进 height。
-    # 因此重新声明继承字段时必须显式 kw_only=True。
-    height: int = field(default=BUTTON_HEIGHT, kw_only=True)
-    elevation: int | float = 0
+def _resolve_variant(
+    style_type: StyleType, variant: ButtonVariant | None, plain: bool
+) -> ButtonVariant:
+    """款式推断：显式 ``variant`` 优先；否则 plain → 描边、DEFAULT → 文字、其余 → 实心。"""
+    if variant is not None:
+        return variant
+    if plain:
+        return ButtonVariant.OUTLINE
+    if style_type == StyleType.DEFAULT:
+        return ButtonVariant.TEXT
+    return ButtonVariant.SOLID
 
-    style_type: StyleType = StyleType.DEFAULT
-    variant: ButtonVariant | None = None
-    size: ButtonSize | None = None
-    shape: ButtonShape = ButtonShape.ROUND
-    plain: bool = False  # 中心是否镂空
-    is_primary: bool = False
 
-    def init(self) -> None:
-        if self.is_primary:
-            self.style_type = StyleType.PRIMARY
-        if self.variant is None:
-            if self.plain:
-                self.variant = ButtonVariant.OUTLINE
-            elif self.style_type == StyleType.DEFAULT:
-                self.variant = ButtonVariant.TEXT
-            else:
-                self.variant = ButtonVariant.SOLID
-        size_style = _SIZE_STYLES.get(self.size) if self.size is not None else None
-        if size_style is not None:
-            self.height, font_size, icon_size, horizontal, vertical = size_style
-        else:
-            font_size = FONT_SIZE["body"]
-            icon_size = BTN_ICON_SIZE
-            horizontal = SPACE["3"]
-            vertical = SPACE["0"]
-        # 四色一次解析好：实底 / 实底前景 / 表面上的文字 / 淡底。
-        # 唯一来源是 ui.feedback._look —— 与 Message / Notification / AlertDialog
-        # 共用同一套语义色，于是"成功"按钮和"成功"提示条是同一个绿。
-        self._style = feedback_style(self.style_type)
-        self.style = self.style or ft.ButtonStyle()
-        if self.style.padding is None:
-            self.style.padding = ft.Padding.symmetric(
-                horizontal=horizontal, vertical=vertical
-            )
-        if self.style.alignment is None:
-            self.style.alignment = ft.Alignment.CENTER
-        if self.style.animation_duration is None:
-            self.style.animation_duration = duration_of("state")
-        # 按钮文字的字形：字号 / 字重之外，**字体族必须一起写**。
-        # flet 下发 TextStyle 是整体替换而不是合并 —— 一个只写了 size / weight
-        # 的样式会把主题里的 fontFamily 一起清掉，按钮文字于是静默退回平台
-        # 默认字体（"新建任务"看着就是另一种字）；同一个坑还会清掉 color。
-        # 族名由 :mod:`ui.core.fonts` 统一给出，按字重落到 Regular / Bold 字面。
-        default_text = ft.TextStyle(
-            size=font_size,
-            weight=FONT_WEIGHT["medium"],
-            font_family=fonts.family_for_weight(FONT_WEIGHT["medium"]),
-            font_family_fallback=fonts.body_font_fallback(),
+def _resolve_style(
+    look: FeedbackStyle,
+    *,
+    style_type: StyleType,
+    variant: ButtonVariant,
+    shape: ButtonShape,
+    font_size: int,
+    icon_size: int,
+    horizontal: int,
+    vertical: int,
+    style: ft.ButtonStyle | None,
+) -> ft.ButtonStyle:
+    """把「语义四联 + 款式 + 尺寸」解成一份完整的 :class:`flet.ButtonStyle`。
+
+    调用方传入的 ``style`` 只读：先在等值副本上补齐未指定的项，调用方显式给了
+    的字段（padding / alignment / text_style / side / bgcolor / overlay_color …）
+    一律保留。浅色与深色各算各的副本，切换主题互不污染。
+    """
+    base = style.copy() if style is not None else ft.ButtonStyle()
+    if base.padding is None:
+        base.padding = ft.Padding.symmetric(horizontal=horizontal, vertical=vertical)
+    if base.alignment is None:
+        base.alignment = ft.Alignment.CENTER
+    if base.animation_duration is None:
+        base.animation_duration = duration_of("state")
+    # 按钮文字的字形：字号 / 字重之外，**字体族必须一起写**。
+    # flet 下发 TextStyle 是整体替换而不是合并 —— 一个只写了 size / weight
+    # 的样式会把主题里的 fontFamily 一起清掉，按钮文字于是静默退回平台
+    # 默认字体（"新建任务"看着就是另一种字）；同一个坑还会清掉 color。
+    # 族名由 :mod:`ui.core.fonts` 统一给出，按字重落到 Regular / Bold 字面。
+    default_text = ft.TextStyle(
+        size=font_size,
+        weight=FONT_WEIGHT["medium"],
+        font_family=fonts.family_for_weight(FONT_WEIGHT["medium"]),
+        font_family_fallback=fonts.body_font_fallback(),
+    )
+    if base.text_style is None:
+        base.text_style = default_text
+    else:
+        # 调用方给了样式：字号字重照旧归它，但**没显式指定字体族时**把族
+        # 补回去 —— 否则"我只想改字号"的调用方也会连带丢掉字体。
+        if getattr(base.text_style, "font_family", None) is None:
+            base.text_style.font_family = default_text.font_family
+        if not getattr(base.text_style, "font_family_fallback", None):
+            base.text_style.font_family_fallback = default_text.font_family_fallback
+    if base.icon_size is None:
+        base.icon_size = icon_size
+    if base.mouse_cursor is None:
+        base.mouse_cursor = ft.MouseCursor.CLICK
+    accent = look.text
+    if variant == ButtonVariant.TEXT:
+        neutral = style_type == StyleType.DEFAULT
+        text_color: ft.ColorValue = ft.Colors.ON_SURFACE if neutral else accent
+        overlay_role: ft.ColorValue = ft.Colors.ON_SURFACE if neutral else accent
+        base.color = base.color or {
+            ft.ControlState.DEFAULT: text_color,
+            ft.ControlState.DISABLED: DISABLED_FG,
+        }
+        base.overlay_color = base.overlay_color or _overlay_states(overlay_role)
+    elif variant == ButtonVariant.OUTLINE:
+        base.bgcolor = _merge_states(
+            base.bgcolor,
+            {
+                ft.ControlState.DEFAULT: ft.Colors.SURFACE,
+                ft.ControlState.DISABLED: DISABLED_BG,
+            },
         )
-        if self.style.text_style is None:
-            self.style.text_style = default_text
-        else:
-            # 调用方给了样式：字号字重照旧归它，但**没显式指定字体族时**把族
-            # 补回去 —— 否则"我只想改字号"的调用方也会连带丢掉字体。
-            if getattr(self.style.text_style, "font_family", None) is None:
-                self.style.text_style.font_family = default_text.font_family
-            if not getattr(self.style.text_style, "font_family_fallback", None):
-                self.style.text_style.font_family_fallback = (
-                    default_text.font_family_fallback
-                )
-        if self.style.icon_size is None:
-            self.style.icon_size = icon_size
-        if self.style.mouse_cursor is None:
-            self.style.mouse_cursor = ft.MouseCursor.CLICK
-        accent = self._style.text
-        if self.variant == ButtonVariant.TEXT:
-            text_color = (
-                ft.Colors.ON_SURFACE if self.style_type == StyleType.DEFAULT else accent
-            )
-            overlay_role = (
-                ft.Colors.ON_SURFACE if self.style_type == StyleType.DEFAULT else accent
-            )
-            self.style.color = self.style.color or {
-                ft.ControlState.DEFAULT: text_color,
-                ft.ControlState.DISABLED: DISABLED_FG,
-            }
-            self.style.overlay_color = self.style.overlay_color or _overlay_states(
-                overlay_role
-            )
-        elif self.variant == ButtonVariant.OUTLINE:
-            self.style.bgcolor = _merge_states(
-                self.style.bgcolor,
-                {
-                    ft.ControlState.DEFAULT: ft.Colors.SURFACE,
-                    ft.ControlState.DISABLED: DISABLED_BG,
-                },
-            )
-            self.style.overlay_color = self.style.overlay_color or _overlay_states(
-                accent
-            )
-            self.style.side = self.style.side or {
-                ft.ControlState.DEFAULT: ft.BorderSide(1, accent),
-                ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
-            }
-            self.style.color = self.style.color or {
-                ft.ControlState.DEFAULT: accent,
-                ft.ControlState.DISABLED: DISABLED_FG,
-            }
-        elif self.variant == ButtonVariant.SOFT:
-            self.style.color = self.style.color or {
-                ft.ControlState.DEFAULT: accent,
-                ft.ControlState.DISABLED: DISABLED_FG,
-            }
-            self.style.bgcolor = _merge_states(
-                self.style.bgcolor,
-                {
-                    ft.ControlState.DEFAULT: self._style.soft,
-                    ft.ControlState.DISABLED: DISABLED_BG,
-                },
-            )
-            self.style.overlay_color = self.style.overlay_color or _overlay_states(
-                accent
-            )
-        else:
-            self.style.color = self.style.color or {
-                ft.ControlState.DEFAULT: self._style.on,
-                ft.ControlState.DISABLED: DISABLED_FG,
-            }
-            self.style.bgcolor = _merge_states(
-                self.style.bgcolor,
-                {
-                    ft.ControlState.DEFAULT: self._style.fill,
-                    ft.ControlState.DISABLED: DISABLED_BG,
-                },
-            )
-            self.style.overlay_color = self.style.overlay_color or _overlay_states(
-                self._style.on
-            )
-            self.style.side = self.style.side or {
-                ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
-            }
-
-        # WCAG 2.2 AA 1.4.11 / 2.4.7：所有按钮键盘聚焦时统一 2px 描边。
-        # 实心按钮用「实底上的前景色」描边（与实底 ≥4.5:1），其余用主色描边
-        # （与表面 ≥5:1）；只写 FOCUSED 一态，不覆盖调用方给出的其它状态。
-        focus_side = ft.BorderSide(
-            2, self._style.on if self.variant == ButtonVariant.SOLID else ft.Colors.PRIMARY
+        base.overlay_color = base.overlay_color or _overlay_states(accent)
+        base.side = base.side or {
+            ft.ControlState.DEFAULT: ft.BorderSide(1, accent),
+            ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
+        }
+        base.color = base.color or {
+            ft.ControlState.DEFAULT: accent,
+            ft.ControlState.DISABLED: DISABLED_FG,
+        }
+    elif variant == ButtonVariant.SOFT:
+        base.color = base.color or {
+            ft.ControlState.DEFAULT: accent,
+            ft.ControlState.DISABLED: DISABLED_FG,
+        }
+        base.bgcolor = _merge_states(
+            base.bgcolor,
+            {
+                ft.ControlState.DEFAULT: look.soft,
+                ft.ControlState.DISABLED: DISABLED_BG,
+            },
         )
-        if self.style.side is None:
-            self.style.side = {ft.ControlState.FOCUSED: focus_side}
-        elif isinstance(self.style.side, dict):
-            self.style.side.setdefault(ft.ControlState.FOCUSED, focus_side)
+        base.overlay_color = base.overlay_color or _overlay_states(accent)
+    else:
+        base.color = base.color or {
+            ft.ControlState.DEFAULT: look.on,
+            ft.ControlState.DISABLED: DISABLED_FG,
+        }
+        base.bgcolor = _merge_states(
+            base.bgcolor,
+            {
+                ft.ControlState.DEFAULT: look.fill,
+                ft.ControlState.DISABLED: DISABLED_BG,
+            },
+        )
+        base.overlay_color = base.overlay_color or _overlay_states(look.on)
+        base.side = base.side or {
+            ft.ControlState.DISABLED: ft.BorderSide(1, DISABLED_SIDE),
+        }
 
-        if self.style.shape is None:
-            if self.shape == ButtonShape.RECTANGLE:
-                self.style.shape = ft.ContinuousRectangleBorder()
-            elif self.shape == ButtonShape.ROUND:
-                self.style.shape = {
-                    ft.ControlState.DEFAULT: ft.RoundedRectangleBorder(
-                        radius=BORDER_RADIUS
-                    ),
-                    ft.ControlState.PRESSED: ft.RoundedRectangleBorder(
-                        radius=RADIUS["sm"]
-                    ),
-                }
-            elif self.shape == ButtonShape.CIRCLE:
-                self.style.shape = ft.StadiumBorder()
+    # WCAG 2.2 AA 1.4.11 / 2.4.7：所有按钮键盘聚焦时统一 2px 描边。
+    # 实心按钮用「实底上的前景色」描边（与实底 ≥4.5:1），其余用主色描边
+    # （与表面 ≥5:1）；只写 FOCUSED 一态，不覆盖调用方给出的其它状态。
+    focus_side = ft.BorderSide(
+        2, look.on if variant == ButtonVariant.SOLID else ft.Colors.PRIMARY
+    )
+    if base.side is None:
+        base.side = {ft.ControlState.FOCUSED: focus_side}
+    elif isinstance(base.side, dict):
+        base.side.setdefault(ft.ControlState.FOCUSED, focus_side)
+
+    if base.shape is None:
+        if shape == ButtonShape.RECTANGLE:
+            base.shape = ft.ContinuousRectangleBorder()
+        elif shape == ButtonShape.ROUND:
+            base.shape = {
+                ft.ControlState.DEFAULT: ft.RoundedRectangleBorder(
+                    radius=BORDER_RADIUS
+                ),
+                ft.ControlState.PRESSED: ft.RoundedRectangleBorder(
+                    radius=RADIUS["sm"]
+                ),
+            }
+        elif shape == ButtonShape.CIRCLE:
+            base.shape = ft.StadiumBorder()
+    return base
+
+
+def _build_button(
+    colors: ThemeModeColors,
+    content: ft.StrOrControl | None = None,
+    *,
+    style_type: StyleType = StyleType.DEFAULT,
+    variant: ButtonVariant | None = None,
+    size: ButtonSize | None = None,
+    shape: ButtonShape = ButtonShape.ROUND,
+    plain: bool = False,
+    is_primary: bool = False,
+    icon: ft.IconDataOrControl | None = None,
+    icon_color: ft.ColorValue | None = None,
+    on_click: ft.ControlEventHandler[ft.Button] | None = None,
+    on_long_press: ft.ControlEventHandler[ft.Button] | None = None,
+    on_hover: ft.ControlEventHandler[ft.Button] | None = None,
+    on_focus: ft.ControlEventHandler[ft.Button] | None = None,
+    on_blur: ft.ControlEventHandler[ft.Button] | None = None,
+    disabled: bool = False,
+    width: int | float | None = None,
+    height: int | float = BUTTON_HEIGHT,
+    tooltip: ft.TooltipValue | None = None,
+    style: ft.ButtonStyle | None = None,
+    elevation: int | float = 0,
+    url: str | None = None,
+    autofocus: bool = False,
+    extra: Mapping[str, Any] | None = None,
+) -> ft.Button:
+    """纯构造函数：给定一档 ``theme_mode`` 的配色配置，产出 flet 按钮控件。"""
+    if is_primary:
+        style_type = StyleType.PRIMARY
+    resolved_variant = _resolve_variant(style_type, variant, plain)
+    metrics = _SIZE_STYLES.get(size) if size is not None else None
+    if metrics is not None:
+        resolved_height, font_size, icon_size, horizontal, vertical = metrics
+    else:
+        resolved_height = height
+        font_size = FONT_SIZE["body"]
+        icon_size = BTN_ICON_SIZE
+        horizontal = SPACE["3"]
+        vertical = SPACE["0"]
+    resolved = _resolve_style(
+        # 四色一次解析好：唯一来源是 ui.feedback._look —— 与 Message /
+        # Notification / AlertDialog 共用同一套语义色，于是"成功"按钮和
+        # "成功"提示条是同一个绿。
+        feedback_style(style_type, colors),
+        style_type=style_type,
+        variant=resolved_variant,
+        shape=shape,
+        font_size=font_size,
+        icon_size=icon_size,
+        horizontal=horizontal,
+        vertical=vertical,
+        style=style,
+    )
+    return ft.Button(
+        content=content,
+        icon=icon,
+        icon_color=icon_color,
+        on_click=on_click,
+        on_long_press=on_long_press,
+        on_hover=on_hover,
+        on_focus=on_focus,
+        on_blur=on_blur,
+        disabled=disabled,
+        width=width,
+        height=resolved_height,
+        tooltip=tooltip,
+        style=resolved,
+        elevation=elevation,
+        url=url,
+        autofocus=autofocus,
+        **(dict(extra) if extra else {}),
+    )
+
+
+def Button(
+    content: ft.StrOrControl | None = None,
+    *,
+    style_type: StyleType = StyleType.DEFAULT,
+    variant: ButtonVariant | None = None,
+    size: ButtonSize | None = None,
+    shape: ButtonShape = ButtonShape.ROUND,
+    plain: bool = False,
+    is_primary: bool = False,
+    icon: ft.IconDataOrControl | None = None,
+    icon_color: ft.ColorValue | None = None,
+    on_click: ft.ControlEventHandler[ft.Button] | None = None,
+    on_long_press: ft.ControlEventHandler[ft.Button] | None = None,
+    on_hover: ft.ControlEventHandler[ft.Button] | None = None,
+    on_focus: ft.ControlEventHandler[ft.Button] | None = None,
+    on_blur: ft.ControlEventHandler[ft.Button] | None = None,
+    disabled: bool = False,
+    width: int | float | None = None,
+    height: int | float = BUTTON_HEIGHT,
+    tooltip: ft.TooltipValue | None = None,
+    style: ft.ButtonStyle | None = None,
+    elevation: int | float = 0,
+    url: str | None = None,
+    autofocus: bool = False,
+    **kwargs: Any,
+) -> ft.Control:
+    """按钮：四款视觉（实心 / 描边 / 轻底 / 文字）× 语义色 × 三档尺寸。
+
+    Args:
+        content: 按钮文字或任意控件（``Button("保存")``）。
+        style_type: 语义类型：``DEFAULT`` / ``PRIMARY`` / ``INFO`` / ``SUCCESS`` /
+            ``WARNING`` / ``ERROR``。语义色取当前 ``theme_mode`` 的配色配置，
+            切明暗时按钮自己重绘，不需要父组件重建。
+        variant: 视觉款式；``None`` 时按 :func:`_resolve_variant` 推断。
+        size: 尺寸档（``SMALL`` / ``MEDIUM`` / ``LARGE``），一次配齐高度、字号、
+            图标与内边距；给了它，高度跟随尺寸档。
+        shape: 形状：``ROUND``（默认，按下轻微收圆）/ ``RECTANGLE`` / ``CIRCLE``。
+        plain: 描边快捷方式（等同于 ``variant=OUTLINE``）。
+        is_primary: 主操作快捷方式（等同于 ``style_type=PRIMARY``）。
+        icon: 前导图标（``IconData`` 或控件）。
+        icon_color: 图标颜色；``None`` 跟随前景色。
+        on_click: 点击回调。
+        on_long_press: 长按回调。
+        on_hover: 悬停回调。
+        on_focus: 聚焦回调。
+        on_blur: 失焦回调。
+        disabled: 禁用：文字 / 底色统一降到灰阶，不再响应点击。
+        width: 宽度；``None`` 跟随内容。
+        height: 高度，默认 :data:`BUTTON_HEIGHT`（32，与输入框同高）。
+        tooltip: 悬停提示（纯图标按钮应给）。
+        style: 自定义 :class:`flet.ButtonStyle`；显式给出的字段优先于预设，
+            组件只在副本上补齐未指定的项。
+        elevation: 投影高度，默认 0（扁平）。
+        url: 点击时打开的链接。
+        autofocus: 初始聚焦。
+        **kwargs: 其余 ``flet.Button`` 字段原样透传（如 ``data`` / ``col`` /
+            ``expand``）。
+
+    Returns:
+        随 ``theme_mode`` 自动重绘的控件节点。
+    """
+    extra = dict(kwargs)
+    return themed(
+        lambda colors: _build_button(
+            colors,
+            content,
+            style_type=style_type,
+            variant=variant,
+            size=size,
+            shape=shape,
+            plain=plain,
+            is_primary=is_primary,
+            icon=icon,
+            icon_color=icon_color,
+            on_click=on_click,
+            on_long_press=on_long_press,
+            on_hover=on_hover,
+            on_focus=on_focus,
+            on_blur=on_blur,
+            disabled=disabled,
+            width=width,
+            height=height,
+            tooltip=tooltip,
+            style=style,
+            elevation=elevation,
+            url=url,
+            autofocus=autofocus,
+            extra=extra,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------

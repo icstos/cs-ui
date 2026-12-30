@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+from _harness import build
 from ui.core.constants import StyleType
 from ui.core.tokens import (
     CONTROL_HEIGHT,
@@ -28,7 +29,7 @@ from ui.core.tokens import (
     scrim,
 )
 from ui.feedback import AlertDialog
-from ui.feedback._look import accent, soft
+from ui.feedback._look import accent, feedback_style, soft
 from ui.feedback.alert_dialog import (
     ACTION_HEIGHT,
     ICON_BOX,
@@ -131,7 +132,7 @@ check("正文不画分隔线", basic.content.border, None)
 danger = make_dialog(StyleType.ERROR)
 header = danger.title.content
 check("语义标题有图标与文字两项", len(header.controls), 2)
-chip = header.controls[0]
+chip = build(lambda: header.controls[0])  # 语义图标底座是随主题重绘的节点，渲染出本体
 check("图标底座为 40px 方章", (chip.width, chip.height), (ICON_BOX, ICON_BOX))
 check("图标底座为胶囊圆角", chip.border_radius, RADIUS["full"])
 check("图标底座使用语义淡底", chip.bgcolor, soft(StyleType.ERROR))
@@ -156,16 +157,22 @@ print()
 print("=== 操作区：尺寸、顺序与语义映射 ===")
 check("操作按钮使用 36px 高", ACTION_HEIGHT, CONTROL_HEIGHT["md"])
 check("默认生成取消与确定两个按钮", len(basic.actions), 2)
-check("左侧是取消按钮", basic.actions[0].content.value, "取消")
-check("右侧是确定按钮", basic.actions[1].content.value, "确定")
-for button in basic.actions:
+cancel_action = build(lambda: basic.actions[0])
+confirm_action = build(lambda: basic.actions[1])
+check("左侧是取消按钮", cancel_action.content.value, "取消")
+check("右侧是确定按钮", confirm_action.content.value, "确定")
+for button in (cancel_action, confirm_action):
     check("操作按钮高度为 36", button.height, CONTROL_HEIGHT["md"])
     check(
         "操作按钮横向留白",
         button.style.padding,
         ft.Padding.symmetric(horizontal=SPACE["4"], vertical=0),
     )
-check("默认确定按钮使用主色", basic.actions[1].style_type, StyleType.PRIMARY)
+check(
+    "默认确定按钮使用主色",
+    confirm_action.style.bgcolor[ft.ControlState.DEFAULT],
+    ft.Colors.PRIMARY,
+)
 
 for style in (
     StyleType.PRIMARY,
@@ -175,7 +182,12 @@ for style in (
     StyleType.ERROR,
 ):
     dialog = make_dialog(style)
-    check(f"{style.value} 确定按钮跟随语义", dialog.actions[1].style_type, style)
+    action = build(lambda: dialog.actions[1])
+    check(
+        f"{style.value} 确定按钮跟随语义",
+        action.style.bgcolor[ft.ControlState.DEFAULT],
+        feedback_style(style).fill,
+    )
 
 only_yes = AlertDialog(title="继续？", on_yes_click=lambda _e: None)
 check("不传取消回调时只显示确定", len(only_yes.actions), 1)

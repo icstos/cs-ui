@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft  # noqa: E402
 
+from _harness import build  # noqa: E402
 from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
 from ui.feedback.tour import (  # noqa: E402
     TOOLTIP_WIDTH,
@@ -293,15 +294,19 @@ for step_style in (StyleType.SUCCESS, StyleType.WARNING, None):
         ]
     )
     _, next_btn = footer_buttons(probe._build_tip(probe.steps[0], fake_tr))
+    rendered = build(lambda: next_btn)  # 本库 Button 是随主题重绘的节点，渲染出本体
     check(
         f"步骤 {step_style} 时主按钮仍是主色",
-        getattr(next_btn, "style_type", None),
-        StyleType.PRIMARY,
+        (
+            rendered.style.bgcolor[ft.ControlState.DEFAULT],
+            rendered.style.color[ft.ControlState.DEFAULT],
+        ),
+        (ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY),
     )
     check(
         f"步骤 {step_style} 时主按钮仍是实心款",
-        getattr(next_btn, "variant", None),
-        ButtonVariant.SOLID,
+        rendered.style.overlay_color[ft.ControlState.HOVERED],
+        "onprimary,0.08",
     )
 
 

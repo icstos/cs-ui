@@ -87,7 +87,8 @@ def test_raw_controls_are_whitelisted() -> None:
         "RangeSlider": frozenset({"slider.py"}),
         "ListTile": frozenset(),
         "Switch": frozenset(),
-        "ProgressBar": frozenset(),
+        # 进度条本体就是 ft.ProgressBar 的主题感知封装（语义色 / 轨道跟随前景）。
+        "ProgressBar": frozenset({"progress_bar.py"}),
     }
     violations: list[str] = []
     for path in _walk_files():

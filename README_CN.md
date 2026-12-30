@@ -239,15 +239,18 @@ tp.cols("aside")            # 4 + 8 —— 说明左、演示右
 
 | 函数 | 用途 | 浅色 | 暗色 |
 |---|---|---|---|
-| `semantic("success")` | 实心填充（徽标底 / 状态点 / 进度段） | `#007F5B` | `#38B98B` |
+| `semantic("success")` | 实心填充（徽标底 / 状态点 / 进度段） | `#007F5B` | `#00BB87` |
 | `on_semantic("success")` | 该填充上的前景文字 | `#FFFFFF` | `#002014` |
-| `semantic_text("success")` | 页面上的文字 / 图标 / 细边框 | `#007F5B` | `#38B98B` |
+| `semantic_text("success")` | 页面上的文字 / 图标 / 细边框 | `#007151` | `#00D097` |
 
 早先手挑的 `#10B981` 对白底只有 **2.54:1**、`#F59E0B` 只有 **2.15:1**，压白字同样读不出来。
-现在每个语义色由 `palette.semantic_scale` **解到同一目标对比度**（浅色 5.0:1、深色 7.0:1），
-四个角色落在同一份视觉重量上（亮度极差 < 0.02）。深色模式的前景是**深墨**而不是白字 ——
-`#F28948` 压白字只有 2.0:1，压深墨是 7.0:1。可用角色：`success` / `warning` / `danger` /
-`info` / `neutral`。
+现在每个语义色由 `palette.semantic_scale` **按实际承载面解到同一目标对比度**（浅色 5.0:1、深色 7.0:1）：
+`fill` 对参照表面解，`text` 对**自身 12% 淡底**解 —— 只对纯白解到 5.0 的绿 `#007F5B` 压在自己的
+12% 淡底（Tag、轻底按钮、错误块）上只剩约 4.15:1，低于 AA 4.5。所以文字档在浅色比实底再深一档、
+深色再亮一档（淡底上浅色 4.9x、深色 7.0x，纯表面上只会更清楚），实底与文字在明暗两档都不再同值。
+四个角色落在同一份视觉重量上（亮度极差 < 0.02）。深色模式填充上的前景是**深墨**而不是白字 ——
+亮橙 `#F7863F` 压白字只有 2.5:1，压深墨 `#2E0F00` 是 7.1:1。可用角色：`success` / `warning` /
+`danger` / `info` / `neutral`。
 
 **强调角色四联**：同一个强调色有四种用法，取值不可能一样。
 
@@ -255,12 +258,49 @@ tp.cols("aside")            # 4 + 8 —— 说明左、演示右
 |---|---|
 | `accent_fill(role)` | 实底（主按钮、徽标、进度段） |
 | `accent_on(role)` | 实底上的前景 |
-| `accent_text(role)` | 压在**表面色**上的文字 / 图标 |
+| `accent_text(role)` | 压在**表面色 / 自身 12% 淡底**上的文字 / 图标（浅色比实底再深一档、深色再亮一档） |
 | `accent_soft(role)` | 12% 淡底，小面积（图标底座、计数徽标） |
 | `accent_wash(role)` | 8% 淡底，大面积（对话框标题带、提示条整行） |
 
 `role` 取 `primary` / `secondary` / `tertiary`（M3 角色，Flutter 运行时解析，切主题不重建控件）
 或五个语义角色。淡底按**面积**分两档：同一个透明度，面积越大看着越重。
+
+**按 `theme_mode` 取色配置**：上面这些函数按**调用那一刻**的模式拍成具体色值，控件里不要直接调。
+每个语义色控件都经一份「明暗两档的配色配置」取色，切主题自动重绘：
+
+| 入口 | 谁用 |
+|---|---|
+| `THEME_COLORS[mode]` / `theme_colors(mode=None)` | 纯函数、测试、渲染外查表；`mode=None` 跟随当前主题，非法值退回 `light` |
+| `colors = use_theme_colors()` | `@ft.component` 组件体内：订阅主题并拿当前档配置（`use_theme()` 的配色版） |
+| `themed(lambda colors: ...)` | 返回随主题重绘的节点：命令式 `page.add(...)`、`@ft.control` 类里都能用 |
+
+`ThemeModeColors` 覆盖八个强调角色，每个角色一组 `AccentTone`（`fill / on / text / soft / wash`）：
+
+```python
+from ui import theme_colors, THEME_COLORS
+
+colors = theme_colors("dark")          # THEME_COLORS["dark"]，缓存同一份
+colors.fill("success")    # '#00BB87' —— 实底
+colors.on("success")      # '#002014' —— 实底上的前景
+colors.text("success")    # '#00D097' —— 页面文字 / 图标 / 细边框
+colors.soft("success")    # 同色 12% 淡底（小面积）
+colors.wash("success")    # 同色 8% 淡底（大面积）
+colors.fill("primary")    # ft.Colors.PRIMARY —— M3 角色，运行时解析
+colors.fill("nope")       # 未知角色退回 neutral，不抛异常
+```
+
+```python
+from ui import themed
+
+def Tag(text="", role="neutral", icon=None, dense=False, solid=False) -> ft.Control:
+    return themed(lambda colors: _build_tag(colors, text, role, icon, dense, solid))
+
+# @ft.component 组件里则直接：colors = use_theme_colors()，把 colors 传给纯构造函数
+```
+
+Tag / Button / ProgressBar / MetricCard / StatusBar（`themed` 节点）与 Tasks / Tool / LogContainer /
+CodeEditor / CodeView（组件体内 `use_theme_colors()`）都已接好：深色下文字取深色档亮色、实底配深色档
+深墨前景，不会出现「深墨字压深底」。
 
 ### 四、色板
 
@@ -302,7 +342,14 @@ state = use_theme()        # ✅ 自动挂订阅
 ```
 
 同理，**角色名与 Python 侧算出的 hex 代价完全不同**：角色名交给 Flutter 解析，切主题不需要
-Python 参与；`semantic("success")` 这类 hex 只有在组件订阅了主题后才会更新。
+Python 参与；`semantic("success")` 这类 hex 只有在组件订阅了主题后才会更新。三条正确写法：
+
+- `@ft.component` 组件：函数体（或 `ui()`）开头 `colors = use_theme_colors()`，把 `colors` 传给纯构造函数；
+- `@ft.control` 类（`init()` 里一次把控件树建死）：构造字段时套 `themed(lambda colors: _build(colors, ...))`；
+- 其它位置（普通函数直接返回控件）：同样用 `themed(...)` 包一层，节点挂到哪都由它自己订阅。
+
+不传 `mode` 的 `semantic(...)` 只在还能被主题切换的时候才是「跟随」的；控件里需要一份**明确的**
+明暗两档配置时，用 `theme_colors(mode)` 查表，别在模块顶层或 `__init__` 里拍死。
 
 ## 多语言
 
@@ -447,6 +494,7 @@ python scripts/check_all.py --stage visual  # 真机截图 + 灰块检测（会�
 | `audit_consistency.py` | 裸色值、字号 / 图标 / 圆角越界、奇数留白、`OUTLINE` 当文字色、暗色失效色、静态色名 |
 | `_tokens_logic.py` | 令牌契约：门面一致、刻度单调、状态层递进、强调四联与 `SEMANTIC` 同源 |
 | `_palette_logic.py` | 色板契约：46 角色齐全、11 档等步长且色相不漂、17 组对比度达标（8 种子 × 2 模式）、语义四色重量一致 |
+| `_theme_mode_logic.py` | `theme_mode` 配色配置：明暗两档 × 八角色五色同源、非法模式兜底、语义色控件随模式换色、淡底/实底对比度 ≥ 4.5 |
 | `_color_logic.py` | 配色引擎：OKLCH 往返无损、分类色等亮度、色相间距、色阶单调 |
 | `_typography_logic.py` | 排印律：行高公式、字距在字阶上与档位逐项相等、六级标题单调、86 条 |
 | `_responsive_logic.py` | 断点表与 `ResponsiveRow` 逐项相同、档位单调且边界左闭右开、同档不重绘、限宽取 `min()`、私有字段不漏进序列化树 |

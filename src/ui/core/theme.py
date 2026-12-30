@@ -33,17 +33,21 @@
 
     @ft.component
     def MyWidget():
-        th = use_theme()          # 订阅：主题一变就重绘
-        return ft.Text("就绪", color=semantic("success", th.mode_name))
+        colors = use_theme_colors()   # 订阅：主题一变就重绘，配色跟着 theme_mode 换档
+        return ft.Text("就绪", color=colors.text("success"))
+
+不在组件函数里的控件（``@ft.control`` 类）用 :func:`themed` 包一层随主题
+重绘的渲染节点，见 :func:`ui.core.tokens.theme_colors` 的配色配置。
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 import flet as ft
+from flet.components.component import Renderer
 
 from ui.core import fonts, palette, typography
 from ui.core.i18n import use_t
@@ -53,10 +57,12 @@ from ui.core.tokens import (
     RADIUS,
     SEMANTIC_ROLES,
     SPACE,
+    ThemeModeColors,
     disabled_layer,
     semantic,
     semantic_text,
     state_layer,
+    theme_colors,
 )
 
 __all__ = [
@@ -69,8 +75,10 @@ __all__ = [
     "build_theme",
     "current_mode",
     "set_system_brightness",
+    "themed",
     "theme_state",
     "use_theme",
+    "use_theme_colors",
 ]
 
 #: ``ThemeState.mode`` 的合法取值
@@ -214,6 +222,61 @@ def use_theme() -> ThemeState:
     也不需要用 ``use_state`` 镜像一份（镜像一份就会漏更新）。
     """
     return ft.use_context(theme_context)
+
+
+def use_theme_colors() -> ThemeModeColors:
+    """订阅主题并返回当前生效 ``theme_mode`` 的配色配置。**必须在组件体内调用**。
+
+    语义色（``success`` / ``warning`` / ``danger`` / ``info`` / ``neutral``）在
+    M3 里没有角色可托底，是 Python 按模式解出的具体色值 —— 只有在读过本 hook
+    的组件里取色，明暗切换（含 ``system`` 跟随系统亮度）时才会重绘并换到新的
+    一档配置；直接在组件体外调 :func:`ui.core.tokens.semantic` 只会定格在构造
+    那一刻的色值（深色模式下便是深墨字压深底，对比度掉到读不清）。
+    """
+    return theme_colors(use_theme().mode_name)
+
+
+#: 「按当前配色渲染」的函数签名：入参是当前 ``theme_mode`` 的配色配置。
+ColorRenderer = Callable[[ThemeModeColors], ft.Control]
+
+
+@ft.component
+def _themed_view(render: ColorRenderer) -> ft.Control:
+    """随主题重绘的渲染单元：取当前档配置执行 ``render``，主题一变自动重跑。"""
+    return render(use_theme_colors())
+
+
+def themed(render: ColorRenderer) -> ft.Control:
+    """把「按当前配色渲染」包成随 ``theme_mode`` 自动重绘的控件节点。
+
+    给 :func:`ui.core.tokens` 里那些按模式解出具体色值的角色用：把这些控件
+    的绘制写成 ``render(colors)``，得到的节点挂到哪都行（``@ft.component``
+    返回的树里、命令式 ``page.add(...)`` 里、其它控件的某个字段里），主题
+    切换时由 flet 只重绘这一个节点 —— 父组件不必知道、整页不必重建。
+
+    Args:
+        render: ``(colors: ThemeModeColors) -> ft.Control`` 的渲染函数。
+
+    Returns:
+        一个 ``ft.Component`` 节点（``ft.Control``），挂载后即订阅主题。
+    """
+    return _mount_component(_themed_view, render)
+
+
+def _mount_component(
+    fn: Callable[..., ft.Control], *args: Any, **kwargs: Any
+) -> ft.Control:
+    """在任意上下文登记一个 ``@ft.component`` 节点并返回它（**不执行**函数体）。
+
+    ``@ft.component`` 装饰后的函数只能在渲染上下文里调用（``page.render`` 或
+    父组件重绘期间）；而 ``Tag(...)`` / ``Button(...)`` 这类控件既要能在组件树
+    里构造，也要能被命令式地 ``page.add(...)`` 添加。这里自带一次渲染器上下文
+    登记节点：函数体等挂载到页面后再执行，之后订阅 ``ThemeState`` 自行重绘。
+    """
+    impl = getattr(fn, "__component_impl__", fn)
+    renderer = Renderer()
+    with renderer.with_context():
+        return renderer.render_component(impl, args, kwargs)
 
 
 def text_theme(family: str | None | Literal["auto"] = "auto") -> ft.TextTheme:

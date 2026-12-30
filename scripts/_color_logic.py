@@ -463,8 +463,11 @@ check("轮播悬停非当前圆点使用常态前景", carousel._dot(1).content.
 dialog = AlertDialog(title="注意", msg="请确认", style_type=StyleType.WARNING)
 check("对话框遮罩走 scrim", dialog.barrier_color, scrim(0.45))
 check("对话框标题保持中性色", dialog.title.bgcolor, None)
-check("对话框语义图标使用淡底",
-      dialog.title.content.controls[0].bgcolor, soft(StyleType.WARNING))
+check(
+    "对话框语义图标使用淡底",
+    build(lambda: dialog.title.content.controls[0]).bgcolor,
+    soft(StyleType.WARNING),
+)
 
 print("\n== 输入外壳禁用态 ==")
 field_tree = build(

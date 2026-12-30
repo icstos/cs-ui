@@ -37,12 +37,20 @@
 
 from __future__ import annotations
 
-from dataclasses import field
+from collections.abc import Sequence
 
 import flet as ft
 
 from ui.core.doc import Example, Spec, info, run, tip
-from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, accent_fill, hairline
+from ui.core.theme import themed
+from ui.core.tokens import (
+    FONT_SIZE,
+    FONT_WEIGHT,
+    RADIUS,
+    SPACE,
+    ThemeModeColors,
+    hairline,
+)
 
 __all__ = ["StatusBar"]
 
@@ -55,8 +63,96 @@ DOT = 8
 TONES: tuple[str, ...] = ("neutral", "info", "success", "warning", "danger")
 
 
-@ft.control
-class StatusBar(ft.Container):
+def _side(
+    value: ft.StrOrControl,
+    *,
+    expand: bool | int = False,
+    align: ft.TextAlign | None = None,
+) -> ft.Control:
+    """字符串按次要文字渲染；控件原样放过，样式归调用方。"""
+    if not isinstance(value, str):
+        return value
+    return ft.Text(
+        value,
+        size=FONT_SIZE["small"],
+        weight=FONT_WEIGHT["regular"],
+        color=ft.Colors.ON_SURFACE_VARIANT,
+        expand=expand,
+        text_align=align,
+        no_wrap=True,
+        overflow=ft.TextOverflow.ELLIPSIS,
+    )
+
+
+def _dot(colors: ThemeModeColors, tone: str) -> ft.Container:
+    """状态点：用该档配色里的语义**实底** —— 小色块要压得住，淡一档就看不见。"""
+    key = tone if tone in TONES else "neutral"
+    return ft.Container(
+        width=DOT,
+        height=DOT,
+        border_radius=RADIUS["full"],
+        bgcolor=colors.fill(key),
+    )
+
+
+def _build_status_bar(
+    colors: ThemeModeColors,
+    summary: ft.StrOrControl,
+    center: ft.StrOrControl,
+    status: ft.StrOrControl,
+    tone: str,
+    actions: Sequence[ft.Control],
+    show_dot: bool,
+    divider: bool,
+    bar_height: int | float,
+) -> ft.Container:
+    """纯构造函数：给定一档 ``theme_mode`` 的配色配置，产出状态栏控件。"""
+    dot: list[ft.Control] = [_dot(colors, tone)] if show_dot else []
+    if center:
+        # 三栏等分：超长文件名只在自己那 1/3 里省略，中段规格与右段页码
+        # 永远有位置。三段式默认不需要状态点，仍要显示时就放在右段之前。
+        content: ft.Control = ft.Row(
+            spacing=SPACE["1"],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                _side(summary, expand=1, align=ft.TextAlign.START),
+                _side(center, expand=1, align=ft.TextAlign.CENTER),
+                *dot,
+                _side(status, expand=1, align=ft.TextAlign.END),
+                *actions,
+            ],
+        )
+    else:
+        content = ft.Row(
+            spacing=SPACE["1"],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            controls=[
+                _side(summary, expand=True),
+                *dot,
+                _side(status),
+                *actions,
+            ],
+        )
+    return ft.Container(
+        height=bar_height,
+        padding=ft.Padding(SPACE["3"], SPACE["1"], SPACE["1"], SPACE["1"]),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border=ft.Border(top=hairline()) if divider else None,
+        content=content,
+    )
+
+
+def StatusBar(
+    summary: ft.StrOrControl = "",
+    *,
+    center: ft.StrOrControl = "",
+    status: ft.StrOrControl = "",
+    tone: str = "neutral",
+    actions: Sequence[ft.Control] = (),
+    show_dot: bool = True,
+    divider: bool = True,
+    bar_height: int | float = HEIGHT,
+) -> ft.Control:
     """窗口底部的一行状态栏。
 
     .. warning::
@@ -67,94 +163,22 @@ class StatusBar(ft.Container):
     Args:
         summary: 左侧统计文案，``str`` 或任意控件。给字符串时按次要文字着色并吃满宽度。
         center: 中段文案。给了就切成三段式（左 / 中 / 右各占 1/3，各自对齐），
-            默认空 —— 行为与旧版完全一致。
+            默认空。
         status: 右侧状态文案，``str`` 或任意控件。给控件时样式由调用方负责。
         tone: 状态点的语气，取 :data:`TONES`；未知值退回 ``neutral``（不抛异常）。
         actions: 最右侧的动作控件，通常是一两个 ``IconButton``。
         show_dot: 是否显示状态点。没有状态可报（纯统计条 / 三段式）时关掉。
         divider: 顶部发丝线。默认开 —— 状态栏与内容之间需要一条边界。
-        bar_height: 状态栏高度，默认 :data:`HEIGHT`（28）。字段名**不能**叫
-            ``height``：``ft.Container`` 已有该字段，重复声明会把位置参数挤乱
-            （``AppBar`` 踩过同一个坑）。
+        bar_height: 状态栏高度，默认 :data:`HEIGHT`（28）。
+
+    Returns:
+        随 ``theme_mode`` 自动重绘的控件节点：状态点取当前档的语义实底。
     """
-
-    summary: ft.StrOrControl = ""
-    center: ft.StrOrControl = ""
-    status: ft.StrOrControl = ""
-    tone: str = "neutral"
-    actions: list[ft.Control] = field(default_factory=list)
-    show_dot: bool = True
-    divider: bool = True
-    bar_height: float = HEIGHT
-
-    def init(self) -> None:
-        # height / padding 在 init() 里设，不做成构造参数：Container 已经有这两个
-        # 字段，重复声明会把位置参数挤乱（AppBar 踩过同一个坑）。
-        self.height = self.bar_height
-        self.padding = ft.Padding(SPACE["3"], SPACE["1"], SPACE["1"], SPACE["1"])
-        self.bgcolor = self.bgcolor or ft.Colors.SURFACE_CONTAINER_LOW
-        if self.divider:
-            self.border = self.border or ft.Border(top=hairline())
-
-        dot = [self._dot()] if self.show_dot else []
-        if self.center:
-            # 三栏等分：超长文件名只在自己那 1/3 里省略，中段规格与右段页码
-            # 永远有位置。三段式默认不需要状态点，仍要显示时就放在右段之前。
-            self.content = ft.Row(
-                spacing=SPACE["1"],
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[
-                    self._side(self.summary, expand=1, align=ft.TextAlign.START),
-                    self._side(self.center, expand=1, align=ft.TextAlign.CENTER),
-                    *dot,
-                    self._side(self.status, expand=1, align=ft.TextAlign.END),
-                    *self.actions,
-                ],
-            )
-            return
-
-        self.content = ft.Row(
-            spacing=SPACE["1"],
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                self._side(self.summary, expand=True),
-                *dot,
-                self._side(self.status),
-                *self.actions,
-            ],
+    return themed(
+        lambda colors: _build_status_bar(
+            colors, summary, center, status, tone, actions, show_dot, divider, bar_height
         )
-
-    # ------------------------------------------------------------------
-    def _side(
-        self,
-        value: ft.StrOrControl,
-        *,
-        expand: bool | int = False,
-        align: ft.TextAlign | None = None,
-    ) -> ft.Control:
-        """字符串按次要文字渲染；控件原样放过，样式归调用方。"""
-        if not isinstance(value, str):
-            return value
-        return ft.Text(
-            value,
-            size=FONT_SIZE["small"],
-            weight=FONT_WEIGHT["regular"],
-            color=ft.Colors.ON_SURFACE_VARIANT,
-            expand=expand,
-            text_align=align,
-            no_wrap=True,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
-
-    def _dot(self) -> ft.Control:
-        """状态点：用语义色的**实底**而不是文字色 —— 小色块要压得住，淡一档就看不见。"""
-        tone = self.tone if self.tone in TONES else "neutral"
-        return ft.Container(
-            width=DOT,
-            height=DOT,
-            border_radius=RADIUS["full"],
-            bgcolor=accent_fill(tone),
-        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -323,7 +347,7 @@ SPEC = Spec(
         ),
         (
             "warn",
-            "高度固定在 init() 里是 28px：状态栏不是操作区，塞进 36 以上的控件"
+            "高度默认 28px（bar_height 可调）：状态栏不是操作区，塞进 36 以上的控件"
             "（大按钮）会把它顶开。需要动作就用 icon_size 15~18 的小图标按钮。",
         ),
         (

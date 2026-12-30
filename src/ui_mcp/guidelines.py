@@ -449,7 +449,7 @@ flet / Flutter 的 8 位十六进制是 **`#AARRGGBB`（透明度在前）**，
     {
         "topic": "tokens",
         "title": "设计令牌：别写裸色值 / 裸圆角 / 裸字号",
-        "tags": ["tokens", "semantic", "WCAG", "间距", "字号", "圆角"],
+        "tags": ["tokens", "semantic", "WCAG", "间距", "字号", "圆角", "theme_mode", "theme_colors", "ThemeModeColors"],
         "body": """\
 组件里**不写裸色值、裸圆角、裸字号**，一律走 `ui/core/tokens.py`。
 取值不用猜，索引里有：
@@ -468,15 +468,19 @@ flet / Flutter 的 8 位十六进制是 **`#AARRGGBB`（透明度在前）**，
 - **语义色必须三档**（实测 `#10B981` 对白底只有 2.54:1，压白字也读不出来）：
   `semantic("success")` 实心填充 / `on_semantic("success")` 填充上的前景 /
   `semantic_text("success")` 页面文字。角色：success / warning / danger / info / neutral。
-  三档由 `palette.semantic_scale` 解到"浅色 5.0:1 / 深色 7.0:1"，视觉重量一致；
-- 强调色四联：`accent_fill` / `accent_on` / `accent_text` / `accent_soft`（+`accent_wash`）；
+  `palette.semantic_scale` 按**实际承载面**解到"浅色 5.0:1 / 深色 7.0:1"：`fill` 对表面解，
+  `text` 对自身 12% 淡底解（比实底再深/亮一档，淡底上仍 ≥ 4.5），两档不再同值；
+- 强调色四联：`accent_fill` / `accent_on` / `accent_text` / `accent_soft`（+`accent_wash`）。
+  八个角色（primary / secondary / tertiary + 五个语义）按 `theme_mode` 汇总成配置：
+  `THEME_COLORS["light" | "dark"]` / `theme_colors(mode)` → `ThemeModeColors`，
+  每组 `AccentTone` 提供 `.fill` / `.on` / `.text` / `.soft` / `.wash`（未知角色退回 neutral）；
 - 动效不写裸时长 / 裸曲线：组件里只调 `ui.core.motion`（见 `get_guidelines("motion")`）。
 
 配色分五层（表面 / 前景 / 交互 / 强调 / 数据），**不要跨层借用**：
 跨层就是"同一种绿在五个地方长得不一样"的来源。
 
-验证：`python scripts/_tokens_logic.py`、`python scripts/_palette_logic.py`
-（含 WCAG 对比度断言）。""",
+验证：`python scripts/_tokens_logic.py`、`python scripts/_palette_logic.py`、
+`python scripts/_theme_mode_logic.py`（明暗两档配置同源 + 淡底/实底 WCAG 对比度断言）。""",
     },
     {
         "topic": "motion",
@@ -524,7 +528,7 @@ ft.AnimationCurve，六个角色都有真实调用），规范全文见 `docs/mo
     {
         "topic": "theme",
         "title": "主题：品牌色 → 46 个角色，明暗两套一起下发",
-        "tags": ["ThemeProvider", "theme_state", "toggle_mode", "主色", "build_scheme"],
+        "tags": ["ThemeProvider", "theme_state", "toggle_mode", "主色", "build_scheme", "theme_mode", "use_theme_colors", "themed", "THEME_COLORS", "深色"],
         "body": """\
 **主题只有一个出口**：品牌色 → `ui.core.palette.build_scheme()` → 46 个 M3 角色
 → `ft.ColorScheme(**scheme)`。**不要再引入 `color_scheme_seed`**：Flutter 的
@@ -553,7 +557,27 @@ tonalSpot 会把 `#1F6FEB` 推成 `#465D91`，品牌色被改掉一半彩度。
 `Observable`、`use_state`、`use_context`。所以组件里要用 `use_theme()`（内部是
 `use_context(theme_context)`），直接 `theme_state().mode` 只会读一次。
 同理，`semantic("success")` 这类 Python 算出的 hex 需要组件订阅主题才会更新；
-而 `ft.Colors.PRIMARY` 这种角色名由 Flutter 解析，切主题零成本。""",
+而 `ft.Colors.PRIMARY` 这种角色名由 Flutter 解析，切主题零成本。
+
+**按 theme_mode 的配色配置 —— 语义色控件的唯一取色入口。** `semantic("success")` 这类
+hex 按调用那一刻的模式拍定，`@ft.control` 类在 `init()` 里把树建死后切主题不重绘 ——
+深色模式下就是深墨字压深底，对比度崩。控件里取色一律走这份明暗两档配置：
+
+    from ui.core.theme import themed, use_theme_colors
+    from ui.core.tokens import THEME_COLORS, theme_colors
+
+    colors = use_theme_colors()            # @ft.component 体内：订阅主题 + 当前档五色组
+    colors.fill("success")                 # 实底；colors.on() 实底前景；colors.text() 文字
+    colors.soft("success")                 # 12% 淡底；colors.wash() 8% 大块淡底
+    themed(lambda c: _build_tag(c, ...))   # 返回随主题重绘的节点（命令式 page.add 也能用）
+
+- 八个角色：primary / secondary / tertiary / success / warning / danger / info / neutral；
+  未知角色退回 neutral；`theme_colors()` 跟随当前模式，非法 mode 退回 light；
+- Tag / Button / ProgressBar / MetricCard / StatusBar 用 `themed(...)`；Tasks / Tool /
+  LogContainer / CodeEditor / CodeView 在组件体内 `use_theme_colors()`；
+- 新写带语义色的控件照此办理：公开函数返回 `themed(lambda colors: _build_x(colors, ...))`，
+  纯构造函数只收 `colors: ThemeModeColors`，别在其它地方直接调 `semantic()`；
+- 自检：`python scripts/_theme_mode_logic.py`（明暗两档 × 各控件换色 + 淡底/实底 ≥ 4.5）。""",
     },
     {
         "topic": "i18n",
@@ -669,6 +693,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_motion_logic.py             # 动效令牌、编排表与组件采纳率（无裸动画）
     python scripts/_palette_logic.py            # 色板规则 + WCAG 对比度
     python scripts/_theme_logic.py              # 主题装配（明暗两棵树）
+    python scripts/_theme_mode_logic.py         # theme_mode 配色配置 + 语义色控件明暗换色 + 淡底对比度
     python scripts/_responsive_logic.py         # 响应式契约（100 条）
     python scripts/_text_logic.py               # Quote/Heading 结构不变量
     python scripts/_table_logic.py              # Table 分页纯函数

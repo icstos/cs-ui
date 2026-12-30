@@ -1,8 +1,14 @@
-"""Button 的构造、扁平样式与动效契约（不启窗口）。
+"""Button 的构造、扁平样式、主题配色与动效契约（不启窗口）。
 
-重点守住 Flet 1.1 的合并顺序：``Button.before_update()`` 会用直接的
-``elevation`` 字段覆盖 ``ButtonStyle.elevation``。只改样式表会把「默认无投影」
-写成一个假承诺，必须同时守住构造字段与最终合并结果。
+本库 Button 是「随 theme_mode 自动重绘的组件节点 → flet.Button」：用
+``_harness.build`` 渲染出实际按钮再断言样式；样式合并仍守住 Flet 1.1 的约定
+（``ft.Button.before_update()`` 会用直接的 ``elevation`` 覆盖 ``ButtonStyle.elevation``）。
+
+重点：
+- 四款视觉 × 语义色：实底 / 前景 / 文字 / 淡底取当前 theme_mode 的配色配置；
+- 深色档下语义按钮换成深色档的色值（浅色 hex 不会串到深色主题里）；
+- 调用方传入的 ``ButtonStyle`` 只读 —— 组件在副本上补齐默认值，互不染色；
+- 焦点环、状态层、尺寸档与字体族约定不回退。
 
 用法::
 
@@ -21,8 +27,10 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+from _harness import build
 from ui.core import fonts
 from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
+from ui.core.theme import theme_state
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     DURATION,
@@ -33,6 +41,7 @@ from ui.core.tokens import (
     SPACE,
     disabled_layer,
     state_layer,
+    theme_colors,
 )
 from ui.feedback._look import feedback_style
 from ui.input.button import BTN_ICON_SIZE, BUTTON_HEIGHT, Button
@@ -55,61 +64,87 @@ def check_true(name: str, value: object) -> None:
     check(name, bool(value), True)
 
 
-def effective_elevation(button: Button) -> int | float:
+def make(*args: object, **kwargs: object) -> ft.Button:
+    """把 Button（随主题重绘的组件节点）渲染成实际的 flet.Button 控件。"""
+    return build(lambda: Button(*args, **kwargs))
+
+
+def look_of(style_type: StyleType, mode: str | None = None):
+    return feedback_style(style_type, theme_colors(mode))
+
+
+def effective_elevation(button: ft.Button) -> int | float:
     button.before_update()
     return button._internals["style"].elevation
 
 
+theme_state().mode = "light"
+theme_state().platform_brightness = "light"
+
 print("=== 构造契约：位置参数、尺寸与默认投影 ===")
-base_params = [
-    name
-    for name, param in inspect.signature(ft.Button).parameters.items()
-    if param.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-]
-button_params = [
-    name
-    for name, param in inspect.signature(Button).parameters.items()
-    if param.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-]
-check("继承字段的位置顺序保持不变", button_params[: len(base_params)], base_params)
-check("第一个位置参数仍是 content", button_params[0], "content")
-check(
-    "elevation 默认值改为 0",
-    inspect.signature(Button).parameters["elevation"].default,
-    0,
-)
-basic = Button("保存")
+sig = inspect.signature(Button)
+params = list(sig.parameters)
+check("第一个位置参数仍是 content", params[0], "content")
+for _name in (
+    "style_type",
+    "variant",
+    "size",
+    "shape",
+    "plain",
+    "is_primary",
+    "icon",
+    "icon_color",
+    "on_click",
+    "disabled",
+    "width",
+    "height",
+    "tooltip",
+    "style",
+    "elevation",
+):
+    check(f"签名含 {_name}", _name in sig.parameters, True)
+check("elevation 默认值改为 0", sig.parameters["elevation"].default, 0)
+check("height 默认与输入框一致", sig.parameters["height"].default, BUTTON_HEIGHT)
+check("Button 返回可挂载的组件节点（随主题重绘）", isinstance(Button("保存"), ft.Component), True)
+basic = make("保存")
 check("位置参数写入 content", basic.content, "保存")
 check("默认高度与输入框一致", basic.height, BUTTON_HEIGHT)
 check("默认 elevation 字段为 0", basic.elevation, 0)
 check("Flet 合并后仍为 0", effective_elevation(basic), 0)
-check("显式 elevation 仍被尊重", effective_elevation(Button("保存", elevation=2)), 2)
+check("显式 elevation 仍被尊重", effective_elevation(make("保存", elevation=2)), 2)
+check("透传 kwargs 到 flet.Button（data）", make("保存", data="x").data, "x")
 
 print()
 print("=== 款式推断：语义色与视觉重量相互独立 ===")
-check("DEFAULT 默认推断为文字款", Button("保存").variant, ButtonVariant.TEXT)
+check("DEFAULT 默认推断为文字款（无填充）", make("保存").style.bgcolor, None)
 check(
     "有色语义默认推断为实心款",
-    Button("保存", style_type=StyleType.PRIMARY).variant,
-    ButtonVariant.SOLID,
+    make("保存", style_type=StyleType.PRIMARY).style.bgcolor[ft.ControlState.DEFAULT],
+    ft.Colors.PRIMARY,
 )
 check(
     "plain 保留为描边快捷方式",
-    Button("保存", style_type=StyleType.PRIMARY, plain=True).variant,
-    ButtonVariant.OUTLINE,
+    make("保存", style_type=StyleType.PRIMARY, plain=True).style.bgcolor[
+        ft.ControlState.DEFAULT
+    ],
+    ft.Colors.SURFACE,
 )
-check("plain 也允许中性描边", Button("保存", plain=True).variant, ButtonVariant.OUTLINE)
+check(
+    "plain 也允许中性描边",
+    make("保存", plain=True).style.bgcolor[ft.ControlState.DEFAULT],
+    ft.Colors.SURFACE,
+)
 check(
     "显式 variant 优先于 plain",
-    Button(
+    make(
         "保存", style_type=StyleType.PRIMARY, plain=True, variant=ButtonVariant.TEXT
-    ).variant,
-    ButtonVariant.TEXT,
+    ).style.bgcolor,
+    None,
 )
-neutral_solid = Button(
+neutral_solid = make(
     "保存", style_type=StyleType.DEFAULT, variant=ButtonVariant.SOLID
 )
-neutral_look = feedback_style(StyleType.DEFAULT)
+neutral_look = look_of(StyleType.DEFAULT)
 check(
     "DEFAULT 也能显式实心",
     neutral_solid.style.bgcolor[ft.ControlState.DEFAULT],
@@ -123,8 +158,8 @@ check(
 
 print()
 print("=== 描边 / 轻底 / 文字：填充、文字、边框与状态层 ===")
-primary_look = feedback_style(StyleType.PRIMARY)
-outline = Button("取消", style_type=StyleType.PRIMARY, variant=ButtonVariant.OUTLINE)
+primary_look = look_of(StyleType.PRIMARY)
+outline = make("取消", style_type=StyleType.PRIMARY, variant=ButtonVariant.OUTLINE)
 check(
     "描边默认使用表面底",
     outline.style.bgcolor[ft.ControlState.DEFAULT],
@@ -142,7 +177,7 @@ check(
 )
 check(
     "禁用描边保留统一灰底",
-    Button(
+    make(
         "取消",
         style_type=StyleType.PRIMARY,
         variant=ButtonVariant.OUTLINE,
@@ -150,8 +185,8 @@ check(
     ).style.bgcolor[ft.ControlState.DISABLED],
     disabled_layer("container"),
 )
-neutral_outline = Button("取消", variant=ButtonVariant.OUTLINE)
-neutral_text = feedback_style(StyleType.DEFAULT).text
+neutral_outline = make("取消", variant=ButtonVariant.OUTLINE)
+neutral_text = look_of(StyleType.DEFAULT).text
 check(
     "中性描边不借主色",
     neutral_outline.style.color[ft.ControlState.DEFAULT],
@@ -163,8 +198,8 @@ check(
     neutral_text,
 )
 
-success_look = feedback_style(StyleType.SUCCESS)
-soft = Button("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
+success_look = look_of(StyleType.SUCCESS)
+soft = make("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
 check(
     "轻底使用 12% 语义淡底",
     soft.style.bgcolor[ft.ControlState.DEFAULT],
@@ -185,7 +220,7 @@ check(
 )
 check(
     "禁用轻底使用统一灰底",
-    Button(
+    make(
         "已完成",
         style_type=StyleType.SUCCESS,
         variant=ButtonVariant.SOFT,
@@ -195,7 +230,7 @@ check(
 )
 check(
     "禁用轻底文字使用统一灰色",
-    Button(
+    make(
         "已完成",
         style_type=StyleType.SUCCESS,
         variant=ButtonVariant.SOFT,
@@ -204,7 +239,7 @@ check(
     disabled_layer(),
 )
 
-colored_text = Button(
+colored_text = make(
     "了解更多", style_type=StyleType.PRIMARY, variant=ButtonVariant.TEXT
 )
 check(
@@ -220,12 +255,12 @@ check(
 )
 check(
     "默认文字款使用表面前景",
-    Button("了解更多").style.color[ft.ControlState.DEFAULT],
+    make("了解更多").style.color[ft.ControlState.DEFAULT],
     ft.Colors.ON_SURFACE,
 )
 check(
     "默认文字款禁用使用统一灰色",
-    Button("了解更多", disabled=True).style.color[ft.ControlState.DISABLED],
+    make("了解更多", disabled=True).style.color[ft.ControlState.DISABLED],
     disabled_layer(),
 )
 
@@ -249,14 +284,14 @@ size_expectations = (
     ),
 )
 for size, height, font_size, icon_size, padding in size_expectations:
-    sized = Button("保存", size=size, style_type=StyleType.PRIMARY)
+    sized = make("保存", size=size, style_type=StyleType.PRIMARY)
     check(f"{size.value} 高度", sized.height, height)
     check(f"{size.value} 字号", sized.style.text_style.size, font_size)
     check(f"{size.value} 图标", sized.style.icon_size, icon_size)
     check(f"{size.value} 内边距", sized.style.padding, padding)
     check(f"{size.value} 保持零投影", effective_elevation(sized), 0)
 
-custom_sized = Button(
+custom_sized = make(
     "保存",
     size=ButtonSize.SMALL,
     style_type=StyleType.PRIMARY,
@@ -298,7 +333,7 @@ check("BTN_ICON_SIZE 来自令牌", BTN_ICON_SIZE, ICON_SIZE["md"])
 check("状态过渡 150ms（motion.state）", basic.style.animation_duration, DURATION["fast"])
 check("鼠标指针明确为可点击", basic.style.mouse_cursor, ft.MouseCursor.CLICK)
 
-custom = Button(
+custom = make(
     "自定义",
     style=ft.ButtonStyle(
         padding=ft.Padding.all(5),
@@ -320,7 +355,7 @@ check(
 )
 check(
     "调用方显式指定的族不被改写",
-    Button(
+    make(
         "等宽",
         style=ft.ButtonStyle(text_style=ft.TextStyle(font_family="JetBrains Mono")),
     ).style.text_style.font_family,
@@ -331,37 +366,30 @@ check("调用方 mouse_cursor 不被覆盖", custom.style.mouse_cursor, ft.Mouse
 
 print()
 print("=== 实心 / 描边 / 文字：边界与状态层 ===")
-primary = Button("保存", style_type=StyleType.PRIMARY)
-plain = Button("取消", style_type=StyleType.PRIMARY, plain=True)
-text = Button("了解更多")
-for label, button in (("实心", primary), ("描边", plain), ("文字", text)):
+primary = make("保存", style_type=StyleType.PRIMARY)
+plain = make("取消", style_type=StyleType.PRIMARY, plain=True)
+text = make("了解更多")
+primary_look = look_of(StyleType.PRIMARY)
+for label, button, role in (
+    ("实心", primary, primary_look.on),
+    ("描边", plain, primary_look.text),
+    ("文字", text, None),
+):
     check(f"{label}按钮默认无投影", effective_elevation(button), 0)
     check(
         f"{label}按钮悬停层 8%",
         button.style.overlay_color[ft.ControlState.HOVERED],
-        state_layer(
-            "hover", role=button._style.on if label == "实心" else button._style.text
-        )
-        if label != "文字"
-        else state_layer("hover"),
+        state_layer("hover", role=role if role is not None else ft.Colors.ON_SURFACE),
     )
     check(
         f"{label}按钮聚焦层 12%",
         button.style.overlay_color[ft.ControlState.FOCUSED],
-        state_layer(
-            "focus", role=button._style.on if label == "实心" else button._style.text
-        )
-        if label != "文字"
-        else state_layer("focus"),
+        state_layer("focus", role=role if role is not None else ft.Colors.ON_SURFACE),
     )
     check(
         f"{label}按钮按下层 12%",
         button.style.overlay_color[ft.ControlState.PRESSED],
-        state_layer(
-            "pressed", role=button._style.on if label == "实心" else button._style.text
-        )
-        if label != "文字"
-        else state_layer("pressed"),
+        state_layer("pressed", role=role if role is not None else ft.Colors.ON_SURFACE),
     )
 
 check(
@@ -382,7 +410,7 @@ check(
 check(
     "描边按钮使用 1px 强调色边",
     plain.style.side[ft.ControlState.DEFAULT],
-    ft.BorderSide(1, plain._style.text),
+    ft.BorderSide(1, primary_look.text),
 )
 check("文字按钮没有填充", text.style.bgcolor, None)
 check(
@@ -401,9 +429,12 @@ check(
     disabled_layer(),
 )
 check(
-    "is_primary 等价于 PRIMARY",
-    Button("保存", is_primary=True).style_type,
-    StyleType.PRIMARY,
+    "is_primary 等价于 PRIMARY（实心主色）",
+    (
+        make("保存", is_primary=True).style.bgcolor[ft.ControlState.DEFAULT],
+        make("保存", is_primary=True).style.color[ft.ControlState.DEFAULT],
+    ),
+    (ft.Colors.PRIMARY, ft.Colors.ON_PRIMARY),
 )
 
 print()
@@ -414,25 +445,25 @@ check("圆角按下收到 4px", round_shape[ft.ControlState.PRESSED].radius, RAD
 check(
     "直角使用连续矩形",
     isinstance(
-        Button("x", shape=ButtonShape.RECTANGLE).style.shape,
+        make("x", shape=ButtonShape.RECTANGLE).style.shape,
         ft.ContinuousRectangleBorder,
     ),
     True,
 )
 check(
     "胶囊使用体育场形",
-    isinstance(Button("x", shape=ButtonShape.CIRCLE).style.shape, ft.StadiumBorder),
+    isinstance(make("x", shape=ButtonShape.CIRCLE).style.shape, ft.StadiumBorder),
     True,
 )
 
 print()
-print("=== 回调与调用方覆盖 ===")
+print("=== 回调、调用方覆盖与样式只读 ===")
 on_click = lambda _e: None
 on_hover = lambda _e: None
-interactive = Button("保存", on_click=on_click, on_hover=on_hover)
+interactive = make("保存", on_click=on_click, on_hover=on_hover)
 check("on_click 原样保留", interactive.on_click, on_click)
 check("on_hover 原样保留", interactive.on_hover, on_hover)
-overridden = Button(
+overridden = make(
     "保存",
     style_type=StyleType.PRIMARY,
     style=ft.ButtonStyle(bgcolor=ft.Colors.GREEN, overlay_color=ft.Colors.RED),
@@ -449,23 +480,45 @@ check(
 )
 check("调用方 overlay 不被覆盖", overridden.style.overlay_color, ft.Colors.RED)
 
+shared = ft.ButtonStyle(padding=ft.Padding.all(5))
+first = make("一", style=shared)
+second = make("二", style_type=StyleType.SUCCESS, style=shared)
+check("调用方样式对象不被就地改写（padding 由组件补齐）", shared.color, None)
+check("两个按钮共用一份样式不互相染色（一）", first.style.color[ft.ControlState.DEFAULT], ft.Colors.ON_SURFACE)
+check(
+    "两个按钮共用一份样式不互相染色（二）",
+    second.style.color[ft.ControlState.DEFAULT],
+    look_of(StyleType.SUCCESS).on,
+)
+
 print()
-print("=== 焦点可见（WCAG 2.2 AA 1.4.11 / 2.4.7）===")
-for label, button in (
-    ("实心", primary),
-    ("描边", plain),
-    ("文字", text),
-    ("轻底", soft),
-    ("彩色文字", colored_text),
+print("=== 焦点可见（WCAG 2.2 AA 1.4.11 / 2.4.7） ===")
+for label, button, focus_color, overlay_role in (
+    ("实心", primary, primary_look.on, primary_look.on),
+    ("描边", plain, ft.Colors.PRIMARY, primary_look.text),
+    ("文字", text, ft.Colors.PRIMARY, ft.Colors.ON_SURFACE),
+    ("轻底", soft, ft.Colors.PRIMARY, success_look.text),
+    ("彩色文字", colored_text, ft.Colors.PRIMARY, primary_look.text),
 ):
     focused = button.style.side[ft.ControlState.FOCUSED]
     check(f"{label}按钮焦点环宽度 2px", focused.width, 2)
+    check(f"{label}按钮焦点环颜色", focused.color, focus_color)
     check(
-        f"{label}按钮焦点环与相邻色 ≥3:1",
-        focused.color,
-        button._style.on if label == "实心" else ft.Colors.PRIMARY,
+        f"{label}按钮悬停层 8%",
+        button.style.overlay_color[ft.ControlState.HOVERED],
+        state_layer("hover", role=overlay_role),
     )
-custom_focus = Button(
+    check(
+        f"{label}按钮聚焦层 12%",
+        button.style.overlay_color[ft.ControlState.FOCUSED],
+        state_layer("focus", role=overlay_role),
+    )
+    check(
+        f"{label}按钮按下层 12%",
+        button.style.overlay_color[ft.ControlState.PRESSED],
+        state_layer("pressed", role=overlay_role),
+    )
+custom_focus = make(
     "保存", style=ft.ButtonStyle(side={ft.ControlState.FOCUSED: ft.BorderSide(3, ft.Colors.RED)})
 )
 check(
@@ -473,6 +526,49 @@ check(
     custom_focus.style.side[ft.ControlState.FOCUSED],
     ft.BorderSide(3, ft.Colors.RED),
 )
+
+print()
+print("=== 深色模式：语义按钮按 theme_mode 换到深色档（不串档） ===")
+light_colors = theme_colors("light")
+dark_colors = theme_colors("dark")
+theme_state().mode = "dark"
+try:
+    dark_solid = make("完成", style_type=StyleType.SUCCESS)
+    dark_soft = make("已完成", style_type=StyleType.SUCCESS, variant=ButtonVariant.SOFT)
+    dark_outline = make("取消", style_type=StyleType.WARNING, variant=ButtonVariant.OUTLINE)
+    check(
+        "深色实底取深色档 fill",
+        dark_solid.style.bgcolor[ft.ControlState.DEFAULT],
+        dark_colors.fill("success"),
+    )
+    check(
+        "深色实底前景取深色档 on（深墨，而不是白字）",
+        dark_solid.style.color[ft.ControlState.DEFAULT],
+        dark_colors.on("success"),
+    )
+    check(
+        "深色实底与浅色档不同（切档真的换了色）",
+        dark_colors.fill("success") != light_colors.fill("success"),
+        True,
+    )
+    check(
+        "深色轻底取深色档 soft",
+        dark_soft.style.bgcolor[ft.ControlState.DEFAULT],
+        dark_colors.soft("success"),
+    )
+    check(
+        "深色轻底文字取深色档 text",
+        dark_soft.style.color[ft.ControlState.DEFAULT],
+        dark_colors.text("success"),
+    )
+    check(
+        "深色描边文字取深色档 text",
+        dark_outline.style.color[ft.ControlState.DEFAULT],
+        dark_colors.text("warning"),
+    )
+finally:
+    theme_state().mode = "system"
+    theme_state().platform_brightness = "light"
 
 print()
 print("==============================================")

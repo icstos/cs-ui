@@ -45,7 +45,14 @@ from ui.core.fonts import (
 )
 from ui.core.i18n import register_messages, use_t
 from ui.core.motion import animate, animate_style, curve_of, duration_of
-from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
+from ui.core.theme import use_theme_colors
+from ui.core.tokens import (
+    FONT_SIZE,
+    ICON_SIZE,
+    RADIUS,
+    SPACE,
+    ThemeModeColors,
+)
 from ui.layout.expander import Expander
 
 from ._code_text import (
@@ -190,13 +197,14 @@ _MIN_CODE_HEIGHT = 48
 _LANGUAGE_LABELS = dict(COMMON_LANGUAGES)
 
 
-def _is_dark() -> bool:
-    """当前是否暗色主题；无页面上下文（离线渲染/测试）时按浅色处理。"""
-    try:
-        page = ft.context.page
-    except Exception:  # noqa: BLE001 - 仅无上下文的离线渲染（无页面即非暗色）
-        return False
-    return page is not None and page.theme_mode == ft.ThemeMode.DARK
+def _is_dark(colors: ThemeModeColors) -> bool:
+    """当前是否暗色主题 —— 与配色配置共用同一个 ``theme_mode`` 事实源。
+
+    旧实现读 ``page.theme_mode == DARK``：它要靠 ThemeProvider 的 effect 晚一帧
+    才写进页面，且 ``mode="system"`` 跟随时永远不是 ``DARK``。``colors.mode``
+    是解析后的实际模式（system 已换算成 light / dark），不会有这两处错位。
+    """
+    return colors.mode == "dark"
 
 
 def _key_down_state(e: ft.KeyboardEvent) -> tuple[bool, bool] | None:
@@ -342,6 +350,7 @@ def _build_header(
     palette: CodePalette,
     tr: Callable[..., str],
     *,
+    colors: ThemeModeColors,
     font_family: str | None = None,
     font_family_fallback: list[str] | None = None,
     copied: bool = False,
@@ -365,10 +374,12 @@ def _build_header(
     文案优先取宿主覆盖值，否则走 i18n——两条路径都不是硬编码中文，切语言即时生效。
     ``font_family`` / ``font_family_fallback`` 是界面文案（语言名 / 行数）的字体配置：
     调用方传 cs-ui 正文字体族 + 正文回退链（等宽族不含 CJK 字形）；缺回退链时按族名补链。
+    ``colors`` 是当前 ``theme_mode`` 的配色配置：复制成功态的语义绿由它给，
+    回调函数里现拼的克隆控件才能和整页一起换档。
     """
     fg = cfg.fg or palette.fg
     muted = cfg.muted or palette.muted
-    success = palette.success or semantic_text("success")
+    success = palette.success or colors.text("success")
     fb = (
         font_family_fallback
         if font_family_fallback is not None
@@ -651,7 +662,8 @@ def CodeEditor(
         field_ref: 外部持有的编辑框引用。
         key: 编辑框的稳定 key；重渲染时复用控件，不打断 IME 与撤销栈。
     """
-    dark = _is_dark()
+    colors = use_theme_colors()  # 订阅主题：暗色语法色板与复制成功绿都按当前档取
+    dark = _is_dark(colors)
     if palette is None or not palette.syntax:
         # 宿主没给语义色（或给了空表）时补齐内置色板：空表不能把高亮"覆盖掉"。
         p = (
@@ -1432,6 +1444,7 @@ def CodeEditor(
             cfg,
             p,
             tr,
+            colors=colors,
             font_family=active_family(),
             font_family_fallback=body_font_fallback(),
             copied=copied,
@@ -1640,12 +1653,13 @@ def CodeView(
 ) -> ft.Control:
     """演示控件 + 可折叠源码：语言标签、折行开关、复制按钮与高亮代码。"""
     tr = use_t()
+    colors = use_theme_colors()  # 订阅主题：复制成功态的语义绿按当前档取
     copied, set_copied = ft.use_state(False)
     clipboard_ref = ft.use_ref(None)
     copy_seq_ref = ft.use_ref(0)
     # 折行状态在本组件：开关画在 Expander 标题栏，源码块在里面，自己拿着最直接。
     wrapped, set_wrapped = ft.use_state(bool(word_wrap))
-    success = str(semantic_text("success"))
+    success = str(colors.text("success"))
 
     trailing: list[ft.Control] = [
         ft.Text(

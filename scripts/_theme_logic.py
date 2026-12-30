@@ -124,8 +124,11 @@ check("on_semantic 未知角色退回 neutral", on_semantic("nope", "dark"),
       on_semantic("neutral", "dark"))
 check("semantic_text 未知角色退回 neutral", semantic_text("nope", "light"),
       semantic_text("neutral", "light"))
-check("semantic_text 与填充在浅色下同档（省一档认知负担）",
-      semantic_text("success", "light"), semantic("success", "light"))
+check(
+    "浅色下语义文字档与实底分开取（文字要对自身淡底留出余量）",
+    semantic_text("success", "light") != semantic("success", "light"),
+    True,
+)
 
 check("Windows 正文首选随包普惠体，系统字体退到回退链",
       font_mod.get_body_font_config(ft.PagePlatform.WINDOWS),
@@ -168,6 +171,19 @@ def _contrast(a: str, b: str) -> float:
 
 
 SURFACE = {"light": "#FFFFFF", "dark": "#141414"}
+
+
+def _over(fg: str, bg: str, alpha: float) -> str:
+    """sRGB 透明叠加：把 fg 以 alpha 叠在 bg 上（复现 Flutter 的 12% 淡底）。"""
+    fr, fg_, fb = (int(fg[i : i + 2], 16) for i in (1, 3, 5))
+    br, bg_, bb = (int(bg[i : i + 2], 16) for i in (1, 3, 5))
+    return "#%02X%02X%02X" % (
+        round(fr * alpha + br * (1 - alpha)),
+        round(fg_ * alpha + bg_ * (1 - alpha)),
+        round(fb * alpha + bb * (1 - alpha)),
+    )
+
+
 for mode, surface in SURFACE.items():
     for role in tk.SEMANTIC_ROLES:
         check(f"{mode} 的 {role} 填充对底色 >= 4.5",
@@ -177,6 +193,15 @@ for mode, surface in SURFACE.items():
               True)
         check(f"{mode} 的 {role} 文字色对底色 >= 4.5",
               round(_contrast(semantic_text(role, mode), surface), 2) >= 4.5, True)
+        # 淡底文字（Tag / 轻底按钮 / 错误块）压在自己 12% 的淡底上：实底与文字
+        # 同值时浅色档会掉到约 4.1（低于 AA），所以文字档单独对淡底解到目标值。
+        ref_surface = pl.build_scheme("#1F6FEB", mode)["surface"]
+        tinted = _over(semantic_text(role, mode), ref_surface, tk.SEMANTIC_TINT)
+        check(
+            f"{mode} 的 {role} 文字压在自己 12% 淡底上 >= 4.5",
+            round(_contrast(semantic_text(role, mode), tinted), 2) >= 4.5,
+            True,
+        )
 
 # 语义色是**按目标对比度解出来的**（见 ui.core.palette.semantic_scale），所以这里
 # 断言的是"解出来的结果守住了规则"，而不是几个具体色值 —— 后者换个色相锚点就失效，

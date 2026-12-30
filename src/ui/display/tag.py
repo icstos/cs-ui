@@ -33,6 +33,7 @@ from __future__ import annotations
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.theme import themed
 from ui.core.tokens import (
     ACCENT_ROLES,
     FONT_SIZE,
@@ -40,10 +41,7 @@ from ui.core.tokens import (
     ICON_SIZE,
     RADIUS,
     SPACE,
-    accent_fill,
-    accent_on,
-    accent_soft,
-    accent_text,
+    ThemeModeColors,
 )
 
 __all__ = ["Tag"]
@@ -53,57 +51,47 @@ __all__ = ["Tag"]
 EDGE = 0.16
 
 
-@ft.control
-class Tag(ft.Container):
-    """一枚只读的语义标签。
+def _role_of(role: str) -> str:
+    """归一语气：未登记的角色退回 ``neutral``（拼错一个角色名不该报错）。"""
+    return role if role in ACCENT_ROLES else "neutral"
 
-    Args:
-        text: 标签文字。首位置参数传字符串也可以（``Tag("main")``）。
-        role: 语气，取 :data:`ui.core.tokens.ACCENT_ROLES`；未知值退回 ``neutral``。
-        icon: 文字左侧的小图标。图标与文字同色，尺寸跟 ``dense`` 走。
-        dense: 紧凑档：字号 11、图标 12、左右 10px。用于卡片内的标签行。
-        solid: 实底档：``accent_fill`` 打底 + ``accent_on`` 文字。只在必须一眼
-            看到时才用 —— 一屏超过两枚实底标签就变成"到处在喊"。
+
+def _build_tag(
+    colors: ThemeModeColors,
+    text: str,
+    role: str,
+    icon: ft.IconData | None,
+    dense: bool,
+    solid: bool,
+) -> ft.Container:
+    """纯构造函数：给定一档 ``theme_mode`` 的配色配置，产出标签控件。
+
+    底色 / 文字 / 描边三处颜色都从同一个 :class:`AccentTone` 取，所以浅色与
+    深色各是一套自洽的组合，不会出现"深色底配浅色字"的串档。
     """
+    tone = colors.tone(_role_of(role))
+    size = FONT_SIZE["caption"] if dense else FONT_SIZE["small"]
+    icon_size = ICON_SIZE["xs"] if dense else ICON_SIZE["sm"]
+    fg = tone.on if solid else tone.text
+    bg = tone.fill if solid else tone.soft
 
-    text: str = ""
-    role: str = "neutral"
-    icon: ft.IconData | None = None
-    dense: bool = False
-    solid: bool = False
-
-    def init(self) -> None:
-        # 本类继承 Container，第一个位置参数是 content —— 传字符串时当文字用，
-        # 否则 `Tag("main")` 会静默渲染成一枚只有底色的空胶囊。
-        if not self.text and isinstance(self.content, str):
-            self.text = self.content
-
-        role = self.role if self.role in ACCENT_ROLES else "neutral"
-        size = FONT_SIZE["caption"] if self.dense else FONT_SIZE["small"]
-        icon_size = ICON_SIZE["xs"] if self.dense else ICON_SIZE["sm"]
-        fg = accent_on(role) if self.solid else accent_text(role)
-        bg = accent_fill(role) if self.solid else accent_soft(role)
-
-        self.bgcolor = bg
-        self.border_radius = RADIUS["full"]
+    # 不设 alignment：Container 一旦有 alignment，Flutter 会把它包进
+    # 一层 Align，而 Align 在**有界**约束下会撑满可用宽度 —— 于是标签在
+    # Wrap 里每枚都占满整行、在 Column 里变成一条横贯的色带。
+    # 标签的天性就是"包住自己的文字"，垂直居中交给 Row 的 crossAxisAlignment。
+    return ft.Container(
+        bgcolor=bg,
+        border_radius=RADIUS["full"],
         # 上下不对称：字体的上伸空间远大于下伸空间（x 字高的文字在行盒里天然
         # 偏下约 1px），上 1 下 3 把可见字形挪回胶囊中心。总量仍是 4。
-        self.padding = ft.Padding(
-            SPACE["2"] + 2 if not self.dense else SPACE["2"],
+        padding=ft.Padding(
+            SPACE["2"] + 2 if not dense else SPACE["2"],
             1,
-            SPACE["2"] + 2 if not self.dense else SPACE["2"],
+            SPACE["2"] + 2 if not dense else SPACE["2"],
             3,
-        )
-        self.border = (
-            None
-            if self.solid
-            else ft.Border.all(1, ft.Colors.with_opacity(EDGE, accent_text(role)))
-        )
-        # 不设 ``self.alignment``：Container 一旦有 alignment，Flutter 会把它包进
-        # 一层 Align，而 Align 在**有界**约束下会撑满可用宽度 —— 于是标签在
-        # Wrap 里每枚都占满整行、在 Column 里变成一条横贯的色带。
-        # 标签的天性就是"包住自己的文字"，垂直居中交给 Row 的 crossAxisAlignment。
-        self.content = ft.Row(
+        ),
+        border=None if solid else ft.Border.all(1, ft.Colors.with_opacity(EDGE, tone.text)),
+        content=ft.Row(
             spacing=SPACE["1"],
             tight=True,
             # 行盒钉成图标档高：文字行高压到 1.0 后（11/12）比图标（12/14）矮，
@@ -112,12 +100,12 @@ class Tag(ft.Container):
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
                 *(
-                    [ft.Icon(self.icon, size=icon_size, color=fg)]
-                    if self.icon is not None
+                    [ft.Icon(icon, size=icon_size, color=fg)]
+                    if icon is not None
                     else []
                 ),
                 ft.Text(
-                    self.text,
+                    text,
                     size=size,
                     weight=FONT_WEIGHT["medium"],
                     color=fg,
@@ -127,7 +115,31 @@ class Tag(ft.Container):
                     style=ft.TextStyle(height=1.0),
                 ),
             ],
-        )
+        ),
+    )
+
+
+def Tag(
+    text: str = "",
+    role: str = "neutral",
+    icon: ft.IconData | None = None,
+    dense: bool = False,
+    solid: bool = False,
+) -> ft.Control:
+    """一枚只读的语义标签。
+
+    Args:
+        text: 标签文字。首位置参数传字符串也可以（``Tag("main")``）。
+        role: 语气，取 :data:`ui.core.tokens.ACCENT_ROLES`；未知值退回 ``neutral``。
+        icon: 文字左侧的小图标。图标与文字同色，尺寸跟 ``dense`` 走。
+        dense: 紧凑档：字号 11、图标 12、左右 8px。用于卡片内的标签行。
+        solid: 实底档：实底打底 + 实底前景文字。只在必须一眼
+            看到时才用 —— 一屏超过两枚实底标签就变成"到处在喊"。
+
+    Returns:
+        随 ``theme_mode`` 自动重绘的控件节点：浅色 / 深色各自取该档配色。
+    """
+    return themed(lambda colors: _build_tag(colors, text, role, icon, dense, solid))
 
 
 # ---------------------------------------------------------------------------

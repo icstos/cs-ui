@@ -207,6 +207,12 @@ SEMANTIC_FILL_CONTRAST: float = 5.0
 #: 深色模式下实底对深色表面的目标对比度。深色底上要更亮才"跳得出来"。
 SEMANTIC_FILL_CONTRAST_DARK: float = 7.0
 
+#: 语义色的淡底透明度（12%，与 M3 的 selected state layer 同值）。
+#: 这个数字只能有一处：:func:`semantic_scale` 解色时拿它算"文字压在自身淡底上"
+#: 的对照底色，:mod:`ui.core.tokens` 的 ``accent_soft`` 又拿它叠淡底 —— 两处
+#: 必须同值，否则解出来的对比度只是纸面达标。
+SEMANTIC_TINT: float = 0.12
+
 #: 计算语义色时参照的底色。用固定的参照值（而不是实际表面色）是为了让语义色
 #: **与品牌无关**：换了主色，中性表面最多偏移 1~2 个 RGB 单位，对 5.0 的目标
 #: 对比度影响小于 1%，没必要让"警告色"跟着主色微调。
@@ -297,13 +303,53 @@ def _at_contrast(hue: float, chroma: float, ratio: float, bg: str, *, lighter: b
 
 
 @lru_cache(maxsize=64)
+def _at_tint_contrast(
+    hue: float, chroma: float, ratio: float, bg: str, *, lighter: bool, alpha: float
+) -> str:
+    """解出一个明度，使该色相对「自身 ``alpha`` 淡底（叠在 ``bg`` 上）」达到 ``ratio``。
+
+    **为什么不能只对纯底色解**：淡底文字（Tag、提示条、错误块、选中胶囊）压在
+    12% 同色底上 —— 底被前景色染近了一步，明暗差变小。实测浅色档只对纯白解到
+    5.0 的绿 ``#007F5B`` 压在自己的 12% 淡底上只剩约 4.15:1，低于 AA 4.5。
+    这里把对照底色换成合成后的淡底再二分：文字档因此在浅色比实底再深一档、
+    深色再亮一档，压在淡底和纯表面上都读得清。
+
+    与 :func:`_at_contrast` 同构：``lighter=True`` 在底色之上找（深色模式），
+    ``False`` 在之下找（浅色模式）；解不出来时停在边界，绝不抛。
+    """
+    br, bg_, bb = color.parse(bg)
+    lo, hi = (color.oklch(bg)[0], 1.0) if lighter else (0.0, color.oklch(bg)[0])
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        cand = color.from_oklch(mid, chroma, hue)
+        cr, cg, cb = color.parse(cand)
+        blended = color.to_hex(
+            (
+                cr * alpha + br * (1 - alpha),
+                cg * alpha + bg_ * (1 - alpha),
+                cb * alpha + bb * (1 - alpha),
+            )
+        )
+        ok = color.contrast(cand, blended) >= ratio
+        if ok == lighter:
+            hi = mid
+        else:
+            lo = mid
+    return color.from_oklch(hi if lighter else lo, chroma, hue)
+
+
+@lru_cache(maxsize=64)
 def semantic_scale(role: str, mode: str) -> tuple[str, str, str]:
     """语义角色的（实底, 实底上的前景, 压在表面上的文字色）。
 
-    三个值同出一源，所以"成功按钮的绿"与"成功提示条的绿"逐字节相同。
-    实底解到目标的对比度（浅色 5.0 / 深色 7.0），前景取同色相的深/浅极端值，
-    文字色与实底同值 —— 一个色相在浅底上"能当文字"和"能当实底"的门槛本来就
-    差不多，多给一个档位只会让调用方纠结用哪个。
+    三个值同出一源、按**实际承载面**各自解到目标对比度（浅色 5.0 / 深色 7.0）：
+
+    * ``fill`` 对参照表面解 —— 实心填充与状态点直接压在页面上；
+    * ``on`` 是 ``fill`` 上的前景（浅色白字 / 深色同色相深墨）；
+    * ``text`` 对**自身 12% 淡底**（:data:`SEMANTIC_TINT` 叠在参照表面上）解 ——
+      淡底文字（Tag、轻底按钮、错误块）压在 tinted 底上：只对纯底色解到 5.0 的
+      绿``#007F5B`` 压在自己的 12% 淡底上只剩约 4.15:1，低于 AA 4.5。所以文字档
+      比实底再深（浅色）/再亮（深色）一档，而在纯表面上只会更清楚。
     """
     if role == "neutral":
         # 中性不是"彩色"，它要的是中性文字色，不参与色相解算。
@@ -323,10 +369,15 @@ def semantic_scale(role: str, mode: str) -> tuple[str, str, str]:
     hue = SEMANTIC_HUES.get(role, SEMANTIC_HUES["info"])
     chroma = SEMANTIC_CHROMA.get(role, 0.13)
     ratio = SEMANTIC_FILL_CONTRAST_DARK if mode == "dark" else SEMANTIC_FILL_CONTRAST
-    fill = _at_contrast(hue, chroma, ratio, _REF_SURFACE[mode], lighter=mode == "dark")
+    lighter = mode == "dark"
+    ref = _REF_SURFACE[mode]
+    fill = _at_contrast(hue, chroma, ratio, ref, lighter=lighter)
+    text = _at_tint_contrast(
+        hue, chroma, ratio, ref, lighter=lighter, alpha=SEMANTIC_TINT
+    )
     # 前景：浅色模式白字，深色模式取同色相的深墨（白字压在浅绿上会糊成一片）
     on = _WHITE if mode == "light" else color.from_oklch(0.215, chroma * 0.55, hue)
-    return (fill, on, fill)
+    return (fill, on, text)
 
 
 # ---------------------------------------------------------------------------

@@ -89,6 +89,9 @@ ALLOW: dict[str, set[str]] = {
     "display/heatmap.py": {"裸色值"},  # 热力图色阶
     # 示例代码块里的展示尺寸（大号数字、结果页巨字）本来就是一次性的。
     "display/number_animation.py": {"字号"},
+    # 本库 Button 就是 ft.Button 的主题感知封装：唯一允许直接构造原生按钮的地方，
+    # 语义四联 / 状态层 / 焦点环全部由 _resolve_style 在这里补齐。
+    "input/button.py": {"原生按钮"},
 }
 
 #: 允许的"非令牌"字号：只在示例里出现的展示型数字。

@@ -30,7 +30,8 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.theme import themed
 from ui.core.tokens import (
     ACCENT_ROLES,
     FONT_SIZE,
@@ -38,8 +39,7 @@ from ui.core.tokens import (
     ICON_SIZE,
     RADIUS,
     SPACE,
-    accent_soft,
-    accent_text,
+    ThemeModeColors,
 )
 
 __all__ = ["MetricCard"]
@@ -49,62 +49,54 @@ __all__ = ["MetricCard"]
 CHIP = 32
 
 
-@ft.control
-class MetricCard(ft.Container):
-    """一张指标卡。
+def _build_metric(
+    colors: ThemeModeColors,
+    label: str,
+    value: str,
+    role: str,
+    icon: ft.IconData | None,
+    hint: str,
+    col: int | dict[str, int] | None,
+) -> ft.Container:
+    """纯构造函数：给定一档 ``theme_mode`` 的配色配置，产出指标卡控件。"""
+    key = role if role in ACCENT_ROLES else "primary"
+    icon = icon if icon is not None else DEFAULT_ICONS.get(key)
+    tone = colors.tone(key)
+    accent = tone.text
 
-    Args:
-        label: 指标名（"提交数"、"活跃项目"）。
-        value: 数值或已格式化的字符串（``"1,286"``、``"+8,420"``、``"12 %"``）。
-            组件不做格式化 —— 千分位、正负号、单位都是业务口径。
-        role: 语义语气，决定图标块的色相；未知值退回 ``primary``。
-        icon: 图标。留空时按语气取默认图标（见 :data:`DEFAULT_ICONS`）。
-        hint: 右上角的一行小字（环比、单位、"近 30 天"）。留空则不占位。
-    """
-
-    label: str = ""
-    value: str = ""
-    role: str = "primary"
-    icon: ft.IconData | None = None
-    hint: str = ""
-
-    def init(self) -> None:
-        role = self.role if self.role in ACCENT_ROLES else "primary"
-        icon = self.icon if self.icon is not None else DEFAULT_ICONS.get(role)
-        accent = accent_text(role)
-
-        self.padding = SPACE["4"]
-        self.border_radius = RADIUS["lg"]
-        self.bgcolor = ft.Colors.SURFACE_CONTAINER_LOWEST
-        self.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-
-        head: list[ft.Control] = [
+    head: list[ft.Control] = [
+        ft.Container(
+            width=CHIP,
+            height=CHIP,
+            border_radius=RADIUS["md"],
+            bgcolor=tone.soft,
+            alignment=ft.Alignment.CENTER,
+            content=ft.Icon(icon, size=ICON_SIZE["md"], color=accent),
+        )
+    ]
+    if hint:
+        head.append(
             ft.Container(
-                width=CHIP,
-                height=CHIP,
-                border_radius=RADIUS["md"],
-                bgcolor=accent_soft(role),
-                alignment=ft.Alignment.CENTER,
-                content=ft.Icon(icon, size=ICON_SIZE["md"], color=accent),
+                expand=True,
+                alignment=ft.Alignment.CENTER_RIGHT,
+                content=ft.Text(
+                    hint,
+                    size=FONT_SIZE["caption"],
+                    weight=FONT_WEIGHT["medium"],
+                    color=accent,
+                    no_wrap=True,
+                    overflow=ft.TextOverflow.ELLIPSIS,
+                ),
             )
-        ]
-        if self.hint:
-            head.append(
-                ft.Container(
-                    expand=True,
-                    alignment=ft.Alignment.CENTER_RIGHT,
-                    content=ft.Text(
-                        self.hint,
-                        size=FONT_SIZE["caption"],
-                        weight=FONT_WEIGHT["medium"],
-                        color=accent,
-                        no_wrap=True,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    ),
-                )
-            )
+        )
 
-        self.content = ft.Column(
+    return ft.Container(
+        col=col if col is not None else 12,
+        padding=SPACE["4"],
+        border_radius=RADIUS["lg"],
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        content=ft.Column(
             spacing=SPACE["1"],
             tight=True,
             controls=[
@@ -114,7 +106,7 @@ class MetricCard(ft.Container):
                     controls=head,
                 ),
                 ft.Text(
-                    self.value,
+                    value,
                     size=FONT_SIZE["headline_lg"],
                     weight=FONT_WEIGHT["bold"],
                     color=ft.Colors.ON_SURFACE,
@@ -123,14 +115,42 @@ class MetricCard(ft.Container):
                     style=ft.TextStyle(height=1.2),
                 ),
                 ft.Text(
-                    self.label,
+                    label,
                     size=FONT_SIZE["small"],
                     color=ft.Colors.ON_SURFACE_VARIANT,
                     no_wrap=True,
                     overflow=ft.TextOverflow.ELLIPSIS,
                 ),
             ],
-        )
+        ),
+    )
+
+
+def MetricCard(
+    label: str = "",
+    value: str = "",
+    *,
+    role: str = "primary",
+    icon: ft.IconData | None = None,
+    hint: str = "",
+    col: int | dict[str, int] | None = None,
+) -> ft.Control:
+    """一张指标卡。
+
+    Args:
+        label: 指标名（"提交数"、"活跃项目"）。
+        value: 数值或已格式化的字符串（``"1,286"``、``"+8,420"``、``"12 %"``）。
+            组件不做格式化 —— 千分位、正负号、单位都是业务口径。
+        role: 语义语气，决定图标块的色相；未知值退回 ``primary``。
+        icon: 图标。留空时按语气取默认图标（见 :data:`DEFAULT_ICONS`）。
+        hint: 右上角的一行小字（环比、单位、"近 30 天"）。留空则不占位。
+        col: 在 ``ResponsiveRow`` 里的列宽（``{"xs": 6, "md": 3}``），透传给
+            渲染出的容器。
+
+    Returns:
+        随 ``theme_mode`` 自动重绘的控件节点：图标块淡底与提示色取当前档配色。
+    """
+    return themed(lambda colors: _build_metric(colors, label, value, role, icon, hint, col))
 
 
 #: 没传 icon 时按语气取的默认图标 —— 让"忘了给图标"也落在同一套语义上。
@@ -239,10 +259,9 @@ SPEC = Spec(
             "需要时先用 core.format 的 format_number 处理好再传进来。"
         ),
         tip("同一排卡片的 role 不要超过三种：颜色一多，读者会以为颜色本身有含义。"),
-        warn(
-            "字段一律用关键字传（``label=`` / ``value=``）。flet 控件的位置参数会落到"
-            "基类字段上（content / key），组件自己的字段仍是默认值 —— 结果是"
-            "**一张空白卡，而且不报错**。"
+        info(
+            "图标块与提示色走 theme_mode 配色配置（use_theme_colors），切到深色时"
+            "自动换到深色档 —— 淡底与文字对比度不会掉。"
         ),
     ],
     tags=("指标卡", "统计", "KPI", "dashboard", "metric", "卡片"),

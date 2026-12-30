@@ -255,15 +255,20 @@ tp.cols("aside")            # 4 + 8 —— explanation left, demo right
 
 | Function | Use | Light | Dark |
 |---|---|---|---|
-| `semantic("success")` | solid fill (badge, status dot, progress segment) | `#007F5B` | `#38B98B` |
+| `semantic("success")` | solid fill (badge, status dot, progress segment) | `#007F5B` | `#00BB87` |
 | `on_semantic("success")` | foreground on that fill | `#FFFFFF` | `#002014` |
-| `semantic_text("success")` | text / icons / hairlines on the page | `#007F5B` | `#38B98B` |
+| `semantic_text("success")` | text / icons / hairlines on the page | `#007151` | `#00D097` |
 
 The hand-picked `#10B981` scored only **2.54:1** against white and `#F59E0B` only **2.15:1** — white
-text on them was unreadable. Now `palette.semantic_scale` **solves every semantic color to the same
-target contrast** (5.0:1 light, 7.0:1 dark), so all four roles land on the same visual weight
-(lightness spread < 0.02). In dark mode the foreground is **deep ink**, not white — `#F28948` on
-white is 2.0:1, on deep ink it is 7.0:1. Roles: `success` / `warning` / `danger` / `info` / `neutral`.
+text on them was unreadable. Now `palette.semantic_scale` **solves every semantic color against what
+it actually sits on** to the same target contrast (5.0:1 light, 7.0:1 dark): `fill` against the reference
+surface, `text` against **its own 12% tint** — the green `#007F5B` solved to 5.0 on pure white drops to
+~4.15:1 on its own 12% wash (Tag, soft button, error block), below AA 4.5. So the text step goes one
+shade deeper in light / brighter in dark (4.9x light, 7.0x dark on the wash; even higher on bare
+surfaces), and fill and text are no longer the same value in either mode. All four roles land on the
+same visual weight (lightness spread < 0.02). In dark mode the foreground on a fill is **deep ink**,
+not white — bright orange `#F7863F` is only 2.5:1 against white but 7.1:1 on deep ink `#2E0F00`.
+Roles: `success` / `warning` / `danger` / `info` / `neutral`.
 
 **The accent quartet** — one accent color, four legitimate uses, four different values.
 
@@ -271,13 +276,53 @@ white is 2.0:1, on deep ink it is 7.0:1. Roles: `success` / `warning` / `danger`
 |---|---|
 | `accent_fill(role)` | solid fill (primary button, badge, progress segment) |
 | `accent_on(role)` | foreground on that fill |
-| `accent_text(role)` | text / icons on a **surface** color |
+| `accent_text(role)` | text / icons on a **surface** or its own 12% wash (one shade deeper in light / brighter in dark than `fill`) |
 | `accent_soft(role)` | 12% wash, small area (icon base, count badge) |
 | `accent_wash(role)` | 8% wash, large area (dialog header band, whole toast row) |
 
 `role` is `primary` / `secondary` / `tertiary` (M3 roles, resolved by Flutter at runtime, so no
 rebuild on theme change) or one of the five semantic roles. The wash comes in two steps because the
 same opacity reads heavier over a larger area.
+
+**Colors are configured per `theme_mode`.** The functions above bake a concrete value for the mode in
+effect at call time, so controls must not call them directly. Every semantic control reads a
+light/dark **color configuration** instead and repaints itself when the theme switches:
+
+| Entry point | Who uses it |
+|---|---|
+| `THEME_COLORS[mode]` / `theme_colors(mode=None)` | pure code, tests, lookups outside rendering; `mode=None` follows the current theme, unknown values fall back to `light` |
+| `colors = use_theme_colors()` | inside `@ft.component` bodies: subscribes to the theme and returns the current mode's configuration |
+| `themed(lambda colors: ...)` | returns a node that repaints on theme change by itself; works with imperative `page.add(...)` and inside `@ft.control` classes |
+
+`ThemeModeColors` covers all eight accent roles; each role is an `AccentTone`
+(`fill / on / text / soft / wash`):
+
+```python
+from ui import theme_colors, THEME_COLORS
+
+colors = theme_colors("dark")          # same cached object as THEME_COLORS["dark"]
+colors.fill("success")    # '#00BB87' — solid fill
+colors.on("success")      # '#002014' — foreground on the fill
+colors.text("success")    # '#00D097' — text / icons / hairlines
+colors.soft("success")    # 12% wash of the same role (small areas)
+colors.wash("success")    # 8% wash of the same role (large areas)
+colors.fill("primary")    # ft.Colors.PRIMARY — M3 role, resolved at runtime
+colors.fill("nope")       # unknown role falls back to neutral, never raises
+```
+
+```python
+from ui import themed
+
+def Tag(text="", role="neutral", icon=None, dense=False, solid=False) -> ft.Control:
+    return themed(lambda colors: _build_tag(colors, text, role, icon, dense, solid))
+
+# inside @ft.component bodies: colors = use_theme_colors(), pass colors to pure builders
+```
+
+Tag / Button / ProgressBar / MetricCard / StatusBar (`themed` nodes) and Tasks / Tool / LogContainer /
+CodeEditor / CodeView (`use_theme_colors()` in the component body) are wired up: in dark mode text
+takes the dark-mode bright step and fills take the dark-mode deep-ink foreground, so "dark ink on a
+dark surface" no longer happens.
 
 ### 4. The palette
 
@@ -324,7 +369,17 @@ state = use_theme()        # ✅ subscribes for you
 
 Likewise, **role names and Python-computed hex values cost very different things**: a role name is
 resolved by Flutter, so a theme switch costs Python nothing; `semantic("success")` only updates if
-the component subscribes to the theme.
+the component subscribes to the theme. Three correct ways to read semantic colors:
+
+- `@ft.component` bodies: `colors = use_theme_colors()` at the top, then pass `colors` to pure builders;
+- `@ft.control` classes (whose `init()` freezes the tree once): build fields through
+  `themed(lambda colors: _build(colors, ...))`;
+- anywhere else (a plain function returning a control): wrap with `themed(...)` — the returned node
+  subscribes for itself wherever it is mounted.
+
+Calling `semantic(...)` without `mode` is only "live" while the theme can still trigger a repaint;
+when a control needs an explicit light/dark pair, look it up via `theme_colors(mode)` instead of
+freezing a value at import time or in `__init__`.
 
 ## Internationalization
 
@@ -476,6 +531,7 @@ python scripts/check_all.py --stage visual  # real screenshots + grey-block dete
 | `audit_consistency.py` | raw colors, out-of-range sizes / icons / radii, odd padding, `OUTLINE` as text color, colors that break in dark mode, static color names |
 | `_tokens_logic.py` | token contract: one facade, monotonic scales, state layers in order, accent quartet sourced from `SEMANTIC` |
 | `_palette_logic.py` | palette contract: all 46 roles, 11 evenly spaced steps with no hue drift, 17 contrast pairs passing (8 seeds × 2 modes), equal weight across semantic colors |
+| `_theme_mode_logic.py` | `theme_mode` color configuration: 2 modes × 8 roles with all five slots sourced from one place, unknown-mode fallback, semantic controls repaint per mode, text-on-wash / on-fill contrast ≥ 4.5 |
 | `_color_logic.py` | color engine: OKLCH round-trip, equal-lightness series, hue spacing, monotonic ramps |
 | `_typography_logic.py` | the typographic law: leading formula, tracking on the scale equal to the step value, six heading levels monotonic — 86 assertions |
 | `_responsive_logic.py` | breakpoints identical to `ResponsiveRow`, classes monotonic and boundary-closed-left, no repaint within a class, width limit takes `min()`, private fields never leak into the serialized tree |

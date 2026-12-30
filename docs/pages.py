@@ -19,7 +19,7 @@ from docs.content import DOCS
 from docs.render import BlocksView
 from docs.shell import page_header, register_scroller, site_footer, step_nav
 from docs.site import COMPONENT_COUNTS, PAGES, PageMeta, group_entries
-from ui import Button, use_responsive, use_t
+from ui import Button, use_responsive, use_t, use_theme
 from ui.core import catalog
 from ui.core import doc as doc_kit
 from ui.core.tokens import PAGE_PAD
@@ -41,6 +41,7 @@ def _frame(
     收在 1120 —— 一行 60~75 个字符最好读，1920 的窗口不该让一行正文横跨整屏。
     """
     r = use_responsive()
+    use_theme()  # 订阅主题：页头徽标 / 正文里现算的语义色跟随明暗切换重绘
     hpad = PAGE_PAD[r.size_class]
     scroller = ft.Column(
         expand=True,

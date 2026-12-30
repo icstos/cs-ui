@@ -57,9 +57,11 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.motion import animate_style
+from ui.core.theme import themed
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
+    M3_ACCENT,
     RADIUS,
     SEMANTIC_TINT,
     SPACE,
@@ -119,6 +121,18 @@ _VARIANT_STYLE: dict[str, dict[str, Any]] = {
 
 MUTED_FG = disabled_layer()
 DIVIDER_COLOR = ft.Colors.OUTLINE_VARIANT
+
+
+def _lead_chip(lead: str | ft.IconData, chip: int, color: ft.ColorValue) -> ft.Container:
+    """前置图标的染色方块：同色 12% 淡底 + 实色图标。"""
+    return ft.Container(
+        width=chip,
+        height=chip,
+        border_radius=ft.BorderRadius.all(RADIUS["md"]),
+        bgcolor=ft.Colors.with_opacity(SEMANTIC_TINT, color),
+        alignment=ft.Alignment.CENTER,
+        content=ft.Icon(lead, size=round(chip * 0.62), color=color),
+    )
 
 
 @ft.control
@@ -241,16 +255,14 @@ class Expander(ft.Container):
         if not isinstance(lead, (str, ft.IconData)):
             return lead
 
-        color = MUTED_FG if muted else self._accent_color()
+        role = self.accent or "primary"
         chip = d["chip"]
-        return ft.Container(
-            width=chip,
-            height=chip,
-            border_radius=ft.BorderRadius.all(RADIUS["md"]),
-            bgcolor=ft.Colors.with_opacity(SEMANTIC_TINT, color),
-            alignment=ft.Alignment.CENTER,
-            content=ft.Icon(lead, size=round(chip * 0.62), color=color),
-        )
+        if muted or role in M3_ACCENT or role == "neutral":
+            # 禁用灰 / 主色族 / 中性色走角色名或固定灰（与明暗无关，Flutter 解析）
+            return _lead_chip(lead, chip, MUTED_FG if muted else self._accent_color())
+        # 语义色（success / warning / danger / info）按当前 theme_mode 取：
+        # 包一层随主题重绘的节点，深色档自动换成深色档的强调色与淡底。
+        return themed(lambda colors: _lead_chip(lead, chip, colors.text(role)))
 
     def _build_title(self, d: dict[str, int], *, muted: bool = False) -> ft.Control:
         """标题 +（可选）副标题。两行都不折行 —— 折行会把标题行撑高，

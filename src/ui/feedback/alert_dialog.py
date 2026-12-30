@@ -35,6 +35,7 @@ import flet as ft
 from ui.core.constants import StyleType
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
+from ui.core.theme import themed
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,
@@ -42,6 +43,7 @@ from ui.core.tokens import (
     ICON_SIZE,
     RADIUS,
     SPACE,
+    ThemeModeColors,
     hairline,
     scrim,
 )
@@ -63,11 +65,23 @@ ICON_SIZE_DIALOG = ICON_SIZE["2xl"]
 def _action_style() -> ft.ButtonStyle:
     """操作按钮的内边距。
 
-    每次现造一份：``Button.init`` 会就地往传给它的 ``ButtonStyle`` 上写颜色，
-    两个按钮共用一个对象会互相染色（取消按钮长出确定的底色）。
+    每次现造一份：两个按钮各自往样式副本里补默认值，互不共享可变对象
+    （取消按钮长出确定的底色就是共用一份样式所致）。
     """
     return ft.ButtonStyle(
         padding=ft.Padding.symmetric(horizontal=SPACE["4"], vertical=0)
+    )
+
+
+def _title_chip(style_type: StyleType, colors: ThemeModeColors) -> ft.Container:
+    """标题区的语义图标底座：当前档 ``theme_mode`` 的淡底 + 实色图标。"""
+    return ft.Container(
+        width=ICON_BOX,
+        height=ICON_BOX,
+        bgcolor=soft(style_type, colors),
+        border_radius=RADIUS["full"],
+        alignment=ft.Alignment.CENTER,
+        content=icon_chip(style_type, size=ICON_SIZE_DIALOG, colors=colors),
     )
 
 
@@ -136,14 +150,9 @@ class AlertDialog(ft.AlertDialog):
         controls: list[ft.Control] = []
         if self.style_type != StyleType.DEFAULT:
             controls.append(
-                ft.Container(
-                    width=ICON_BOX,
-                    height=ICON_BOX,
-                    bgcolor=soft(self.style_type),
-                    border_radius=RADIUS["full"],
-                    alignment=ft.Alignment.CENTER,
-                    content=icon_chip(self.style_type, size=ICON_SIZE_DIALOG),
-                )
+                # 语义图标的淡底与图标色按当前 theme_mode 取：对话框实例通常早于
+                # 显示而构造，包一层随主题重绘的节点，显示时就是当下这档的颜色。
+                themed(lambda colors: _title_chip(self.style_type, colors))
             )
             self._content_left += ICON_BOX + SPACE["3"]
         controls.append(

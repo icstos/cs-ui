@@ -49,13 +49,14 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.motion import animate
+from ui.core.theme import use_theme_colors
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
     RADIUS,
     SPACE,
-    semantic_text,
+    ThemeModeColors,
     state_layer,
 )
 from ui.feedback.progress_bar import ProgressBar
@@ -146,8 +147,8 @@ def _default_open(task: TaskItem, running: bool, errors: bool) -> bool:
     return (status == "running" and running) or (status == "error" and errors)
 
 
-def _task_marker(status: str) -> ft.Control:
-    """任务头左侧的状态标记：运行环是整块日志唯一的主色。"""
+def _task_marker(status: str, colors: ThemeModeColors) -> ft.Control:
+    """任务头左侧的状态标记：运行环是整块日志唯一的主色，失败用当前档语义红。"""
     if status == "running":
         return ft.ProgressRing(
             width=16, height=16, stroke_width=2, color=ft.Colors.PRIMARY
@@ -156,7 +157,7 @@ def _task_marker(status: str) -> ft.Control:
         return ft.Icon(
             ft.Icons.ERROR_ROUNDED,
             size=ICON_SIZE["lg"],
-            color=semantic_text("danger"),
+            color=colors.text("danger"),
         )
     if status == "cancelled":
         return ft.Icon(
@@ -173,14 +174,14 @@ def _task_marker(status: str) -> ft.Control:
     )
 
 
-def _step_marker(status: str) -> ft.Control:
+def _step_marker(status: str, colors: ThemeModeColors) -> ft.Control:
     if status == "running":
         return ft.ProgressRing(width=12, height=12, stroke_width=1.8, color=ft.Colors.PRIMARY)
     if status == "error":
         return ft.Icon(
             ft.Icons.ERROR_ROUNDED,
             size=ICON_SIZE["sm"],
-            color=semantic_text("danger"),
+            color=colors.text("danger"),
         )
     if status == "pending":
         return ft.Container(
@@ -219,10 +220,10 @@ def _chip(chip: TaskChip) -> ft.Container:
     )
 
 
-def _step_row(step: TaskStep, last: bool) -> ft.Row:
+def _step_row(step: TaskStep, last: bool, colors: ThemeModeColors) -> ft.Row:
     status = _step_status(step)
     if status == "error":
-        label_color: ft.ColorValue = semantic_text("danger")
+        label_color: ft.ColorValue = colors.text("danger")
     elif status == "running":
         label_color = ft.Colors.ON_SURFACE
     else:
@@ -232,7 +233,7 @@ def _step_row(step: TaskStep, last: bool) -> ft.Row:
         ft.Container(
             height=_MARKER_BOX,
             alignment=ft.Alignment.CENTER,
-            content=_step_marker(status),
+            content=_step_marker(status, colors),
         )
     ]
     if not last:
@@ -277,10 +278,10 @@ def _step_row(step: TaskStep, last: bool) -> ft.Row:
     )
 
 
-def _task_body(task: TaskItem) -> ft.Container:
+def _task_body(task: TaskItem, colors: ThemeModeColors) -> ft.Container:
     status = _task_status(task)
     rows: list[ft.Control] = [
-        _step_row(step, index == len(task.steps) - 1)
+        _step_row(step, index == len(task.steps) - 1, colors)
         for index, step in enumerate(task.steps)
     ]
     if task.detail:
@@ -291,7 +292,7 @@ def _task_body(task: TaskItem) -> ft.Container:
                     task.detail,
                     size=FONT_SIZE["small"],
                     color=(
-                        semantic_text("danger") if status == "error" else _MUTED
+                        colors.text("danger") if status == "error" else _MUTED
                     ),
                     style=ft.TextStyle(height=1.5),
                 ),
@@ -315,6 +316,7 @@ def _task_header(
     open_now: bool,
     interactive: bool,
     hovered: bool,
+    colors: ThemeModeColors,
     on_click: Callable[[], None] | None,
     on_hover: Callable[[ft.Event[ft.Container]], None] | None,
 ) -> ft.Container:
@@ -333,7 +335,7 @@ def _task_header(
             width=_MARKER_BOX,
             height=_MARKER_BOX,
             alignment=ft.Alignment.CENTER,
-            content=_task_marker(status),
+            content=_task_marker(status, colors),
         ),
         ft.Container(
             expand=True,
@@ -445,6 +447,7 @@ def Tasks(
     """
     overrides, set_overrides = ft.use_state(lambda: {})
     hovered, set_hovered = ft.use_state("")
+    colors = use_theme_colors()  # 订阅主题：语义红等按当前 theme_mode 取色
 
     blocks: list[ft.Control] = []
     if title:
@@ -502,12 +505,13 @@ def Tasks(
                 open_now=open_now,
                 interactive=interactive,
                 hovered=hovered == task.id,
+                colors=colors,
                 on_click=_toggle if interactive else None,
                 on_hover=_hover if interactive else None,
             )
         )
         if open_now and has_body:
-            blocks.append(_task_body(task))
+            blocks.append(_task_body(task, colors))
 
     return ft.Container(
         width=width,
