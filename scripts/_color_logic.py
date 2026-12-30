@@ -438,12 +438,16 @@ check(
 )
 
 print("\n== 语义实底与反色前景 ==")
-step = Step(steps=[StepItem("失败", status="fail")], active=0)
-error_dot = step._dot(0, "error")
+error_step = build(
+    lambda: Step(steps=[StepItem("失败", status="error")], active=0)
+)
+error_dot = error_step.controls[0].content.controls[0].controls[1]
 check("步骤错误实底", error_dot.bgcolor, ft.Colors.ERROR)
 check("步骤错误前景", error_dot.content.color, ft.Colors.ON_ERROR)
-simple_step = Step(steps=[StepItem("一"), StepItem("二")], simple=True)
-check("简洁步骤分隔图标使用次要前景", simple_step.content.controls[1].color,
+simple_step = build(
+    lambda: Step(steps=[StepItem("一"), StepItem("二")], simple=True)
+)
+check("简洁步骤分隔图标使用次要前景", simple_step.controls[1].color,
       ft.Colors.ON_SURFACE_VARIANT)
 
 carousel = Carousel(

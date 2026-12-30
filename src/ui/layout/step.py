@@ -12,12 +12,12 @@ Element Plus ``el-steps`` 的共识能力，收敛成桌面端形态：
 - **进度着色**：只给"已经走过"的连接段上色，没走到的是灰线 —— 进度感来自颜色，
   不靠额外装饰；
 - **可点击**：``clickable=True``（简洁模式默认开）时整步都是热区，回传
-  ``on_change(index)``；命令式用法下组件还会就地更新 ``active``，受控树里
-  由调用方回写状态驱动重绘。
+  ``on_change(index)``。
 
 .. note::
-    组件是**受控**的：``active`` 由使用方给定，点击时的就地更新只是让反馈即时，
-    真正的状态源仍在调用方 —— 这样"上一步 / 下一步 / 点击跳转"三条路径行为一致。
+    组件是**纯受控**的函数组件：``active`` 是唯一真源，由使用方持有；点击只回调
+    ``on_change(index)``，组件自己不持有也不修改 ``active``。父组件在回调里更新
+    ``active`` 后重新渲染，它就会派生出新的状态、颜色与连接线。
 
 .. note::
     圆点永远与**标题首行**垂直居中：横向时标题块顶在圆点行下沿，垂直时标题装进
@@ -29,20 +29,25 @@ Element Plus ``el-steps`` 的共识能力，收敛成桌面端形态：
 
 用法::
 
-    Step(
-        steps=[
-            StepItem("填写信息", "账号与联系方式"),
-            StepItem("验证邮箱", "点击邮件里的链接"),
-            StepItem("完成", "开始使用"),
-        ],
-        active=1,
-    )
+    @ft.component
+    def Wizard() -> ft.Control:
+        active, set_active = ft.use_state(1)
+        return Step(
+            steps=[
+                StepItem("填写信息", "账号与联系方式"),
+                StepItem("验证邮箱", "点击邮件里的链接"),
+                StepItem("完成", "开始使用"),
+            ],
+            active=active,
+            clickable=True,
+            on_change=set_active,
+        )
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import flet as ft
@@ -99,25 +104,69 @@ class StepItem:
     status: str | None = None
 
 
-@ft.control
-class Step(ft.Container):
-    """步骤条，继承自 :class:`flet.Container`。
+# ---------------------------------------------------------------------------
+# 纯状态推导（不依赖控件实例）
+# ---------------------------------------------------------------------------
+def _current(items: Sequence[StepItem], active: int) -> int:
+    """当前步下标，自动夹在 ``[-1, len-1]`` 内。"""
+    if not items:
+        return -1
+    return max(-1, min(active, len(items) - 1))
 
-    Args:
-        steps: :class:`StepItem` 列表，也接受 ``{"title": ..., "description": ...}``
-            这种字典写法。
-        active: 当前进行到第几步（从 0 开始）；``-1`` 表示一步都没开始。
-        direction: ``horizontal``（默认）或 ``vertical``。
-        process_status: 当前步的状态，默认 ``process``；想让当前步报错就给 ``error``。
-        finish_status: 当前步之前那些步的状态，默认 ``finish``。
-        align_center: 横向模式文字是否居中（默认 ``True``）；``False`` 时左对齐。
-        simple: 简洁模式 —— 一行序号 + 标题，步骤间用 ``›`` 分隔。
-        clickable: 整步可点（触发 :attr:`on_change`）；简洁模式默认开启。
-        on_change: 点击回调，参数是被点中的步骤下标。
-        dot_size: 圆点直径，默认 28。
+
+def _status(
+    items: Sequence[StepItem],
+    index: int,
+    active: int,
+    *,
+    process_status: str = "process",
+    finish_status: str = "finish",
+) -> str:
+    """该步状态：显式 ``status`` 优先，否则按与 active 的位置关系推导。"""
+    pinned = _norm_status(items[index].status)
+    if pinned is not None:
+        return pinned
+    current = _current(items, active)
+    if index < current:
+        return _norm_status(finish_status) or "finish"
+    if index == current:
+        return _norm_status(process_status) or "process"
+    return "wait"
+
+
+def _line_color(
+    items: Sequence[StepItem], segment: int, active: int
+) -> ft.ColorValue | None:
+    """第 ``segment`` 段（连接 ``segment-1`` 与 ``segment``）的颜色。
+
+    ``None`` 表示这一段不存在 —— 首步左边、末步右边都该空着，但**占位宽度
+    要留着**，否则圆点会往一侧偏。已经走过的段用主色，其余灰。
     """
+    if segment <= 0 or segment >= len(items):
+        return None
+    return (
+        ft.Colors.PRIMARY
+        if _current(items, active) >= segment
+        else ft.Colors.OUTLINE_VARIANT
+    )
 
-    steps: list[StepItem | dict[str, Any]] = field(default_factory=list)
+
+def _centered(align_center: bool, simple: bool, direction: str) -> bool:
+    """文字是否居中 —— 只有横向平铺才居中；垂直轴轨和简洁模式一律左对齐。"""
+    return align_center and not simple and direction != "vertical"
+
+
+def _interactive(
+    simple: bool, clickable: bool, on_change: Callable[[int], None] | None
+) -> bool:
+    return bool(simple or clickable) and on_change is not None
+
+
+@dataclass(frozen=True)
+class _StepModel:
+    """步骤条的不可变模型：状态推导与控件树派生都不依赖控件实例。"""
+
+    items: tuple[StepItem, ...]
     active: int = 0
     direction: str = "horizontal"
     process_status: str = "process"
@@ -128,71 +177,96 @@ class Step(ft.Container):
     on_change: Callable[[int], None] | None = None
     dot_size: int = DOT
 
-    def init(self) -> None:
-        self._items: list[StepItem] = [_as_item(s) for s in self.steps]
-        self.content = self._build()
-
-    # ------------------------------------------------------------------
-    # 状态推导
-    # ------------------------------------------------------------------
-    @property
-    def _current(self) -> int:
-        """当前步下标，自动夹在 ``[-1, len-1]`` 内。"""
-        if not self._items:
-            return -1
-        return max(-1, min(self.active, len(self._items) - 1))
-
-    @property
-    def _centered(self) -> bool:
-        """文字是否居中 —— 只有横向平铺才居中；垂直轴轨和简洁模式一律左对齐。"""
-        return self.align_center and not self.simple and self.direction != "vertical"
-
-    def _status(self, index: int) -> str:
-        """该步状态：显式 ``status`` 优先，否则按与 active 的位置关系推导。"""
-        pinned = _norm_status(self._items[index].status)
-        if pinned is not None:
-            return pinned
-        current = self._current
-        if index < current:
-            return _norm_status(self.finish_status) or "finish"
-        if index == current:
-            return _norm_status(self.process_status) or "process"
-        return "wait"
-
-    def _line_color(self, segment: int) -> ft.ColorValue | None:
-        """第 ``segment`` 段（连接 ``segment-1`` 与 ``segment``）的颜色。
-
-        ``None`` 表示这一段不存在 —— 首步左边、末步右边都该空着，但**占位宽度
-        要留着**，否则圆点会往一侧偏。已经走过的段用主色，其余灰。
-        """
-        if segment <= 0 or segment >= len(self._items):
-            return None
-        return (
-            ft.Colors.PRIMARY if self._current >= segment else ft.Colors.OUTLINE_VARIANT
+    @classmethod
+    def of(
+        cls,
+        steps: list[StepItem | dict[str, Any]] | None = None,
+        *,
+        active: int = 0,
+        direction: str = "horizontal",
+        process_status: str = "process",
+        finish_status: str = "finish",
+        align_center: bool = True,
+        simple: bool = False,
+        clickable: bool = False,
+        on_change: Callable[[int], None] | None = None,
+        dot_size: int = DOT,
+    ) -> "_StepModel":
+        return cls(
+            items=tuple(_as_item(s) for s in (steps or ())),
+            active=active,
+            direction=direction,
+            process_status=process_status,
+            finish_status=finish_status,
+            align_center=align_center,
+            simple=simple,
+            clickable=clickable,
+            on_change=on_change,
+            dot_size=dot_size,
         )
 
-    def _seg(self, segment: int) -> ft.Control:
+    @property
+    def current(self) -> int:
+        return _current(self.items, self.active)
+
+    @property
+    def centered(self) -> bool:
+        return _centered(self.align_center, self.simple, self.direction)
+
+    @property
+    def interactive(self) -> bool:
+        return _interactive(self.simple, self.clickable, self.on_change)
+
+    def status(self, index: int) -> str:
+        return _status(
+            self.items,
+            index,
+            self.active,
+            process_status=self.process_status,
+            finish_status=self.finish_status,
+        )
+
+    def line_color(self, segment: int) -> ft.ColorValue | None:
+        return _line_color(self.items, segment, self.active)
+
+    def select(self, index: int) -> None:
+        """纯受控点击：只在可交互且不是当前步时回调一次，不改任何状态。"""
+        if not self.interactive or index == self.current:
+            return
+        if self.on_change is not None:
+            self.on_change(index)
+
+    def _hot_kwargs(self, index: int) -> dict[str, Any]:
+        """可交互容器的点击属性；不可交互时返回空字典（与旧实现默认值一致）。"""
+        if not self.interactive:
+            return {}
+        return {
+            "ink": True,
+            "ink_color": state_layer("hover", role=ft.Colors.PRIMARY),
+            "on_click": lambda _e, i=index: self.select(i),
+        }
+
+    def _seg(self, segment: int) -> ft.Container:
         """横向的一段连接线（永远占位，只是可能透明）。"""
         return ft.Container(
             expand=True,
             height=LINE,
-            bgcolor=self._line_color(segment) or HIDDEN,
+            bgcolor=self.line_color(segment) or HIDDEN,
         )
 
-    # ------------------------------------------------------------------
-    # 圆点
-    # ------------------------------------------------------------------
-    def _dot(self, index: int, status: str, side: float | None = None) -> ft.Control:
+    def dot(self, index: int, status: str, side: float | None = None) -> ft.Container:
         """圆点 / 徽章：``finish`` 实心、``process`` 淡底描边、``error`` 实心红、``wait`` 灰描边。"""
         size = side or self.dot_size
-        item = self._items[index]
+        item = self.items[index]
         icon = item.icon or _default_icon(status)
         radius = ft.BorderRadius.all(size / 2)
         common = {"width": size, "height": size, "border_radius": radius}
 
         if status in ("finish", "error"):
             fill = ft.Colors.PRIMARY if status == "finish" else ft.Colors.ERROR
-            on_fill = ft.Colors.ON_PRIMARY if status == "finish" else ft.Colors.ON_ERROR
+            on_fill = (
+                ft.Colors.ON_PRIMARY if status == "finish" else ft.Colors.ON_ERROR
+            )
             return ft.Container(
                 **common,
                 bgcolor=fill,
@@ -214,17 +288,14 @@ class Step(ft.Container):
             content=_glyph(icon, size, index, ft.Colors.ON_SURFACE_VARIANT),
         )
 
-    # ------------------------------------------------------------------
-    # 文字
-    # ------------------------------------------------------------------
     def _title(self, index: int, status: str, *, boxed: bool = False) -> ft.Control:
         """标题。``boxed`` 用于垂直模式：塞进与圆点等高的行盒，与圆点对中。"""
         text = ft.Text(
-            self._items[index].title,
+            self.items[index].title,
             size=TITLE_SIZE,
             weight=(ft.FontWeight.W_600 if status in ("process", "finish") else None),
             color=TEXT_COLORS.get(status, ft.Colors.ON_SURFACE),
-            text_align=ft.TextAlign.CENTER if self._centered else ft.TextAlign.LEFT,
+            text_align=ft.TextAlign.CENTER if self.centered else ft.TextAlign.LEFT,
             no_wrap=True,
             overflow=ft.TextOverflow.ELLIPSIS,
         )
@@ -236,25 +307,25 @@ class Step(ft.Container):
             )
         return ft.Container(
             alignment=(
-                ft.Alignment.CENTER if self._centered else ft.Alignment.CENTER_LEFT
+                ft.Alignment.CENTER if self.centered else ft.Alignment.CENTER_LEFT
             ),
             content=text,
         )
 
     def _desc(self, index: int) -> ft.Control | None:
         """描述文字；空描述返回 ``None``（调用方直接跳过）。"""
-        desc = self._items[index].description
+        desc = self.items[index].description
         if not desc:
             return None
         return ft.Container(
             alignment=(
-                ft.Alignment.CENTER if self._centered else ft.Alignment.CENTER_LEFT
+                ft.Alignment.CENTER if self.centered else ft.Alignment.CENTER_LEFT
             ),
             content=ft.Text(
                 desc,
                 size=DESC_SIZE,
                 color=MUTED,
-                text_align=ft.TextAlign.CENTER if self._centered else ft.TextAlign.LEFT,
+                text_align=ft.TextAlign.CENTER if self.centered else ft.TextAlign.LEFT,
                 max_lines=2,
                 overflow=ft.TextOverflow.ELLIPSIS,
             ),
@@ -263,8 +334,8 @@ class Step(ft.Container):
     # ------------------------------------------------------------------
     # 三种布局
     # ------------------------------------------------------------------
-    def _build(self) -> ft.Control:
-        if not self._items:
+    def build(self) -> ft.Control:
+        if not self.items:
             return ft.Row()
         if self.simple:
             return self._simple_row()
@@ -275,14 +346,14 @@ class Step(ft.Container):
     def _horizontal(self) -> ft.Control:
         """横向：每步等宽，圆点在格心，相邻两半线拼成连续的一条。"""
         cells: list[ft.Control] = []
-        for index in range(len(self._items)):
-            status = self._status(index)
+        for index in range(len(self.items)):
+            status = self.status(index)
             head = ft.Row(
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     self._seg(index),
-                    self._dot(index, status),
+                    self.dot(index, status),
                     self._seg(index + 1),
                 ],
             )
@@ -313,9 +384,9 @@ class Step(ft.Container):
     def _vertical(self) -> ft.Control:
         """垂直：左侧一条轴轨，圆点与标题首行居中对齐。"""
         rows: list[ft.Control] = []
-        last = len(self._items) - 1
-        for index in range(len(self._items)):
-            status = self._status(index)
+        last = len(self.items) - 1
+        for index in range(len(self.items)):
+            status = self.status(index)
             side = self.dot_size
             rail = ft.Stack(
                 width=side,
@@ -328,7 +399,7 @@ class Step(ft.Container):
                         top=side,
                         bottom=0,
                         width=LINE,
-                        bgcolor=self._line_color(index + 1) or HIDDEN,
+                        bgcolor=self.line_color(index + 1) or HIDDEN,
                     ),
                     ft.Container(
                         left=0,
@@ -336,7 +407,7 @@ class Step(ft.Container):
                         width=side,
                         height=side,
                         alignment=ft.Alignment.CENTER,
-                        content=self._dot(index, status),
+                        content=self.dot(index, status),
                     ),
                 ],
             )
@@ -357,8 +428,8 @@ class Step(ft.Container):
                         if c is not None
                     ],
                 ),
+                **self._hot_kwargs(index),
             )
-            self._make_hot(index, body)
             rows.append(
                 ft.Row(
                     spacing=0,
@@ -374,8 +445,8 @@ class Step(ft.Container):
     def _simple_row(self) -> ft.Control:
         """简洁模式：``① 标题 › ② 标题``，当前步高亮，整块可点。"""
         cells: list[ft.Control] = []
-        for index in range(len(self._items)):
-            status = self._status(index)
+        for index in range(len(self.items)):
+            status = self.status(index)
             chip = ft.Container(
                 padding=ft.Padding.symmetric(horizontal=8, vertical=4),
                 border_radius=8,
@@ -383,9 +454,9 @@ class Step(ft.Container):
                     spacing=8,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[
-                        self._dot(index, status, side=DOT_SMALL),
+                        self.dot(index, status, side=DOT_SMALL),
                         ft.Text(
-                            self._items[index].title,
+                            self.items[index].title,
                             size=TITLE_SIZE,
                             weight=(
                                 ft.FontWeight.W_600
@@ -397,9 +468,10 @@ class Step(ft.Container):
                         ),
                     ],
                 ),
+                **self._hot_kwargs(index),
             )
-            cells.append(self._make_hot(index, chip))
-            if index < len(self._items) - 1:
+            cells.append(chip)
+            if index < len(self.items) - 1:
                 cells.append(
                     ft.Icon(
                         ft.Icons.CHEVRON_RIGHT,
@@ -416,53 +488,66 @@ class Step(ft.Container):
             controls=cells,
         )
 
-    # ------------------------------------------------------------------
-    # 交互
-    # ------------------------------------------------------------------
-    def _interactive(self) -> bool:
-        return bool(self.simple or self.clickable) and self.on_change is not None
-
-    def _make_hot(self, index: int, box: ft.Container) -> ft.Container:
-        """把一个已经定好尺寸的容器就地变成点击热区（不再套壳 —— 套壳会打断 flex）。"""
-        if not self._interactive():
-            return box
-        # 水波纹与悬停高亮交给 Material ink，不需要 Python 侧重绘。
-        box.ink = True
-        box.ink_color = state_layer("hover", role=ft.Colors.PRIMARY)
-        box.on_click = lambda _e, i=index: self._select(i)
-        return box
-
     def _cell(self, index: int, content: ft.Control) -> ft.Container:
         """横向的一格：本身是 Row 的 flex 子项（``expand``），所以整格等宽。
 
         横向不留内边距 —— 相邻两格各自的半段线要严丝合缝地对上，
         留一点缝就会露出断口。
         """
-        box = ft.Container(
+        return ft.Container(
             expand=True,
             padding=ft.Padding.only(top=4, bottom=8),
             border_radius=8,
             content=content,
+            **self._hot_kwargs(index),
         )
-        return self._make_hot(index, box)
 
-    def _select(self, index: int) -> None:
-        """点击某一步：能就地刷新就刷新，冻结的组件树里只回调。
 
-        ``@ft.component`` 构建出的控件是冻结的，flet 对它们的任何赋值都会抛
-        ``RuntimeError``。此时状态源在调用方 —— 靠 ``on_change`` 回写并重绘。
-        """
-        if index == self._current:
-            return
-        try:
-            self.active = index
-            self.content = self._build()
-            self.update()
-        except RuntimeError:  # 冻结或尚未挂到页面：交给 on_change 的持有方
-            pass
-        if self.on_change is not None:
-            self.on_change(index)
+@ft.component
+def Step(
+    steps: list[StepItem | dict[str, Any]] | None = None,
+    active: int = 0,
+    direction: str = "horizontal",
+    process_status: str = "process",
+    finish_status: str = "finish",
+    align_center: bool = True,
+    simple: bool = False,
+    clickable: bool = False,
+    on_change: Callable[[int], None] | None = None,
+    dot_size: int = DOT,
+) -> ft.Control:
+    """步骤条：按 ``active`` 受控渲染，点击只回调 ``on_change``。
 
+    Args:
+        steps: :class:`StepItem` 列表，也接受 ``{"title": ..., "description": ...}``
+            这种字典写法。
+        active: 当前进行到第几步（从 0 开始）；``-1`` 表示一步都没开始。
+        direction: ``horizontal``（默认）或 ``vertical``。
+        process_status: 当前步的状态，默认 ``process``；想让当前步报错就给 ``error``。
+        finish_status: 当前步之前那些步的状态，默认 ``finish``。
+        align_center: 横向模式文字是否居中（默认 ``True``）；``False`` 时左对齐。
+        simple: 简洁模式 —— 一行序号 + 标题，步骤间用 ``›`` 分隔。
+        clickable: 整步可点（触发 :attr:`on_change`）；简洁模式默认开启。
+        on_change: 点击回调，参数是被点中的步骤下标。
+        dot_size: 圆点直径，默认 28。
+
+    Notes:
+        ``active`` 是唯一真源：组件不持有也不修改它。点击某一步只在可交互且
+        不是当前步时调用一次 ``on_change(index)``；调用方更新 ``active`` 后本组件
+        重渲染，状态、圆点、连接线与文字颜色随之重新派生。
+    """
+    return _StepModel.of(
+        steps,
+        active=active,
+        direction=direction,
+        process_status=process_status,
+        finish_status=finish_status,
+        align_center=align_center,
+        simple=simple,
+        clickable=clickable,
+        on_change=on_change,
+        dot_size=dot_size,
+    ).build()
 
 # ---------------------------------------------------------------------------
 # 小工具
@@ -618,13 +703,16 @@ def Wizard():
         on_change=set_active,
     )"""
 
-_VERTICAL_CODE = """Step(
-    steps=[StepItem("准备镜像", "约 1.2 GB"), StepItem("构建容器", "约 30 秒")],
-    active=0,
-    direction="vertical",
-    clickable=True,
-    on_change=lambda index: print(index),
-)"""
+_VERTICAL_CODE = """@ft.component
+def DeploySteps():
+    active, set_active = ft.use_state(0)
+    return Step(
+        steps=[StepItem("准备镜像", "约 1.2 GB"), StepItem("构建容器", "约 30 秒")],
+        active=active,
+        direction="vertical",
+        clickable=True,
+        on_change=set_active,
+    )"""
 
 SPEC = Spec(
     name="Step",
@@ -722,9 +810,10 @@ SPEC = Spec(
     ],
     notes=[
         tip(
-            "点击时组件会尝试就地改 active 并回调。放进 @ft.component 的树里时控件"
-            "是冻结的，就地刷新会被跳过 —— 此时必须用 on_change 回写状态让父组件"
-            "重绘，示例都是这么写的。"
+            "点击只调用一次 on_change(index)：组件内部不保存也不修改 active，"
+            "重复点当前步、不可交互或未接 on_change 时都不回调。active 是真源，"
+            "由调用方持有；在回调里 set_state 更新它，Step 随父组件重渲染派生出"
+            "新的状态。"
         ),
         info(
             "竖向的连线逐格画：每格只画圆点下沿到行底这一段，所以线停在圆点边缘、"
