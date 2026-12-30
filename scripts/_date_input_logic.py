@@ -10,19 +10,19 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from ui.input.date_input import DateInput, _parse_date  # noqa: E402
+from ui.input.date_input import DateInput, parse_date  # noqa: E402
 
 ok = True
 
 
-def check(name: str, got, want) -> None:
+def check(name: str, got: object, want: object) -> None:
     global ok
     good = got == want
     ok = ok and good
     print(f"{'PASS' if good else 'FAIL'}  {name}: got={got!r} want={want!r}")
 
 
-print("== _parse_date ==")
+print("== parse_date ==")
 for text, want in [
     ("2026-09-26", datetime.date(2026, 9, 26)),
     ("2026/9/26", datetime.date(2026, 9, 26)),
@@ -38,7 +38,7 @@ for text, want in [
     (None, None),
     ("abc", None),
 ]:
-    check(f"parse {text!r}", _parse_date(text), want)
+    check(f"parse {text!r}", parse_date(text), want)
 
 print("\n== 键入流程 ==")
 d = DateInput(value=datetime.date(2026, 9, 26))

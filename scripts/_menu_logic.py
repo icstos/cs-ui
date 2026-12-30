@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,7 +96,7 @@ class _Event:
         self.control = type("C", (), {"data": key})()
 
 
-def keys(items) -> list[str]:
+def keys(items: Sequence[MenuItem]) -> list[str]:
     return [item.key for item in items]
 
 

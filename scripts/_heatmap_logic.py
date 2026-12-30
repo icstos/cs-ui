@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime as dt
 import sys
+from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
 
@@ -45,7 +46,7 @@ def check(name: str, got: object, want: object) -> None:
         print(f"FAIL  {name}: got={got!r} want={want!r}")
 
 
-def raises(name: str, fn) -> None:
+def raises(name: str, fn: Callable[[], object]) -> None:
     global _fails, _passes
     try:
         fn()

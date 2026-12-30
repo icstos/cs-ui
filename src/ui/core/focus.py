@@ -40,9 +40,6 @@ __all__ = [
     "use_focus_visible",
 ]
 
-_FOCUS_GAIN = "on_did_gain_accessibility_focus"
-_FOCUS_LOSE = "on_did_lose_accessibility_focus"
-
 
 def focus_indicator(
     focused: bool, *, color: ft.ColorValue | None = None

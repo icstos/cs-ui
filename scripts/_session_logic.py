@@ -40,7 +40,6 @@ from ui.core.i18n import (  # noqa: E402
     I18nProvider,
     MemoryStore,
     i18n_state,
-    use_i18n,
     use_t,
 )
 from ui.core.motion import (  # noqa: E402

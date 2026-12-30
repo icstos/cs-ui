@@ -56,7 +56,7 @@ def cell(tag: str, field: ft.Control) -> ft.Row:
 
 
 @ft.component
-def App():
+def App() -> ft.Control:
     a = ft.TextField(
         value="A",
         border=outline_input(RADIUS, RED, GREEN),

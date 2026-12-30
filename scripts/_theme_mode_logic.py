@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -165,7 +166,7 @@ section("控件随 theme_mode 换色（浅色 vs 深色两档）")
 light, dark = THEME_COLORS["light"], THEME_COLORS["dark"]
 
 
-def in_mode(mode: str, factory) -> Any:
+def in_mode(mode: str, factory: Callable[[], Any]) -> Any:
     theme_state().mode = mode
     return build(factory)
 

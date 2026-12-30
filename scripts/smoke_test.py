@@ -44,7 +44,7 @@ def _record(name: str, error: BaseException | None) -> None:
 
 
 def _make_renderer(
-    target, attr_name: str, *, via_ui: bool = False
+    target: object, attr_name: str, *, via_ui: bool = False
 ) -> Callable[[ft.Page], None]:
     """根据目标形态返回一个 ``render(page)`` 回调。
 

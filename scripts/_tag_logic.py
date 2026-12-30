@@ -29,7 +29,6 @@ from ui.core.tokens import (  # noqa: E402
     ICON_SIZE,
     SEMANTIC_TINT,
     THEME_COLORS,
-    theme_colors,
 )
 from ui.display.tag import EDGE, Tag  # noqa: E402
 

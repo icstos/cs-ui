@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import itertools
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,7 +63,7 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def raiser(fn, *args, **kwargs) -> str:
+def raiser(fn: Callable[..., object], *args: object, **kwargs: object) -> str:
     """跑一次调用，返回异常类名；没抛就返回空串。"""
     try:
         fn(*args, **kwargs)

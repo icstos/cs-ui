@@ -383,7 +383,7 @@ class PatchSession:
             for item in value:
                 PatchSession._freeze(item)
 
-    def patch_control(self, **kwargs) -> None:
+    def patch_control(self, **kwargs: object) -> None:
         self.calls.append(kwargs)
         if kwargs.get("frozen"):
             self._freeze(kwargs["control"].get("content"))

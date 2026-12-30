@@ -36,7 +36,7 @@ import flet as ft
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import t, use_t
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE, overlay, state_layer
-from ui.navigation.pagination import Pagination, PaginationState
+from ui.navigation.pagination import Pagination, PaginationState, page_count
 
 __all__ = ["Table", "TableState", "pandas_to_datatable"]
 
@@ -158,8 +158,7 @@ class TableState:
     def num_pages(self) -> int:
         if self.rows_per_page <= 0:
             return 1
-        pages, rest = divmod(self.num_rows, self.rows_per_page)
-        return max(1, pages + (1 if rest else 0))
+        return max(1, page_count(self.num_rows, self.rows_per_page))
 
     def clamp_page(self, page: int) -> int:
         return page if 1 <= page <= self.num_pages else 1

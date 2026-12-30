@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -120,7 +121,9 @@ try:
         calls = {"n": 0}
         original = comp._build_panel
 
-        def counting(orig=original, box=calls):
+        def counting(
+            orig: Callable[[], object] = original, box: dict[str, int] = calls
+        ) -> object:
             box["n"] += 1
             return orig()
 
@@ -146,7 +149,7 @@ class _UpdatePage:
     def __init__(self) -> None:
         self.batches: list[tuple] = []
 
-    def update(self, *controls) -> None:
+    def update(self, *controls: ft.Control) -> None:
         self.batches.append(tuple(controls))
 
 
@@ -162,7 +165,7 @@ _dt_builds = {"n": 0}
 _dt_orig_build = _dt_field._build_panel
 
 
-def _dt_counting_build():
+def _dt_counting_build() -> ft.Control:
     _dt_builds["n"] += 1
     return _dt_orig_build()
 

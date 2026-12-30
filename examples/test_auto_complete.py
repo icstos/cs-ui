@@ -25,7 +25,7 @@ CITIES = (
 
 
 @ft.component
-def App():
+def App() -> ft.Control:
     result, set_result = ft.use_state("尚未选择")
 
     def _picked(option: AutoCompleteOption) -> None:

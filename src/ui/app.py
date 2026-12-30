@@ -5,6 +5,8 @@
 视图栈会盖住 ``page.overlay``，浮层面板全部失灵）。
 """
 
+from __future__ import annotations
+
 import contextlib
 import traceback
 from importlib.util import module_from_spec, spec_from_file_location

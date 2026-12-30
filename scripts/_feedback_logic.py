@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,18 +66,18 @@ class FakePage:
     def update(self) -> None:
         self.updates += 1
 
-    def run_task(self, *_a, **_kw):  # 真栈用它排队；测试里直接丢弃
+    def run_task(self, *_a: object, **_kw: object) -> None:  # 真栈用它排队；测试里直接丢弃
         return None
 
 
 class TestHost(OverlayHost):
     """把计时器换成本地可手动触发的队列。"""
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args: object, **kwargs: object) -> None:
         super().__init__(*args, **kwargs)
         self.timers: list[tuple[int, object]] = []
 
-    def _later(self, ms: int, fn) -> None:
+    def _later(self, ms: int, fn: Callable[[], object]) -> None:
         self.timers.append((ms, fn))
 
     def fire_all(self) -> None:

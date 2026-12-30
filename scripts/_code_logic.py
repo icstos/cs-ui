@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,7 +84,7 @@ def _header(
     copied: bool = False,
     palette: CodePalette | None = None,
     wrapped: bool = False,
-    on_toggle_wrap=None,
+    on_toggle_wrap: Callable[[], None] | None = None,
 ) -> ft.Control:
     return _build_header(
         cfg,

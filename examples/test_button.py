@@ -13,7 +13,7 @@ from ui.input.button import Button
 from ui.core.constants import StyleType, ButtonShape
 
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     page.title = "CS UI Button 按钮组件"
     page.bgcolor = "#f8fafc"
     page.scroll = ft.ScrollMode.AUTO

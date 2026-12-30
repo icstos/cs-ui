@@ -1,3 +1,11 @@
+"""轻量常量与枚举：表单基线高度、布局方向、按钮款式 / 尺寸、反馈语义类型。
+
+只放**名字与结构**，不放色值或图标 —— 它们由 :mod:`ui.core.tokens` 与
+:mod:`ui.feedback._look` 按当前主题解析（见 :class:`StyleType`）。
+"""
+
+from __future__ import annotations
+
 from dataclasses import dataclass
 from enum import Enum, unique
 

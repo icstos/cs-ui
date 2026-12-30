@@ -5,12 +5,14 @@ import flet as ft
 class MyControl(ft.Container):
     removable: bool = False
 
-    def init(self):
+    def init(self) -> None:
         self.content = ft.Text(value="test")
 
-    def delete(self, e):
+    def delete(self, e: ft.ControlEvent) -> None:
 
-        def traverse_controls(controls, control_to_delete):
+        def traverse_controls(
+            controls: list[ft.Control], control_to_delete: ft.Control
+        ) -> None:
             for c in controls:
                 if c == control_to_delete:
                     controls.remove(c)
@@ -23,14 +25,14 @@ class MyControl(ft.Container):
             traverse_controls(p.controls, self)
             p.update()
 
-    def did_mount(self):
-        return super().did_mount()
+    def did_mount(self) -> None:
+        super().did_mount()
 
-    def will_unmount(self):
-        return super().will_unmount()
+    def will_unmount(self) -> None:
+        super().will_unmount()
 
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     # 透明效果
     page.bgcolor = ft.Colors.TRANSPARENT
     page.window.bgcolor = ft.Colors.TRANSPARENT

@@ -2,7 +2,7 @@ import flet as ft
 
 
 @ft.component
-def App():
+def App() -> ft.Control:
 
     return ft.Column([ft.Text("Hello World", size=30)])
 

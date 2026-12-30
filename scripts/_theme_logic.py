@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,7 +60,7 @@ def check(name: str, got: object, want: object) -> None:
         print(f"FAIL  {name}: got={got!r} want={want!r}")
 
 
-def raiser(fn, *args, **kwargs) -> str:
+def raiser(fn: Callable[..., object], *args: object, **kwargs: object) -> str:
     """执行并返回异常类名（空串 = 没抛）。"""
     try:
         fn(*args, **kwargs)

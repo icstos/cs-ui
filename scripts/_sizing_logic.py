@@ -116,9 +116,9 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def walk(node) -> list:
+def walk(node: object) -> list[ft.Control]:
     """深度优先展开控件树，拿到所有普通 Control。"""
-    out: list = []
+    out: list[ft.Control] = []
     stack = [node]
     while stack:
         cur = stack.pop()

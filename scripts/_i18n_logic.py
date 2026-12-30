@@ -17,6 +17,7 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+from collections.abc import Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -69,7 +70,7 @@ def check(name: str, got: object, want: object) -> None:
         print(f"FAIL  {name}: got={got!r} want={want!r}")
 
 
-def raiser(fn, *args, **kwargs) -> str:
+def raiser(fn: Callable[..., object], *args: object, **kwargs: object) -> str:
     """执行并返回异常类名（空串 = 没抛）。"""
     try:
         fn(*args, **kwargs)

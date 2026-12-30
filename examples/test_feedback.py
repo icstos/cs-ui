@@ -24,7 +24,7 @@ from ui import (
 from ui.core.constants import StyleType
 
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     page.title = "CS UI 反馈组件"
     page.bgcolor = "#f8fafc"
     page.scroll = ft.ScrollMode.AUTO
@@ -70,22 +70,22 @@ def main(page: ft.Page):
         on_yes_click=lambda e: print("info ok"),
     )
 
-    def show_default_dialog(e):
+    def show_default_dialog(e: ft.ControlEvent) -> None:
         default_dialog.show(e.page)
 
-    def show_primary_dialog(e):
+    def show_primary_dialog(e: ft.ControlEvent) -> None:
         primary_dialog.show(e.page)
 
-    def show_success_dialog(e):
+    def show_success_dialog(e: ft.ControlEvent) -> None:
         success_dialog.show(e.page)
 
-    def show_warning_dialog(e):
+    def show_warning_dialog(e: ft.ControlEvent) -> None:
         warning_dialog.show(e.page)
 
-    def show_error_dialog(e):
+    def show_error_dialog(e: ft.ControlEvent) -> None:
         error_dialog.show(e.page)
 
-    def show_info_dialog(e):
+    def show_info_dialog(e: ft.ControlEvent) -> None:
         info_dialog.show(e.page)
 
     page.add(

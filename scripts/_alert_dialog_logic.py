@@ -57,7 +57,7 @@ def check_true(name: str, value: object) -> None:
     check(name, bool(value), True)
 
 
-def make_dialog(style: StyleType = StyleType.DEFAULT, **kwargs) -> AlertDialog:
+def make_dialog(style: StyleType = StyleType.DEFAULT, **kwargs: object) -> AlertDialog:
     return AlertDialog(
         title="保存并退出？",
         msg="还有 2 处修改没有发布，退出后会保留为草稿。",

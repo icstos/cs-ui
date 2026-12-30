@@ -30,6 +30,7 @@ from __future__ import annotations
 import ast
 import subprocess
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +70,7 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def strictly_increasing(values) -> bool:
+def strictly_increasing(values: Iterable[float]) -> bool:
     vals = list(values)
     return all(a < b for a, b in zip(vals, vals[1:]))
 

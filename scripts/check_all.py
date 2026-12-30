@@ -73,17 +73,19 @@ def stages() -> list[Stage]:
     return [
         Stage(
             key="ruff",
-            title="静态门禁（未定义名 / 重复定义 / 无用局部变量）",
+            title="静态门禁（未定义名 / 重复定义 / 无用局部变量 / 未使用导入）",
             argv=(
                 sys.executable,
                 "-m",
                 "ruff",
                 "check",
                 "--select",
-                "F821,F811,F841",
+                "F401,F811,F821,F841",
                 "--no-cache",
                 str(ROOT / "src"),
                 str(ROOT / "scripts"),
+                str(ROOT / "docs"),
+                str(ROOT / "examples"),
             ),
             tier="fast",
             timeout=180,

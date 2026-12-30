@@ -70,7 +70,7 @@ from ui.input.calendar_panel import (
     SELECTED_BG,
     CalendarPanel,
 )
-from ui.input.date_input import _parse_date
+from ui.input.date_input import parse_date
 from ui.input.button import Button
 from ui.input.input import Label
 from ui.input.panel_field import (
@@ -190,7 +190,7 @@ def _parse_datetime(
 ) -> datetime.datetime | None:
     """解析日期时间串；没提到的部分沿用 ``base``。失败返回 ``None``。"""
     date_text, time_text = _split_datetime_text(text)
-    day = _parse_date(date_text) if date_text else None
+    day = parse_date(date_text) if date_text else None
     parts = _parse_time_parts(time_text)
     if day is None and parts is None:
         return None

@@ -40,6 +40,7 @@ import os
 import runpy
 import sys
 import traceback
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +67,7 @@ class Tracker:
         self.stack: list[tuple[str, int]] = []
         self.cycle: list[str] | None = None
 
-    def enter(self, item) -> None:
+    def enter(self, item: object) -> None:
         self.depth += 1
         self.max_depth = max(self.max_depth, self.depth)
         label = type(item).__name__
@@ -95,7 +96,13 @@ TRACKER = Tracker()
 _orig_configure = object_patch.DiffBuilder._configure_dataclass
 
 
-def _patched(self, item, parent, frozen, configure_setattr_only=False):
+def _patched(
+    self: object,
+    item: object,
+    parent: object,
+    frozen: bool,
+    configure_setattr_only: bool = False,
+) -> Iterator[None]:
     TRACKER.enter(item)
     try:
         yield from _orig_configure(self, item, parent, frozen, configure_setattr_only)
@@ -140,7 +147,7 @@ def selftest() -> None:
     a.controls.append(b)
 
     @ft.component
-    def Broken():
+    def Broken() -> ft.Control:
         return a
 
     async def scenario(page: ft.Page) -> None:
@@ -168,7 +175,9 @@ def probe(app_path: str, page_name: str, wait: float) -> None:
     print(f"[probe] 运行 {app_path}，{wait}s 后自动出报告…")
     real_run = ft.run
 
-    def run_and_watch(main, *args, **kwargs):
+    def run_and_watch(
+        main: Callable[[ft.Page], None], *args: object, **kwargs: object
+    ) -> object:
         def wrapped(page: ft.Page) -> None:
             main(page)
 

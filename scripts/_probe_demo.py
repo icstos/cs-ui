@@ -107,7 +107,7 @@ def find_window(title: str, timeout: float = 40.0) -> int:
     return 0
 
 
-def window_geometry(hwnd: int):
+def window_geometry(hwnd: int) -> tuple[int, int, int, int, int, int]:
     """返回 (left, top, width, height, client_origin_screen_x, client_origin_screen_y)."""
     wr = wt.RECT()
     user32.GetWindowRect(hwnd, ctypes.byref(wr))
@@ -181,7 +181,7 @@ def _belongs(hwnd: int, pt: wt.POINT) -> bool:
     return root == hwnd
 
 
-def _attach(hwnd: int):
+def _attach(hwnd: int) -> tuple[bool, int, int]:
     fg = user32.GetForegroundWindow()
     tgt_thread = user32.GetWindowThreadProcessId(fg, None)
     cur_thread = kernel32.GetCurrentThreadId()

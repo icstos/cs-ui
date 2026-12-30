@@ -1,5 +1,6 @@
-"""类型注解覆盖率契约：``src/ui`` 与 ``docs`` 里的每个函数都要写全注解。
+"""类型注解覆盖率契约：项目里每个 Python 函数都要写全注解。
 
+覆盖范围：``src/ui``、``src/ui_mcp``、``docs``、``scripts``、``examples``。
 官网首页与组件总览都在明处写着「100% 类型注解」—— 那必须是可以跑出来、能复算
 的事实，而不是一句宣传语。本脚本用 AST 逐个函数检查：
 
@@ -69,7 +70,13 @@ def python_files(root: Path) -> list[Path]:
 def main() -> int:
     total_files = 0
     total_gaps = 0
-    for label, root in (("src/ui", ROOT / "src" / "ui"), ("docs", ROOT / "docs")):
+    for label, root in (
+        ("src/ui", ROOT / "src" / "ui"),
+        ("src/ui_mcp", ROOT / "src" / "ui_mcp"),
+        ("docs", ROOT / "docs"),
+        ("scripts", ROOT / "scripts"),
+        ("examples", ROOT / "examples"),
+    ):
         files = python_files(root)
         gaps: list[str] = []
         for path in files:

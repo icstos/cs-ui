@@ -13,7 +13,7 @@ import flet as ft
 from ui.chart.line_chart import LineChart
 
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     page.title = "CS UI Chart 图表组件"
     page.bgcolor = "#f8fafc"
     page.scroll = ft.ScrollMode.AUTO

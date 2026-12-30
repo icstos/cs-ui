@@ -39,7 +39,7 @@ from ui_mcp.store import api_store, render_listing, render_text
 PASSED = 0
 
 
-def check(label: str, got, want) -> None:
+def check(label: str, got: object, want: object) -> None:
     global PASSED
     if got == want:
         PASSED += 1

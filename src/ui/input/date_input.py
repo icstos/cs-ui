@@ -143,7 +143,7 @@ def _snap(day: datetime.date, granularity: str) -> datetime.date:
     return day
 
 
-def _parse_date(text: str | None) -> datetime.date | None:
+def parse_date(text: str | None) -> datetime.date | None:
     """尽力把用户敲的字符串解析成日期，失败返回 ``None``。
 
     支持 ``2026-09-26`` / ``2026/9/26`` / ``2026.9.26`` / ``20260926`` /
@@ -762,7 +762,7 @@ class DateInput(CalendarPanel, Label):
             return _parse_month(text)
         if self.type == "year":
             return _parse_year(text)
-        return _parse_date(text)
+        return parse_date(text)
 
     def _on_text_change(self, e: ft.ControlEvent) -> None:
         """键入过程中即时解析：合法就同步 ``value`` 并广播，全程不打断输入。

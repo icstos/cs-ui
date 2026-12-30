@@ -270,7 +270,7 @@ section("组件状态：初始化与选中")
 events: list[object] = []
 
 
-def make_tabs(**kwargs) -> AdvancedTabs:
+def make_tabs(**kwargs: object) -> AdvancedTabs:
     base = dict(
         tabs=[
             TabItem("概览", key="overview"),

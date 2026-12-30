@@ -2,7 +2,7 @@ import flet as ft
 import warnings
 warnings.filterwarnings("ignore")
 
-def home_view(page):
+def home_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/",
         appbar=ft.AppBar(title=ft.Text("CS UI Demo"), bgcolor="#1f6feb", color="white"),
@@ -48,7 +48,7 @@ def home_view(page):
         bgcolor="#f8fafc",
     )
 
-def general_view(page):
+def general_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/general",
         appbar=ft.AppBar(title=ft.Text("General 通用组件"), bgcolor="#1f6feb", color="white"),
@@ -66,7 +66,7 @@ def general_view(page):
         bgcolor="#f8fafc",
     )
 
-def layout_view(page):
+def layout_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/layout",
         appbar=ft.AppBar(title=ft.Text("Layout 布局组件"), bgcolor="#1f6feb", color="white"),
@@ -91,11 +91,11 @@ ROUTES = {
     "/layout": layout_view,
 }
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     page.title = "CS UI Demo"
     page.bgcolor = "#f8fafc"
 
-    def route_change(e):
+    def route_change(e: ft.ControlEvent) -> None:
         page.views.clear()
         route = page.route or "/"
         builder = ROUTES.get(route, home_view)

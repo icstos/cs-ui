@@ -36,10 +36,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import flet as ft  # noqa: E402
 
 from _harness import build  # noqa: E402
-from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
+from ui.core.constants import StyleType  # noqa: E402
 from ui.core.tokens import CONTROL_HEIGHT, RADIUS, SPACE  # noqa: E402
 from ui.feedback._look import feedback_style  # noqa: E402
-from ui.input.button import Button  # noqa: E402
 from ui.input.file_picker import (  # noqa: E402
     DirPicker,
     FilePicker,
@@ -66,9 +65,9 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def walk(node) -> list:
+def walk(node: object) -> list[ft.Control]:
     """展开控件树（含 Content 包装），拿到所有控件。"""
-    out: list = []
+    out: list[ft.Control] = []
     stack = [node]
     while stack:
         cur = stack.pop()
@@ -87,16 +86,16 @@ def walk(node) -> list:
     return out
 
 
-def buttons_of(control) -> list[ft.Button]:
+def buttons_of(control: object) -> list[ft.Button]:
     return [c for c in walk(control) if isinstance(c, ft.Button)]
 
 
-def trigger(control) -> ft.Button:
+def trigger(control: object) -> ft.Button:
     """选择器的触发按钮 = 子树里第一个按钮（本库 Button 渲染出的 ft.Button）。"""
     return next(iter(buttons_of(control)))
 
 
-def _shape_radius(shape) -> int | None:
+def _shape_radius(shape: object) -> int | None:
     """ButtonStyle.shape 在按下前后是两个圆角；这里取默认态那个。"""
     if isinstance(shape, dict):
         return shape[ft.ControlState.DEFAULT].radius

@@ -29,7 +29,7 @@ import flet as ft
 
 from _harness import build
 from ui.core import fonts
-from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
+from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, FeedbackStyle, StyleType
 from ui.core.theme import theme_state
 from ui.core.tokens import (
     CONTROL_HEIGHT,
@@ -69,7 +69,7 @@ def make(*args: object, **kwargs: object) -> ft.Button:
     return build(lambda: Button(*args, **kwargs))
 
 
-def look_of(style_type: StyleType, mode: str | None = None):
+def look_of(style_type: StyleType, mode: str | None = None) -> FeedbackStyle:
     return feedback_style(style_type, theme_colors(mode))
 
 

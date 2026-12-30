@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from PIL import Image
@@ -51,7 +52,7 @@ def is_gray_border(p: tuple[int, int, int]) -> bool:
 
 def find_boxes(
     path: str | Path,
-    predicate,
+    predicate: Callable[[tuple[int, int, int]], bool],
     y_range: tuple[int, int] | None = None,
     x_range: tuple[int, int] | None = None,
     gap: int = 10,

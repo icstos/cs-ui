@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,7 +45,7 @@ def check(name: str, got: object, want: object) -> None:
         print(f"FAIL  {name}: got={got!r} want={want!r}")
 
 
-def raises(name: str, fn, kind: type[BaseException]) -> None:
+def raises(name: str, fn: Callable[[], object], kind: type[BaseException]) -> None:
     """断言一定会抛某类异常 —— 参数校验比"能跑"更需要钉住。"""
     global _fails, _passes
     try:
@@ -64,12 +65,12 @@ def pages(n: int) -> list[ft.Control]:
     return [ft.Text(f"p{i}") for i in range(n)]
 
 
-def carousel(n: int = 4, **kwargs) -> Carousel:
+def carousel(n: int = 4, **kwargs: object) -> Carousel:
     kwargs.setdefault("height", 200)
     return Carousel(slides=pages(n), **kwargs)
 
 
-def log_changes(**kwargs) -> tuple[Carousel, list[tuple[int, int]]]:
+def log_changes(**kwargs: object) -> tuple[Carousel, list[tuple[int, int]]]:
     seen: list[tuple[int, int]] = []
     return carousel(on_change=lambda a, b: seen.append((a, b)), **kwargs), seen
 

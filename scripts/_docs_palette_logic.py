@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,7 +70,7 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def walk(control: object):
+def walk(control: object) -> Iterator[ft.Control]:
     stack = [control]
     while stack:
         node = stack.pop()

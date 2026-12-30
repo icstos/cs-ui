@@ -10,6 +10,7 @@ Table 已从「命令式 ``@ft.control`` + ``self.update()``」重写为
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +23,7 @@ from ui.layout.table import TableState
 PASSED = 0
 
 
-def check(label: str, got, want) -> None:
+def check(label: str, got: object, want: object) -> None:
     global PASSED
     if got == want:
         PASSED += 1
@@ -32,7 +33,7 @@ def check(label: str, got, want) -> None:
         raise SystemExit(1)
 
 
-def check_no_raise(label: str, fn) -> None:
+def check_no_raise(label: str, fn: Callable[[], object]) -> None:
     """断言「调用不抛异常」（用于构造类这类无法用等值表达的条件）。"""
     global PASSED
     try:

@@ -10,6 +10,7 @@ __all__ = ["truthy"]
 
 
 def truthy(value: object) -> bool:
+    """把事件载荷归一成布尔：``True`` / ``"true"`` / ``"1"`` / ``"yes"`` 都为真。"""
     if isinstance(value, bool):
         return value
     return str(value).strip().lower() in {"true", "1", "yes"}

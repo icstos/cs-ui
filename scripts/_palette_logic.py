@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import dataclasses
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -279,7 +280,7 @@ for mode in ("light", "dark"):
 # ---------------------------------------------------------------------------
 print("-- 兜底：算不出来也不能抛 --")
 # ---------------------------------------------------------------------------
-def safe(build) -> bool:
+def safe(build: Callable[[], dict[str, str]]) -> bool:
     """执行并回答"没抛异常"。"""
     try:
         scheme = build()

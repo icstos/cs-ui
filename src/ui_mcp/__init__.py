@@ -15,6 +15,8 @@ AI agent，把"猜 API"变成"查 API"。
 里那条注释 —— 别把产品名塞进 ``__name__``，否则 import 报错会误导人。
 """
 
+from __future__ import annotations
+
 from ui_mcp.__about__ import __pkg_name__, __version__
 from ui_mcp.server import mcp
 

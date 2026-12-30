@@ -6,6 +6,8 @@
 （见 :class:`ui.core.logger.Logger`）。
 """
 
+from __future__ import annotations
+
 from pathlib import Path
 
 from ui.core.paths import log_dir as _user_log_dir

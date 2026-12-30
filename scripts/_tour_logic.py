@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,7 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import flet as ft  # noqa: E402
 
 from _harness import build  # noqa: E402
-from ui.core.constants import ButtonVariant, StyleType  # noqa: E402
+from ui.core.constants import StyleType  # noqa: E402
 from ui.feedback.tour import (  # noqa: E402
     TOOLTIP_WIDTH,
     Tour,
@@ -55,7 +56,7 @@ def section(title: str) -> None:
     print(f"\n== {title} ==")
 
 
-def raises(name: str, fn) -> None:
+def raises(name: str, fn: Callable[[], object]) -> None:
     global _passed
     try:
         fn()

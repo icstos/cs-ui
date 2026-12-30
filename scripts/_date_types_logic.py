@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import datetime
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,14 +32,14 @@ D = datetime.date
 ok = True
 
 
-def check(name: str, got, want) -> None:
+def check(name: str, got: object, want: object) -> None:
     global ok
     good = got == want
     ok = ok and good
     print(f"{'PASS' if good else 'FAIL'}  {name}: got={got!r} want={want!r}")
 
 
-def _raises(fn) -> bool:
+def _raises(fn: Callable[[], object]) -> bool:
     try:
         fn()
     except ValueError:

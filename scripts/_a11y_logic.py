@@ -57,7 +57,7 @@ def section(name: str) -> None:
     print(f"\n== {name} ==")
 
 
-def check(label: str, got, want) -> None:
+def check(label: str, got: object, want: object) -> None:
     global PASSED
     if got == want:
         PASSED += 1

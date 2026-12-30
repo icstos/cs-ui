@@ -25,7 +25,7 @@ from ui.core.i18n import t, use_t
 from ui.core.tokens import FONT_SIZE
 from ui.display.image import Image
 from ui.input.slider import Slider
-from ui.navigation.pagination import Pagination, PaginationState
+from ui.navigation.pagination import Pagination, PaginationState, page_count
 
 __all__ = ["ImageGridView"]
 
@@ -75,8 +75,7 @@ class ImageGridView:
         """总页数（至少为 1）。"""
         if self.num_item_per_page <= 0:
             return 1
-        pages, rest = divmod(self.num_items, self.num_item_per_page)
-        return max(1, pages + (1 if rest else 0))
+        return max(1, page_count(self.num_items, self.num_item_per_page))
 
     def page_items(self) -> list[str | Path]:
         """当前页应展示的图片。"""

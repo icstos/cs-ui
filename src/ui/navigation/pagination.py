@@ -403,6 +403,15 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
     )
 
 
+def page_count(total: int, per_page: int) -> int:
+    """按每页条数算总页数：``ceil(total / per_page)``，空数据为 0。
+
+    ``per_page`` 非正按 1 处理 —— 分页器不该因为调用方给了 0 就除零崩掉。
+    """
+    count, rest = divmod(max(0, int(total)), max(1, int(per_page)))
+    return count + (1 if rest else 0)
+
+
 # ---------------------------------------------------------------------------
 # 状态
 # ---------------------------------------------------------------------------
@@ -420,10 +429,7 @@ class PaginationState:
 
     @property
     def sum_page_nums(self) -> int:
-        # 每页条数为 0 时直接除零，这里兜一层 —— 分页器崩掉不该是调用方的锅
-        per_page = max(1, self.data_per_page_nums)
-        num_page, num_page_over = divmod(max(0, self.sum_data_nums), per_page)
-        return num_page + (1 if num_page_over else 0)
+        return page_count(self.sum_data_nums, self.data_per_page_nums)
 
     def handle_change_per_page_nums(self, e: ft.ControlEvent) -> None:
         self.data_per_page_nums = int(e.control.value)

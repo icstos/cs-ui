@@ -15,6 +15,7 @@ import importlib
 import inspect
 import pkgutil
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +47,7 @@ def base_positional(cls) -> list[str]:
     return []
 
 
-def iter_ui_classes():
+def iter_ui_classes() -> Iterator[tuple[str, str, type]]:
     pkg_dir = Path(ui.__file__).parent
     for mod in pkgutil.walk_packages([str(pkg_dir)], prefix="ui."):
         if ".data" in mod.name:

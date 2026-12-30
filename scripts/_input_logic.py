@@ -101,7 +101,7 @@ from _harness import build  # noqa: E402
 from ui.core.tokens import CONTROL_HEIGHT  # noqa: E402
 
 
-def _text_field(node):
+def _text_field(node: object) -> ft.TextField | None:
     if isinstance(node, list):
         for item in node:
             found = _text_field(item)
@@ -117,7 +117,7 @@ def _text_field(node):
     return None
 
 
-def _slot_payload(slot):
+def _slot_payload(slot: ft.Control) -> ft.Control:
     """icon 槽位 = Container(高 32, 横向留白) → Row(tight, 垂直居中) → 原控件。"""
     return slot.content.controls[0]
 

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import dataclasses
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -535,7 +536,7 @@ class _FakePage:
         self.on_resize = None
         self.tasks: list = []
 
-    def run_task(self, handler) -> None:
+    def run_task(self, handler: Callable[[], object]) -> None:
         self.tasks.append(handler)
 
 

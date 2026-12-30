@@ -32,7 +32,7 @@ from ui.core.constants import LayoutType, StyleType
 
 
 @ft.component
-def App():
+def App() -> ft.Control:
     username = Input(label="用户名", hint_text="请输入用户名")
     quantity = Input(label="数量", value=0, data_type="int")
     price = Input(label="价格", value=9.99, data_type="float")
@@ -155,7 +155,7 @@ def App():
     )
 
 
-def main(page: ft.Page):
+def main(page: ft.Page) -> None:
     page.title = "CS UI 表单组件"
     page.bgcolor = "#f8fafc"
     page.scroll = ft.ScrollMode.AUTO

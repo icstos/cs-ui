@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,7 +46,9 @@ def check(name: str, got: object, want: object) -> None:
         print(f"FAIL  {name}: got={got!r} want={want!r}")
 
 
-def check_raises(name: str, func, exc_type: type[BaseException]) -> None:
+def check_raises(
+    name: str, func: Callable[[], object], exc_type: type[BaseException]
+) -> None:
     global _fails, _passes
     try:
         func()
