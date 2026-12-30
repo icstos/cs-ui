@@ -469,13 +469,57 @@ flet / Flutter 的 8 位十六进制是 **`#AARRGGBB`（透明度在前）**，
   `semantic("success")` 实心填充 / `on_semantic("success")` 填充上的前景 /
   `semantic_text("success")` 页面文字。角色：success / warning / danger / info / neutral。
   三档由 `palette.semantic_scale` 解到"浅色 5.0:1 / 深色 7.0:1"，视觉重量一致；
-- 强调色四联：`accent_fill` / `accent_on` / `accent_text` / `accent_soft`（+`accent_wash`）。
+- 强调色四联：`accent_fill` / `accent_on` / `accent_text` / `accent_soft`（+`accent_wash`）；
+- 动效不写裸时长 / 裸曲线：组件里只调 `ui.core.motion`（见 `get_guidelines("motion")`）。
 
 配色分五层（表面 / 前景 / 交互 / 强调 / 数据），**不要跨层借用**：
 跨层就是"同一种绿在五个地方长得不一样"的来源。
 
 验证：`python scripts/_tokens_logic.py`、`python scripts/_palette_logic.py`
 （含 WCAG 对比度断言）。""",
+    },
+    {
+        "topic": "motion",
+        "title": "动效：按角色取 motion，不写裸时长 / 裸曲线",
+        "tags": ["motion", "动效", "动画", "时长", "缓动", "过渡", "150ms", "ease-out", "Geist", "Material Design 3", "减弱动效"],
+        "body": """\
+组件里**不写裸时长、裸缓动**（`ft.Animation(160, ...)` / `120` / `EASE_OUT`），
+一律走 `ui.core.motion`：时长刻度在 `tokens.DURATION`（instant 0 / fast 150 /
+normal 200 / slow 320），缓动刻度在 `motion.EASING`，编排表在 `motion.MOTION`。
+设计对标 Material Design 3 Motion 与 Vercel Geist（hover 150ms ease-out）。
+
+    from ui.core.motion import animate, animate_style, duration_of, curve_of
+
+    ft.Container(animate=animate("state"), ...)            # 悬停 / 选中 / 开关 / 图标旋转
+    ft.Container(animate_opacity=animate("enter"), ...)    # 浮层 / 提示 / 卡片进场（opacity+offset 共用）
+    ft.Container(animation_style=animate_style("expand"))  # 折叠面板展开 / 收起
+    await control.scroll_to(duration=duration_of("move"), curve=curve_of("move"))
+
+六个角色（`get_api("MOTION")` / `motion_table()` 可查完整表）：
+
+| 角色 | 时长 | 缓动 | 用在哪 |
+|---|---|---|---|
+| state | fast 150 | ease_out | 悬停 / 按下 / 焦点 / 选中 / 开关 / 图标旋转（Geist 150ms ease-out） |
+| enter | normal 200 | ease_out | 浮层 / 提示 / 通知 / 卡片进场 |
+| exit | fast 150 | ease_in | 浮层 / 提示 / 通知退场（比 enter 快一档） |
+| expand | normal 200 | ease_out | 折叠展开 / 尺寸变化（AnimationStyle） |
+| move | normal 200 | emphasized | 标签定位 / 指示条 / 程序化滚动 |
+| slide | slow 320 | standard | 轮播整页切换等大面积移动 |
+
+规则：
+- 成对属性（opacity + offset）共用一个 `animate(role)` 返回值，同起同落；
+- 组件在**构建期**调用 `animate(...)`（不要缓存模块级 ft.Animation 常量），
+  否则 `set_reduced_motion(True)` 无法生效；开启后 animate/animate_style/
+  duration_of 一律归零；
+- 只动 opacity / offset / scale / rotate / position / 颜色；不排队不阻塞，
+  隐式动画天然从当前值续上；产品界面不用 bounce / elastic；
+- 浮层挂载后先让出一帧 `FRAME_MS=16` 再写终值，退场多等 `FRAME_MS` 再移除节点；
+- 未知角色名静默退回 `state`，不抛异常；
+- 边界：`NumberAnimation` 数值滚动是数据呈现（默认 1000ms、调用方自定时长与缓动），
+  不并入这张交互编排表。
+
+验证：`python scripts/_motion_logic.py`（AST 断言组件无裸 ft.Animation /
+ft.AnimationCurve，六个角色都有真实调用），规范全文见 `docs/motion-guidelines.md`。""",
     },
     {
         "topic": "theme",
@@ -622,6 +666,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
 分项（多数是纯逻辑断言，不开窗）：
 
     python scripts/_tokens_logic.py             # 令牌取值与阶梯
+    python scripts/_motion_logic.py             # 动效令牌、编排表与组件采纳率（无裸动画）
     python scripts/_palette_logic.py            # 色板规则 + WCAG 对比度
     python scripts/_theme_logic.py              # 主题装配（明暗两棵树）
     python scripts/_responsive_logic.py         # 响应式契约（100 条）

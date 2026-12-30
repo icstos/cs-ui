@@ -34,10 +34,10 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.constants import StyleType
+from ui.core.motion import animate, curve_of, duration_of
 from ui.input.button import Button
 from ui.core.tokens import (
     CONTENT_MAX,
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -81,7 +81,7 @@ def _jump_button(
     """「回到最新」胶囊：离底时淡入并可点，贴底时透明且不吃点击。"""
     return ft.Container(
         opacity=1 if visible else 0,
-        animate_opacity=ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT),
+        animate_opacity=animate("state"),
         border=ft.Border.all(1, _LINE),
         border_radius=RADIUS["full"],
         bgcolor=ft.Colors.SURFACE,
@@ -151,8 +151,8 @@ def ChatContainer(
             return
         await control.scroll_to(
             offset=-1,
-            duration=DURATION["normal"],
-            curve=ft.AnimationCurve.EASE_OUT,
+            duration=duration_of("move"),
+            curve=curve_of("move"),
         )
         if not at_bottom:
             set_at_bottom(True)
@@ -529,7 +529,7 @@ SPEC = Spec(
         ),
         info(
             "auto_scroll_animation=0：挂载时瞬间到底、流式增长时紧跟；"
-            "回底的平滑感由按钮那次 scroll_to(duration=200) 提供。"
+            "回底的平滑感由按钮那次 scroll_to（motion.move：200ms 强调曲线）提供。"
         ),
         warn(
             "消息列表不可原地改：append 后要 set_messages([*old, new]) 换新对象，"

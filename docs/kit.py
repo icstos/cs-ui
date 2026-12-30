@@ -25,6 +25,7 @@ from ui import (
     use_t,
 )
 from ui.core import fonts
+from ui.core.motion import animate
 from ui.core.tokens import RADIUS
 
 # ---------------------------------------------------------------------------
@@ -221,7 +222,7 @@ def hover_card(
         border=ft.Border.all(
             1, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY) if hovered else BORDER
         ),
-        animate=ft.Animation(140, ft.AnimationCurve.EASE_OUT),
+        animate=animate("state"),
         on_hover=on_hover,
         on_click=on_click,
         ink=on_click is not None,

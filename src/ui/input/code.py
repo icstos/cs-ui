@@ -44,6 +44,7 @@ from ui.core.fonts import (
     monospace_family,
 )
 from ui.core.i18n import register_messages, use_t
+from ui.core.motion import animate, animate_style, curve_of, duration_of
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, RADIUS, SPACE, semantic_text
 from ui.layout.expander import Expander
 
@@ -296,10 +297,10 @@ def _copy_icon(copied: bool, color: str) -> ft.Control:
             color=color,
             key="copied" if copied else "copy",
         ),
-        duration=180,
-        reverse_duration=120,
-        switch_in_curve=ft.AnimationCurve.EASE_OUT,
-        switch_out_curve=ft.AnimationCurve.EASE_OUT,
+        duration=duration_of("enter"),
+        reverse_duration=duration_of("exit"),
+        switch_in_curve=curve_of("enter"),
+        switch_out_curve=curve_of("exit"),
         transition=ft.AnimatedSwitcherTransition.SCALE,
     )
 
@@ -323,7 +324,7 @@ def _wrap_toggle(
         height=_HEADER_BUTTON,
         border_radius=RADIUS["xs"],
         bgcolor=ft.Colors.with_opacity(0.12, color) if wrapped else None,
-        animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+        animate=animate("state"),
         alignment=ft.Alignment.CENTER,
         ink=True,
         tooltip=tooltip,
@@ -475,9 +476,7 @@ def _build_header(
                 size_constraints=ft.BoxConstraints(
                     min_width=196, max_width=236, max_height=340
                 ),
-                popup_animation_style=ft.AnimationStyle(
-                    duration=140, curve=ft.AnimationCurve.EASE_OUT
-                ),
+                popup_animation_style=animate_style("enter"),
                 style=ft.ButtonStyle(
                     shape=ft.RoundedRectangleBorder(radius=RADIUS["xs"]),
                     padding=ft.Padding.all(0),
@@ -544,7 +543,7 @@ def _build_header(
                 height=_HEADER_BUTTON,
                 border_radius=RADIUS["xs"],
                 bgcolor=ft.Colors.with_opacity(0.16, success) if copied else None,
-                animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+                animate=animate("state"),
                 alignment=ft.Alignment.CENTER,
                 ink=True,
                 tooltip=(cfg.copied_label or tr("ui.code.copied"))
@@ -1674,7 +1673,7 @@ def CodeView(
                 height=26,
                 border_radius=RADIUS["xs"],
                 bgcolor=ft.Colors.with_opacity(0.12, success) if copied else None,
-                animate=ft.Animation(160, ft.AnimationCurve.EASE_OUT),
+                animate=animate("state"),
                 alignment=ft.Alignment.CENTER,
                 ink=True,
                 tooltip=tr("ui.code.copied" if copied else "ui.code.copy"),

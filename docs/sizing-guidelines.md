@@ -32,7 +32,7 @@
 | `SegmentedButton` | 32 高，`COMPACT` 密度，横向 padding 12 纵 0，图标 16，圆角 6 | 与按钮 / 输入同基线 |
 | `Transfer` | 列头 40，搜索 32，行高 32 + 2px 缝，箭头按钮 32×32，复选框 16（命中 24） | 两列等宽 240，列高 320 |
 | `Slider` / `RangeSlider` | 控制盒 32 高，轨道与滑块在盒内垂直居中 | 原生 Flutter 滑块 48 高在桌面端过松，显式收至 32；演示标签宽度需容下最长的标签 |
-| `Switch` | 自绘轨道 **40×24**，滑块 **18**，滑块距轨道边 3；命中区 **40×32** | 弃用原生 52×32；保留 `Semantics(toggled/label/focusable/on_tap)` 与焦点环；滑块 `animate_position`、轨道 `animate` 120ms |
+| `Switch` | 自绘轨道 **40×24**，滑块 **18**，滑块距轨道边 3；命中区 **40×32** | 弃用原生 52×32；保留 `Semantics(toggled/label/focusable/on_tap)` 与焦点环；滑块 `animate_position`、轨道 `animate` 均走 `motion.state`（150ms ease-out） |
 | `Checkbox` | 方框 18（圆角 4），`VisualDensity.COMPACT` | 行高从原生 ~42 收到约 32–40，与 Radio / Switch 同级 |
 | `Radio` | 行高约 32 | 与 Checkbox / Switch 同列不跳档 |
 | `Rating` | 点击区 32×32，星标 24 | 悬停放大 115% 只动内层，不挤动邻星 |

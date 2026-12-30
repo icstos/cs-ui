@@ -39,9 +39,9 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.events import truthy
+from ui.core.motion import animate
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    DURATION,
     ICON_SIZE,
     SPACE,
     disabled_layer,
@@ -183,7 +183,7 @@ class Rating(ft.Row):
         zoom = ft.Container(
             content=icon,
             scale=HOVER_SCALE if index == self._hovered else 1.0,
-            animate_scale=DURATION["fast"],
+            animate_scale=animate("state"),
         )
         self._zooms.append(zoom)
         return ft.Container(

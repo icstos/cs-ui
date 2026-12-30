@@ -286,11 +286,21 @@ CONTENT_MAX: dict[str, int] = {
 }
 
 # ---------------------------------------------------------------------------
-# 动效时长（毫秒）：够短到"跟手"，够长到"看得见"
+# 动效时长刻度（毫秒）：够短到"跟手"，够长到"看得见"。
+#
+# 这里只定义**时长刻度**；哪个交互用哪一档、配哪条缓动，由
+# :mod:`ui.core.motion` 的编排表（state / enter / exit / expand / move / slide）
+# 决定。组件不直接拿 DURATION 拼 ft.Animation，而是 motion.animate("state")。
+#
+#   instant  0    瞬切 / 减弱动效 / 逻辑上的"动画关闭"
+#   fast     150  状态反馈（悬停 / 按下 / 焦点）：Geist hover 150ms ease-out，
+#                 同档于 M3 short3（150ms）
+#   normal   200  进场 / 展开 / 位移：M3 short4（200ms）
+#   slow     320  大范围强调（轮播整页）：介于 M3 medium2（300）与 medium3（350）
 # ---------------------------------------------------------------------------
 DURATION: dict[str, int] = {
     "instant": 0,
-    "fast": 120,
+    "fast": 150,
     "normal": 200,
     "slow": 320,
 }

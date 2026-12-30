@@ -56,8 +56,8 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.motion import animate_style
 from ui.core.tokens import (
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     RADIUS,
@@ -116,11 +116,6 @@ _VARIANT_STYLE: dict[str, dict[str, Any]] = {
     # 纯行：完全融入页面，用于列表里的成组折叠行
     "plain": {"bg": ft.Colors.TRANSPARENT, "border": None},
 }
-
-#: 展开 / 收起的时长与曲线（取 DURATION 的 normal 档：再慢就跟不上点击节奏）。
-_ANIM = ft.AnimationStyle(
-    duration=DURATION["normal"], curve=ft.AnimationCurve.EASE_OUT_CUBIC
-)
 
 MUTED_FG = disabled_layer()
 DIVIDER_COLOR = ft.Colors.OUTLINE_VARIANT
@@ -417,7 +412,7 @@ class Expander(ft.Container):
                 radius=ft.BorderRadius.all(radius)
             ),
             show_trailing_icon=self.chevron,
-            animation_style=_ANIM,
+            animation_style=animate_style("expand"),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             on_change=self._handle_change,
         )
@@ -717,7 +712,7 @@ SPEC = Spec(
     notes=[
         tip(
             "展开态由 Flutter 的 ExpansionTile 持有，组件不做 control.update()，切换开合"
-            "不会重渲染 Python 侧；展开时长收到 DURATION 的 normal 档（200ms）。内部开了"
+            "不会重渲染 Python 侧；展开时长收到 motion.expand 档（200ms ease-out）。内部开了"
             " maintain_state，收起再展开不会重建内容 —— 输入框里填过的值不会丢。"
         ),
         info(

@@ -25,9 +25,9 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.focus import focus_indicator, use_focus_visible
+from ui.core.motion import animate
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    DURATION,
     FONT_SIZE,
     ICON_SIZE,
     RADIUS,
@@ -68,8 +68,7 @@ THUMB_OFF = ft.Colors.OUTLINE
 #: 说明行与图标：次要信息统一用 ON_SURFACE_VARIANT，避免和标签抢注意力
 MUTED = ft.Colors.ON_SURFACE_VARIANT
 
-#: 轨道颜色与滑块位移动画：与全框架动效节奏一致。
-_SWITCH_ANIM = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
+# 轨道颜色与滑块位移都走 motion.state（150ms ease-out），全框架同一条反馈节奏。
 
 
 @ft.observable
@@ -189,7 +188,7 @@ class Switch(Label):
                         bgcolor=track_bg,
                         border=border,
                         shadow=focus_indicator(focused),
-                        animate=_SWITCH_ANIM,
+                        animate=animate("state"),
                     ),
                     ft.Container(
                         width=THUMB,
@@ -198,7 +197,7 @@ class Switch(Label):
                         top=TRACK_INSET,
                         border_radius=RADIUS["full"],
                         bgcolor=thumb_bg,
-                        animate_position=_SWITCH_ANIM,
+                        animate_position=animate("state"),
                     ),
                 ]
             ),

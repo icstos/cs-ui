@@ -295,7 +295,7 @@ check(
 )
 check("图标使用统一 16px 档", basic.style.icon_size, BTN_ICON_SIZE)
 check("BTN_ICON_SIZE 来自令牌", BTN_ICON_SIZE, ICON_SIZE["md"])
-check("状态过渡 120ms", basic.style.animation_duration, DURATION["fast"])
+check("状态过渡 150ms（motion.state）", basic.style.animation_duration, DURATION["fast"])
 check("鼠标指针明确为可点击", basic.style.mouse_cursor, ft.MouseCursor.CLICK)
 
 custom = Button(

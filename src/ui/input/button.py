@@ -4,8 +4,8 @@
 不传 ``variant`` 时保留原有推断：DEFAULT 是文字按钮，``plain=True`` 是描边，
 其余有色按钮是实心。``size`` 一次配齐高度、字号、图标与内边距。
 
-默认无投影；悬停、聚焦与按下使用统一的 120ms 状态过渡，圆角按钮在按下时
-轻微收圆，反馈跟手但不改变布局尺寸。
+默认无投影；悬停、聚焦与按下使用统一的 150ms ease-out 状态过渡（motion.state），
+圆角按钮在按下时轻微收圆，反馈跟手但不改变布局尺寸。
 
 用法::
 
@@ -25,9 +25,9 @@ import flet as ft
 from ui.core import fonts
 from ui.core.constants import ButtonShape, ButtonSize, ButtonVariant, StyleType
 from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
+from ui.core.motion import duration_of
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -160,7 +160,7 @@ class Button(ft.Button):
         if self.style.alignment is None:
             self.style.alignment = ft.Alignment.CENTER
         if self.style.animation_duration is None:
-            self.style.animation_duration = DURATION["fast"]
+            self.style.animation_duration = duration_of("state")
         # 按钮文字的字形：字号 / 字重之外，**字体族必须一起写**。
         # flet 下发 TextStyle 是整体替换而不是合并 —— 一个只写了 size / weight
         # 的样式会把主题里的 fontFamily 一起清掉，按钮文字于是静默退回平台
@@ -565,8 +565,8 @@ SPEC = Spec(
         (
             "状态",
             (
-                "默认无投影；悬停叠 8% 前景色，聚焦与按下叠 12%，状态层以 120ms"
-                "过渡。圆角按钮按下时从 6px 轻收到 4px，只动形状、不占布局空间。"
+                "默认无投影；悬停叠 8% 前景色，聚焦与按下叠 12%，状态层以 150ms ease-out"
+                "（motion.state）过渡。圆角按钮按下时从 6px 轻收到 4px，只动形状、不占布局空间。"
                 "禁用态用 on-surface 的 12% / 38% 两档透明度。"
             ),
         ),

@@ -48,8 +48,8 @@ import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.motion import animate
 from ui.core.tokens import (
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -365,7 +365,7 @@ def _task_header(
         border_radius=RADIUS["md"],
         bgcolor=state_layer("hover") if hovered else None,
         ink=interactive,
-        animate=ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT),
+        animate=animate("state"),
         on_click=(lambda _e: on_click()) if on_click is not None else None,
         on_hover=on_hover,
         content=ft.Row(

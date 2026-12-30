@@ -36,9 +36,9 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.motion import animate
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -532,7 +532,7 @@ def Composer(
         border=border,
         border_radius=radius,
         shadow=shadow,
-        animate=ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT),
+        animate=animate("state"),
         padding=ft.Padding.only(
             left=SPACE["3"],
             right=SPACE["3"],

@@ -51,10 +51,10 @@ from ui.core.constants import ButtonSize, ButtonVariant, StyleType
 from ui.core.doc import Example, Spec, caption, info, run, tip, warn
 from ui.core.float_layer import BARRIER_COLOR
 from ui.core.i18n import use_t
+from ui.core.motion import animate
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     CONTROL_HEIGHT,
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -710,9 +710,7 @@ class Tour:
             content=ft.Container(
                 width=DOT_ACTIVE if active else DOT_SIZE,
                 height=DOT_SIZE,
-                animate_size=ft.Animation(
-                    DURATION["fast"], ft.AnimationCurve.EASE_OUT
-                ),
+                animate_size=animate("state"),
                 border_radius=ft.BorderRadius.all(RADIUS["full"]),
                 bgcolor=accent
                 if active
@@ -829,9 +827,7 @@ class _TourLayer:
         self.card = ft.Container(
             width=TOOLTIP_WIDTH,
             opacity=0.0,
-            animate_opacity=ft.Animation(
-                DURATION["fast"], ft.AnimationCurve.EASE_OUT
-            ),
+            animate_opacity=animate("enter"),
             # 没有点击处理器的 Container 不参与命中测试：permeable 时点在
             # 卡片空白处会漏到背后的页面控件上。挂一个空处理器让卡片吸收
             # 点击，按钮自身仍优先赢得手势。

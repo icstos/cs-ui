@@ -65,8 +65,8 @@ from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import use_t
+from ui.core.motion import animate
 from ui.core.tokens import (
-    DURATION,
     FONT_SIZE,
     ICON_SIZE,
     RADIUS,
@@ -126,8 +126,6 @@ MENU_SEP_HEIGHT = 8  # 右键菜单分隔线占位
 MENU_MARGIN = 8  # 菜单距视口边缘的最小距离
 MENU_HEIGHT = 2 * MENU_PAD + 5 * MENU_ITEM_HEIGHT + MENU_SEP_HEIGHT
 
-ANIM_POSITION = ft.Animation(DURATION["normal"], ft.AnimationCurve.EASE_OUT)
-ANIM_COLOR = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
 TOP_ROUND = ft.BorderRadius(
     top_left=RADIUS["lg"],
     top_right=RADIUS["lg"],
@@ -1081,7 +1079,7 @@ class AdvancedTabs:
                     width=1,
                     height=divider_h,
                     bgcolor=ft.Colors.OUTLINE_VARIANT,
-                    animate_position=ANIM_POSITION,
+                    animate_position=animate("move"),
                 )
             )
         widths = {item.key: self._width_of(item) for item in self._items}
@@ -1093,7 +1091,7 @@ class AdvancedTabs:
                     top=0,
                     width=width,
                     height=self.tab_height,
-                    animate_position=ANIM_POSITION,
+                    animate_position=animate("move"),
                     content=self._drag_zone(item, width, tr),
                 )
             )
@@ -1312,7 +1310,7 @@ class AdvancedTabs:
             border=face_border,
             border_radius=TOP_ROUND,
             padding=padding,
-            animate=ANIM_COLOR,
+            animate=animate("state"),
             tooltip=item.tooltip or (item.title if item.pinned else None),
             on_hover=lambda e, k=key: self._hover_event(_tab_token(k), e),
             content=content,

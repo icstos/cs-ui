@@ -177,7 +177,7 @@ check(
     bool(file_btn.style.text_style.font_family_fallback),
     True,
 )
-check("动画时长统一（120ms）", file_btn.style.animation_duration, 120)
+check("动画时长统一（motion.state 150ms）", file_btn.style.animation_duration, 150)
 check(
     "悬停 / 按下都有状态层",
     {state.name for state in file_btn.style.overlay_color},

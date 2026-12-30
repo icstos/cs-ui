@@ -21,6 +21,7 @@ import flet as ft
 from docs import icon_catalog, kit
 from docs.icon_catalog import IconEntry
 from ui import Button, Grid, format_number, use_t
+from ui.core.motion import animate
 from ui.core.tokens import RADIUS
 
 #: 首屏与「再显示」的批量。96 在 1360 窗口里约 12 行，刚好一屏多一点。
@@ -158,7 +159,7 @@ def _tile(
             if hovered
             else kit.BORDER,
         ),
-        animate=ft.Animation(120, ft.AnimationCurve.EASE_OUT),
+        animate=animate("state"),
         on_hover=on_hover,
         on_click=on_click,
         ink=True,

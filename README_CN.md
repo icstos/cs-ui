@@ -105,7 +105,7 @@ if __name__ == "__main__":
 
 | 子包 | 装什么 |
 |---|---|
-| `ui.core` | 底座：`tokens`（设计令牌）、`palette`（配色引擎）、`typography`（排印律）、`theme`、`i18n`、`format`、`responsive`、`doc`（文档套件） |
+| `ui.core` | 底座：`tokens`（设计令牌）、`motion`（动效令牌与编排）、`palette`（配色引擎）、`typography`（排印律）、`theme`、`i18n`、`format`、`responsive`、`doc`（文档套件） |
 | `ui.chart` | `BarChart` / `LineChart` / `AreaChart` / `ScatterChart`，共用一套数据解析与派生配色 |
 | `ui.display` | `Text` 系列（`Header_1..6` / `Quote` / `Link` / `Markdown`）、`Calendar`、`Carousel`、`Heatmap`、`Descriptions`、`Tree`、`ListTile`、`Image`、`LogContainer` |
 | `ui.feedback` | `AlertDialog`、`Message`（主动操作的回执）、`Notification`（系统级通报）、`Loading`、`ProgressBar` |
@@ -190,6 +190,29 @@ hairline()                  # 1px 分隔线
 | 展示与状态 | Calendar 格高 40 / 圆点 28；MetricCard 图标块 32；StatusBar 28；Step 圆点 28 / 24 | CalendarPanel 格高 32、面板高 307；Empty 默认 120（带动作 160） |
 
 三条落地约定：同排控件默认一律 32 高且 6px 圆角；按钮等固定高度控件的纵向 padding 归零，交给 `Alignment.CENTER` 居中；尺寸改动的可执行契约在 `scripts/_sizing_logic.py`，随 `python scripts/check_all.py --stage logic` 一起跑。
+
+**动效令牌与编排**（`ui.core.motion`，对标 Material Design 3 Motion 与 Vercel Geist hover 150ms ease-out；完整规范见 [`docs/motion-guidelines.md`](docs/motion-guidelines.md)）：
+
+```python
+from ui.core.motion import animate, animate_style, duration_of, curve_of, set_reduced_motion
+
+ft.Container(animate=animate("state"))                    # 150ms ease-out：悬停 / 选中 / 开关 / 图标旋转
+ft.Container(animate_opacity=animate("enter"))            # 200ms ease-out：浮层 / 提示 / 卡片进场
+ft.Container(animation_style=animate_style("expand"))     # 200ms ease-out：折叠面板展开 / 收起
+await column.scroll_to(duration=duration_of("move"), curve=curve_of("move"))
+set_reduced_motion(True)                                  # 无障碍：所有动效时长归零
+```
+
+| 角色 | 时长 | 缓动 | 用在哪 |
+|---|---|---|---|
+| `state` | `fast` 150ms | `ease_out` | 悬停 / 按下 / 焦点 / 选中 / 开关拨动 / 图标旋转（同属可逆微反馈） |
+| `enter` | `normal` 200ms | `ease_out` | 浮层 / 提示 / 通知 / 卡片进场（opacity 与 offset 共用同一 Animation） |
+| `exit` | `fast` 150ms | `ease_in` | 浮层 / 提示 / 通知退场，比进场快一档、加速离开 |
+| `expand` | `normal` 200ms | `ease_out` | 折叠面板展开 / 收起、尺寸变化（`AnimationStyle`） |
+| `move` | `normal` 200ms | `emphasized` | 标签定位 / 指示条滑动 / 程序化滚动 |
+| `slide` | `slow` 320ms | `standard` | 轮播整页切换等大面积移动 |
+
+时长刻度只有四档（`DURATION`：`0 / 150 / 200 / 320`），缓动只有五条（`EASING`：`emphasized / ease_out / ease_in / standard / linear`）；组件不再写裸 `ft.Animation(...)`，`motion_table()` 与 `scripts/_motion_logic.py` 让开发者与 AI Agent 可查可复算。
 
 **排印令牌**（`ui.core.typography`）：
 
@@ -474,7 +497,7 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 
 | 产物 | 内容 |
 |---|---|
-| `data/api.json` | 96 个组件、57 个数据类、262 个函数、7 个枚举、53 个令牌常量，外加组件继承到的 49 个外部类成员表 |
+| `data/api.json` | 96 个组件、61 个数据类、288 个函数、7 个枚举、58 个令牌常量，外加组件继承到的 49 个外部类成员表 |
 | `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 112 个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 

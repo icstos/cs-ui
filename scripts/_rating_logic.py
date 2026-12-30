@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
-from ui.core.tokens import DURATION
+from ui.core.motion import animate
 from ui.input.rating import (
     CELL,
     HOVER_SCALE,
@@ -133,8 +133,8 @@ check_true(
     all(star.width == CELL and star.height == CELL for star in enlarged.controls),
 )
 check_true(
-    "缩放动画使用 fast 时长",
-    all(zoom.animate_scale == DURATION["fast"] for zoom in enlarged._zooms),
+    "缩放动画走 motion.state（150ms ease-out）",
+    all(zoom.animate_scale == animate("state") for zoom in enlarged._zooms),
 )
 check("初始所有星都不放大", [zoom.scale for zoom in enlarged._zooms], [1.0] * 5)
 

@@ -44,9 +44,9 @@ from typing import Any
 import flet as ft
 
 from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.motion import duration_of
 from ui.core.styles import menu_surface
 from ui.core.tokens import (
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     ICON_SIZE,
@@ -214,7 +214,7 @@ def _bar_button_style() -> ft.ButtonStyle:
         overlay_color=state_layer("pressed"),
         padding=ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["1"]),
         shape=ft.RoundedRectangleBorder(radius=RADIUS["sm"]),
-        animation_duration=DURATION["fast"],
+        animation_duration=duration_of("state"),
         text_style=ft.TextStyle(size=FONT_SIZE["small"], weight=FONT_WEIGHT["medium"]),
     )
 
@@ -225,7 +225,7 @@ def _item_style() -> ft.ButtonStyle:
         padding=ft.Padding.symmetric(horizontal=SPACE["3"], vertical=SPACE["1"]),
         overlay_color=state_layer("hover"),
         shape=ft.RoundedRectangleBorder(radius=RADIUS["sm"]),
-        animation_duration=DURATION["fast"],
+        animation_duration=duration_of("state"),
     )
 
 

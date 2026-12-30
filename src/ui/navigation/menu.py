@@ -64,8 +64,8 @@ from ui.core.doc import Example, Spec, run
 from ui.core.events import truthy
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.i18n import t, use_t
+from ui.core.motion import animate
 from ui.core.tokens import (
-    DURATION,
     FONT_SIZE,
     FONT_WEIGHT,
     RADIUS,
@@ -153,8 +153,8 @@ BG_HOVER = state_layer("hover")
 FG_DISABLED = disabled_layer()
 DISABLED_BG = disabled_layer("container")
 FG_MUTED = ft.Colors.ON_SURFACE_VARIANT  # 展开箭头 / 分组标题
-#: 行状态的过渡：悬停底色硬切会"啪"地跳一下，120ms 让它是"漫过来"的
-ROW_ANIM = ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT)
+#: 行状态的过渡走 motion.state（150ms ease-out）：悬停底色硬切会"啪"地跳一下
+#: —— Geist 同款节奏让它"漫过来"。
 
 # 热路径的值对象（行内边距 / 徽标底 / 分隔线）：同一菜单里几十行共用一份，
 # 不必每行新建一个 Padding / Border / 色串。
@@ -839,7 +839,7 @@ class Menu:
                 else DISABLED_BG
                 if lit
                 else None,
-                animate=ROW_ANIM,
+                animate=animate("state"),
                 content=ft.Icon(
                     item.icon or ft.Icons.CIRCLE_OUTLINED,
                     size=ROW_ICON[size],
@@ -888,9 +888,7 @@ class Menu:
                     # 靠这枚箭头把"发生了什么"交代清楚。
                     clip_behavior=ft.ClipBehavior.NONE,
                     rotate=math.pi if expanded else 0,
-                    animate_rotation=ft.Animation(
-                        DURATION["fast"], ft.AnimationCurve.EASE_OUT
-                    ),
+                    animate_rotation=animate("state"),
                     content=ft.Icon(
                         ft.Icons.EXPAND_MORE,
                         size=CHEVRON,
@@ -920,7 +918,7 @@ class Menu:
             else DISABLED_BG
             if selected
             else (BG_HOVER if hovered and not item.disabled else None),
-            animate=ROW_ANIM,
+            animate=animate("state"),
             tooltip=hint,
             data=item.key,
             # 只给**选中那一行**挂滚动锚点：菜单比可视区高时，外层可以用
@@ -1319,7 +1317,7 @@ SPEC = Spec(
             "选中项 12% 主色底 + 主色字；它的祖先只转主色、不铺底 —— "
             "一层标「你在哪」，另一层标「你从哪来」。",
         ),
-        ("展开箭头", "16px 的箭头转 180°，120ms 缓出；旋转是属性动画，能吃补间。"),
+        ("展开箭头", "16px 的箭头转 180°，150ms ease-out（motion.state）；旋转是属性动画，能吃补间。"),
         ("圆点 / 徽标", "圆点标「有新内容」，徽标是计数。两个前导符号不会同时出现。"),
         ("折叠行", "底部一枚左对齐的折叠按钮，与行同高，上方一条发丝线。"),
         ("分组标题", "更小更淡的一行字，只做视觉切分，不参与展开与选中逻辑。"),

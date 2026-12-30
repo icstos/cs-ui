@@ -118,7 +118,7 @@ panel (it takes layout height and pushes content down); `float_panel=False` turn
 
 | Package | Contents |
 |---|---|
-| `ui.core` | Base: `tokens`, `palette` (color engine), `typography`, `theme`, `i18n`, `format`, `responsive`, `doc` (documentation kit) |
+| `ui.core` | Base: `tokens`, `motion` (motion tokens & choreography), `palette` (color engine), `typography`, `theme`, `i18n`, `format`, `responsive`, `doc` (documentation kit) |
 | `ui.chart` | `BarChart` / `LineChart` / `AreaChart` / `ScatterChart` sharing one data parser and derived palette |
 | `ui.display` | `Text` family (`Header_1..6` / `Quote` / `Link` / `Markdown`), `Calendar`, `Carousel`, `Heatmap`, `Descriptions`, `Tree`, `ListTile`, `Image`, `LogContainer` |
 | `ui.feedback` | `AlertDialog`, `Message` (receipt for an explicit action), `Notification` (system-level), `Loading`, `ProgressBar` |
@@ -206,6 +206,29 @@ hairline()                  # 1px divider
 | Display and status | Calendar cell 40 / dot 28; MetricCard chip 32; StatusBar 28; Step dot 28 / 24 | CalendarPanel cell 32, panel height 307; Empty 120 default (160 with action) |
 
 Three rules: controls in one row share the 32px height and 6px radius; fixed-height controls such as Button zero out vertical padding and let `Alignment.CENTER` center the content; the executable contract lives in `scripts/_sizing_logic.py` and runs with `python scripts/check_all.py --stage logic`.
+
+**Motion tokens & choreography** (`ui.core.motion`, benchmarked against Material Design 3 Motion and Vercel Geist's 150ms ease-out hover; full rules: [`docs/motion-guidelines.md`](docs/motion-guidelines.md)):
+
+```python
+from ui.core.motion import animate, animate_style, duration_of, curve_of, set_reduced_motion
+
+ft.Container(animate=animate("state"))                    # 150ms ease-out: hover / selected / switch / icon rotate
+ft.Container(animate_opacity=animate("enter"))            # 200ms ease-out: overlay / toast / card enter
+ft.Container(animation_style=animate_style("expand"))     # 200ms ease-out: expander / size change
+await column.scroll_to(duration=duration_of("move"), curve=curve_of("move"))
+set_reduced_motion(True)                                  # accessibility: every duration collapses to 0
+```
+
+| Role | Duration | Easing | Use for |
+|---|---|---|---|
+| `state` | `fast` 150ms | `ease_out` | Hover / press / focus / selected / switch thumb / icon rotation — reversible micro-feedback |
+| `enter` | `normal` 200ms | `ease_out` | Overlays, toasts, notifications and cards entering (opacity + offset share one Animation) |
+| `exit` | `fast` 150ms | `ease_in` | Overlays / toasts leaving — one step faster than enter, accelerating away |
+| `expand` | `normal` 200ms | `ease_out` | Expander open / close, size changes (`AnimationStyle`) |
+| `move` | `normal` 200ms | `emphasized` | Tab positioning, indicator slides, programmatic scrolling |
+| `slide` | `slow` 320ms | `standard` | Full-page carousel slides and other large-area movement |
+
+There are only four duration steps (`DURATION`: `0 / 150 / 200 / 320`) and five easing tokens (`EASING`: `emphasized / ease_out / ease_in / standard / linear`); components no longer build raw `ft.Animation(...)` instances. `motion_table()` and `scripts/_motion_logic.py` keep it inspectable and machine-verifiable for developers and AI agents.
 
 **Typography tokens** (`ui.core.typography`):
 
@@ -505,7 +528,7 @@ Three JSON files ship with the package; the server never imports `ui`:
 
 | Artifact | Contents |
 |---|---|
-| `data/api.json` | 96 components, 57 data classes, 262 functions, 7 enums, 53 token constants, plus member tables for 49 inherited external classes |
+| `data/api.json` | 96 components, 61 data classes, 288 functions, 7 enums, 58 token constants, plus member tables for 49 inherited external classes |
 | `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 112 components |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 

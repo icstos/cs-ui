@@ -39,16 +39,9 @@ import flet as ft
 
 from ui.core.config import logger
 from ui.core.float_layer import overlay_usable
-from ui.core.tokens import DURATION
+from ui.core.motion import FRAME_MS, animate, duration_of
 
 __all__ = ["OverlayCard", "OverlayHost", "host_for", "peek_host"]
-
-#: 进场时长。200ms 是"看得见但不拖沓"的档位（与 tokens.DURATION["normal"] 同源）
-ENTER_MS = DURATION["normal"]
-#: 退场比进场快一档：用户已经决定不要它了，别让他等
-EXIT_MS = DURATION["fast"] + 20
-#: 挂上去到开始补间之间要让出一帧，否则 flet 会把两次赋值合并成一次
-FIRST_FRAME_MS = 16
 
 
 @dataclass(frozen=True)
@@ -208,12 +201,15 @@ class OverlayHost:
             on_close=on_close,
             remaining=duration,
         )
+        # 进场：opacity 与 offset 共用同一个 Animation（motion.enter：200ms ease-out），
+        # 两个属性同一条曲线，淡入与位移不会错位。
+        enter_anim = animate("enter")
         card.wrapper = ft.Container(
             content=control,
             opacity=0,
             offset=ft.Offset(*self.slot.enter),
-            animate_opacity=ft.Animation(ENTER_MS, ft.AnimationCurve.EASE_OUT),
-            animate_offset=ft.Animation(ENTER_MS, ft.AnimationCurve.EASE_OUT),
+            animate_opacity=enter_anim,
+            animate_offset=enter_anim,
             # 悬停冻结计时：容器本身不透明也无所谓，MouseRegion 覆盖整张卡片
             on_hover=lambda e: self._on_hover(card, e),
         )
@@ -222,7 +218,8 @@ class OverlayHost:
         self._sync()
         self._mount()
         self._update()
-        self._later(FIRST_FRAME_MS, lambda: self._reveal(card))
+        # 让出一帧再写终值，否则 flet 会把两次赋值合并成一次，补间不触发
+        self._later(FRAME_MS, lambda: self._reveal(card))
         return card
 
     def close(self, card: OverlayCard, *, animated: bool = True) -> None:
@@ -234,13 +231,17 @@ class OverlayHost:
         if not animated or card.wrapper is None:
             self._drop(card)
             return
+        # 退场走高一级的 motion.exit（150ms ease-in）：比进场快一档、加速离开。
+        # 等到补间走完再多让出一帧余量，确保 Flutter 画完最后一帧才移除节点。
         wrapper = card.wrapper
-        wrapper.animate_opacity = ft.Animation(EXIT_MS, ft.AnimationCurve.EASE_IN)
-        wrapper.animate_offset = ft.Animation(EXIT_MS, ft.AnimationCurve.EASE_IN)
+        exit_anim = animate("exit")
+        exit_ms = duration_of("exit")
+        wrapper.animate_opacity = exit_anim
+        wrapper.animate_offset = exit_anim
         wrapper.opacity = 0
         wrapper.offset = ft.Offset(*self.slot.exit)
         self._update()
-        self._later(EXIT_MS + 10, lambda: self._drop(card))
+        self._later(exit_ms + FRAME_MS, lambda: self._drop(card))
 
     def clear(self, *, animated: bool = False) -> None:
         """清空整个栈（``close_all`` 用）。默认不播退场——一次关十条不该排队。"""

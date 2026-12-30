@@ -95,7 +95,7 @@ check("正文是 14（框架默认，也是 TextTheme.bodyMedium 的取值）",
       tk.FONT_SIZE["body"], 14)
 check("FONT_WEIGHT 四档齐", len(tk.FONT_WEIGHT), 4)
 check("DURATION 递增", [tk.DURATION[k] for k in ("instant", "fast", "normal", "slow")],
-      [0, 120, 200, 320])
+      [0, 150, 200, 320])
 check("PRIMARY_SEEDS 都是 6 位 hex",
       all(len(v) == 7 and v.startswith("#") for v in tk.PRIMARY_SEEDS.values()), True)
 check("PRIMARY_SEEDS 键都是色相名（不是 blue500）",

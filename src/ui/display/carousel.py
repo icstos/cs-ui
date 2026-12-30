@@ -60,6 +60,7 @@ from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block
 from ui.core.events import truthy
 from ui.core.i18n import t, use_t
+from ui.core.motion import animate
 from ui.core.theme import use_theme
 from ui.input.button import Button
 from ui.core.tokens import (
@@ -177,7 +178,7 @@ class Carousel:
         pause_on_hover: 指针停在轮播上时暂停自动播放（默认开）。长文案最怕
             "刚想读就被翻走"。
         loop: 到最后一张后是否绕回第一张。
-        duration: 切换动画时长（毫秒）。
+        duration: 切换动画时长（毫秒）；默认走 motion.slide 档（320ms standard）。
         border_radius: 圆角；``0`` 即为直角。
         on_change: 切页回调，入参 ``(旧索引, 新索引)``。
         on_click: 点击内容区回调，入参当前索引。内容里自己的按钮不受影响。
@@ -200,7 +201,7 @@ class Carousel:
     autoplay_speed: int = 4000
     pause_on_hover: bool = True
     loop: bool = False
-    duration: int = 420
+    duration: int = DURATION["slow"]
     border_radius: float = RADIUS["lg"]
     on_change: Callable[[int, int], None] | None = None
     on_click: Callable[[int], None] | None = None
@@ -441,12 +442,13 @@ class Carousel:
 
     def _slide(self, page: int) -> ft.Control:
         """一页。``offset`` 的单位是"自身的倍数"，宽即一格，所以直接写格数。"""
+        # 整页切换走 motion.slide（320ms standard）；瞬切/减弱动效时长为 0
         duration = 0 if self._snap else self.duration
         return ft.Container(
             width=self._width,
             height=self.height,
             offset=ft.Offset(float(page - self._index), 0),
-            animate_offset=ft.Animation(duration, ft.AnimationCurve.EASE_IN_OUT),
+            animate_offset=animate("slide", duration=duration),
             # 点击挂在**每一页**上，不挂在舞台：箭头与圆点是舞台的兄弟节点，
             # 挂在舞台会被 Flet 的点击冒泡带出来（点箭头同时也算点了内容）。
             on_click=self._tap if self.on_click is not None else None,
@@ -500,7 +502,7 @@ class Carousel:
             # 看不见的挡板，会把内容区右边缘的点击全吃掉
             top=(self.height - ARROW) / 2,
             opacity=0.0 if not shown else (0.38 if at_edge else 1.0),
-            animate_opacity=ft.Animation(DURATION["fast"], ft.AnimationCurve.EASE_OUT),
+            animate_opacity=animate("state"),
             tooltip=t("ui.carousel.prev") if direction < 0 else t("ui.carousel.next"),
             on_hover=None
             if (not shown or at_edge)
