@@ -251,6 +251,17 @@ check("保留行装饰", _r0.decoration is not None, True)
 check("保留 on_tap", callable(_r0.on_tap), True)
 
 print()
+print("=== 斑马纹与普通行共用同一套状态键（翻页不灰屏） ===")
+from ui.layout.table import _ROW_COLOR, _ROW_COLOR_STRIPE
+
+check("普通行显式带 DEFAULT", ft.ControlState.DEFAULT in _ROW_COLOR, True)
+check(
+    "斑马行与普通行状态键一致",
+    set(_ROW_COLOR),
+    set(_ROW_COLOR_STRIPE),
+)
+
+print()
 print("=== PaginationState 能吃下 TableState 的派生值 ===")
 from ui.navigation.pagination import PaginationState
 

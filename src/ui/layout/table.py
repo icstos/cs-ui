@@ -59,7 +59,13 @@ TABLE_BORDER = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
 _MUTED = ft.Colors.ON_SURFACE_VARIANT
 
 #: 行状态色（悬停 / 斑马纹）是纯值映射：每一行共用同一份，不必逐行新建 dict。
-_ROW_COLOR: dict[ft.ControlState, ft.ColorValue] = {ft.ControlState.HOVERED: ROW_HOVER}
+#: 普通行也必须显式写 DEFAULT（透明），不能只挂 HOVERED —— 翻页时同一行会
+#: 在普通 / 斑马两种色表之间切换，Flet 更新 ``DataRow.color`` 时若状态键集合
+#: 发生变化，客户端会整块渲染成灰框。两张色表键集一致、只换颜色值才稳定。
+_ROW_COLOR: dict[ft.ControlState, ft.ColorValue] = {
+    ft.ControlState.DEFAULT: ft.Colors.TRANSPARENT,
+    ft.ControlState.HOVERED: ROW_HOVER,
+}
 _ROW_COLOR_STRIPE: dict[ft.ControlState, ft.ColorValue] = {
     ft.ControlState.DEFAULT: ROW_STRIPE,
     ft.ControlState.HOVERED: ROW_HOVER,
@@ -392,12 +398,19 @@ def Table(
     # 外面包一层 Container 是必要的 —— DataTable 若直接挂在滚动 Row 下，
     # `expand` 会被当成 Expanded 塞进无界宽度，布局直接失败。
     # 滚动模式由 DataTable 自己管纵横滚动，不能再套一层横向滚动 Row（宽度会无界）。
+    #
+    # 横向滚动 Row 单独包一层 SelectionArea：外层文档页统一用 SelectionArea
+    # 接管拖选时，滚动 Row 与分页器里的 SelectBox（内部是 Dropdown）处在同一个
+    # 选区里，会让表格之后的文本选区起点回落到表格开头 —— 单独隔开后，表内
+    # 文字仍可选中，表外后续文本也只选自己。
     table_content = (
         ft.Container(content=data_table_ctl)
         if table_state.scroll
-        else ft.Row(
-            scroll=ft.ScrollMode.AUTO,
-            controls=[ft.Container(content=data_table_ctl)],
+        else ft.SelectionArea(
+            content=ft.Row(
+                scroll=ft.ScrollMode.AUTO,
+                controls=[ft.Container(content=data_table_ctl)],
+            )
         )
     )
     table_card = ft.Card(
@@ -421,7 +434,10 @@ def Table(
     )
     return ft.Card(
         content=ft.Container(
-            content=ft.Column([table_card, pagination], spacing=SPACE["3"], scroll=ft.ScrollMode.AUTO),
+            # 这里不能再套 scrollable Column：分页器里的 SelectBox 在嵌套滚动容器
+            # 中会触发 Flet/Flutter 的选区命中问题，导致外层 SelectionArea 中
+            # 表格之后的所有文本都无法拖选。高度超出时交给页面 / 外层容器滚动。
+            content=ft.Column([table_card, pagination], spacing=SPACE["3"]),
             padding=ft.Padding.symmetric(horizontal=SPACE["4"], vertical=SPACE["3"]),
             bgcolor=ft.Colors.SURFACE,
         ),

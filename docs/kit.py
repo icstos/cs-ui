@@ -145,6 +145,18 @@ def body(text: str, *, size: float = 14) -> ft.Control:
     return ft.Text(text, size=size, style=ft.TextStyle(height=1.75))
 
 
+def selectable(content: ft.Control) -> ft.Control:
+    """把一整块文档内容包成可连续选中的区域。
+
+    Flet 控件默认不可选中。逐个 ``Text`` 开 ``selectable`` 只会得到一个个
+    孤岛 —— 跨标题、段落、列表拖选会断掉，复制编号与上下文都不顺。用
+    ``SelectionArea`` 在子树级接管选择：拖过整篇正文可以一次选走、Ctrl+C
+    复制，右键菜单与 ``Ctrl+A`` 也交给平台原生处理。代码块与输入框自带
+    选择实现，仍按各自原本的方式工作。
+    """
+    return ft.SelectionArea(content=content)
+
+
 def bullets(items: Sequence[str], *, tone: Tone = "primary") -> ft.Control:
     dot = tone_color(tone)
     return ft.Column(
@@ -667,6 +679,7 @@ __all__ = [
     "icon_tile",
     "kbd",
     "lead",
+    "selectable",
     "surface",
     "tint",
     "tone_color",

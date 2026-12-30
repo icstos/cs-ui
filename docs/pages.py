@@ -50,15 +50,17 @@ def _frame(
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         controls=[
             kit.bounded(
-                ft.Column(
-                    spacing=26,
-                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                    controls=[
-                        page_header(meta, badges=badges, trail=trail, desc=desc),
-                        *body,
-                        step_nav(meta),
-                        site_footer(),
-                    ],
+                kit.selectable(
+                    ft.Column(
+                        spacing=26,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                        controls=[
+                            page_header(meta, badges=badges, trail=trail, desc=desc),
+                            *body,
+                            step_nav(meta),
+                            site_footer(),
+                        ],
+                    )
                 ),
                 cap="content",
                 padding=ft.Padding.only(left=hpad, right=hpad, top=26, bottom=34),

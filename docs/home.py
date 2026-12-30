@@ -661,10 +661,11 @@ def _tile(*, slug: str, preview: ft.Control, route: str) -> ft.Control:
 
 @ft.component
 def _tile_buttons() -> ft.Control:
+    # 不用 wrap：Wrap 的居中会把末尾的 spacing 也算进宽度，整排会偏左半个间距。
     return ft.Row(
         spacing=7,
-        wrap=True,
         alignment=ft.MainAxisAlignment.CENTER,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             Button("Primary", is_primary=True),
             Button("Plain", plain=True),
@@ -677,6 +678,7 @@ def _tile_buttons() -> ft.Control:
 def _tile_inputs() -> ft.Control:
     return ft.Row(
         spacing=10,
+        alignment=ft.MainAxisAlignment.CENTER,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             # 卡片窄，label 交给卡名，输入框自己占 150 就够。
@@ -686,16 +688,36 @@ def _tile_inputs() -> ft.Control:
     )
 
 
+def _content_row(content: ft.Control) -> ft.Control:
+    """把会横向撑满的 Row 型控件（Checkbox / Rating）收成内容宽。
+
+    Flet 的 Row 默认吃满可用宽度，直接放进 Column 会令 Column 也被撑到整卡宽、
+    内部再从左边开始排。套一层 ``tight=True`` 的 Row 先量出内容宽，外层 Column
+    的 ``horizontal_alignment=CENTER`` 才有东西可居中。
+    """
+    return ft.Row(tight=True, controls=[content])
+
+
 @ft.component
 def _tile_choices() -> ft.Control:
     tr = use_t()
     return ft.Column(
         spacing=6,
+        alignment=ft.MainAxisAlignment.CENTER,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            kit.use_stable(
-                lambda: Checkbox(label=tr("demo.field.notify"), value=True)
-            ).ui(),
-            kit.use_stable(lambda: Rating(value=4)).ui(),
+            _content_row(
+                kit.use_stable(
+                    lambda: Checkbox(
+                        label=tr("demo.field.notify"),
+                        # 预览卡里没有表单列要对齐：关掉 150 的固定标签列，
+                        # 让"文字 + 勾选框"按自身宽度真正居中。
+                        label_width=None,
+                        value=True,
+                    )
+                ).ui()
+            ),
+            _content_row(kit.use_stable(lambda: Rating(value=4)).ui()),
         ],
     )
 
@@ -708,9 +730,12 @@ def _tile_chips() -> ft.Control:
 
 @ft.component
 def _tile_progress() -> ft.Control:
+    # Column 默认撑满交叉轴高度（这里是 104 的预览区），不显式居中就会顶在上沿。
     return ft.Column(
         spacing=10,
         width=190,
+        alignment=ft.MainAxisAlignment.CENTER,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             ProgressBar(progress=0.68, height=8, border_radius=4),
             ProgressBar(
@@ -728,6 +753,7 @@ def _tile_pagination() -> ft.Control:
     tr = use_t()
     return ft.Row(
         spacing=8,
+        alignment=ft.MainAxisAlignment.CENTER,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             ft.Container(
@@ -1071,27 +1097,29 @@ def home_page() -> ft.Control:
     return ft.Container(
         expand=True,
         bgcolor=kit.PAGE_BG,
-        content=ft.Column(
-            expand=True,
-            scroll=ft.ScrollMode.AUTO,
-            spacing=0,
-            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            controls=[
-                _hero(),
-                _stats(),
-                ft.Container(height=56),
-                _features(),
-                ft.Container(height=64),
-                _showcase(),
-                ft.Container(height=64),
-                _code_section(),
-                ft.Container(height=64),
-                _playground(),
-                ft.Container(height=56),
-                _cta(),
-                ft.Container(height=40),
-                _footer_slot(),
-            ],
+        content=kit.selectable(
+            ft.Column(
+                expand=True,
+                scroll=ft.ScrollMode.AUTO,
+                spacing=0,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                controls=[
+                    _hero(),
+                    _stats(),
+                    ft.Container(height=56),
+                    _features(),
+                    ft.Container(height=64),
+                    _showcase(),
+                    ft.Container(height=64),
+                    _code_section(),
+                    ft.Container(height=64),
+                    _playground(),
+                    ft.Container(height=56),
+                    _cta(),
+                    ft.Container(height=40),
+                    _footer_slot(),
+                ],
+            )
         ),
     )
 
