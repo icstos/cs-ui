@@ -44,6 +44,7 @@ from math import ceil
 import flet as ft
 
 from ui.core.events import truthy
+from ui.core.i18n import use_t
 from ui.core.motion import animate
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
@@ -171,6 +172,7 @@ class Rating:
         score = self._shown()
         hovered = self._hovered
         interactive = self._interactive
+        tr = use_t()  # 订阅语言：分数提示跟着切
         stars: list[ft.Control] = []
         for index in range(self.elements):
             fill = _fill(score, index)
@@ -193,7 +195,11 @@ class Rating:
                     alignment=ft.Alignment.CENTER,
                     border_radius=CELL // 2,
                     data=index,
-                    tooltip=f"{index + 1} 分" if not self.readonly else None,
+                    tooltip=(
+                        tr.n("ui.rating.score", index + 1)
+                        if not self.readonly
+                        else None
+                    ),
                     # 可交互才挂处理器：只读 / 禁用一个都不挂，避免无谓事件。
                     on_hover=None if not interactive else self._handle_hover,
                     on_tap_down=None if not interactive else self._handle_tap,

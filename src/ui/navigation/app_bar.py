@@ -21,6 +21,7 @@ from dataclasses import field
 
 import flet as ft
 
+from ui.core.i18n import t
 from ui.core.spec import Example, Spec, run
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, hairline
 
@@ -115,7 +116,7 @@ class AppBar(ft.Container):
             border_radius=RADIUS["sm"],
             alignment=ft.Alignment.CENTER,
             ink=self.on_back is not None,
-            tooltip="返回",
+            tooltip=t("ui.common.back"),
             on_click=(lambda _e: self.on_back()) if self.on_back else None,
             content=ft.Icon(
                 ft.Icons.ARROW_BACK, size=18, color=ft.Colors.ON_SURFACE_VARIANT

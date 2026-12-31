@@ -22,7 +22,7 @@ import flet as ft
 
 from ui.core.constants import LayoutType
 from ui.core.responsive import use_compact
-from ui.core.i18n import t
+from ui.core.i18n import t, use_t
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import RADIUS, SPACE, disabled_layer
 from ui.core.typography import text_style
@@ -158,6 +158,7 @@ class CheckboxGroup(Label):
 
     @ft.component
     def ui(self) -> ft.Control:
+        use_t()  # 订阅语言：全选行的文案跟着切
         picked = [option for option in self.options if option in self.value]
         total_options = len(self.options)
         all_selected = total_options > 0 and len(picked) == total_options

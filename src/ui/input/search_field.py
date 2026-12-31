@@ -31,6 +31,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from ui.core.i18n import use_t
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, RADIUS, SPACE, focus_ring
 
@@ -61,7 +62,7 @@ def SearchField(
     on_submit: Callable[[], None] | None = None,
     on_focus: Callable[[ft.ControlEvent], None] | None = None,
     on_blur: Callable[[ft.ControlEvent], None] | None = None,
-    placeholder: str = "搜索",
+    placeholder: str = "",
     icon: str | None = ft.Icons.SEARCH,
     height: int = CONTROL_HEIGHT["md"],
     radius: float = RADIUS["md"],
@@ -84,7 +85,7 @@ def SearchField(
         on_change: 文本变化，收到纯字符串，不用自己拆事件。
         on_submit: 回车提交，无参数。
         on_focus / on_blur: 焦点进出；除了驱动聚焦态，也原样转给外部回调。
-        placeholder: 占位文案。
+        placeholder: 占位文案；留空用当前语言默认。
         icon: 左侧图标；``None`` 表示不要（替换框放放大镜会误导成「再搜一次」）。
         height: 外壳高度。同一面板里的搜索框与替换框给同一个值才对得齐。
         palette: 六色配色；``None`` 走 M3 角色色。
@@ -97,6 +98,7 @@ def SearchField(
         disabled: 禁用：只读、不聚焦、不触发回调；配色由调用方用 ``palette`` 降灰。
     """
     focused, set_focused = ft.use_state(False)
+    tr = use_t()  # 订阅语言：默认占位文案跟着切
     p = palette or SearchFieldPalette()
 
     def _focus(e: ft.ControlEvent | None = None) -> None:
@@ -113,7 +115,7 @@ def SearchField(
 
     field = ft.TextField(
         value=value,
-        hint_text=placeholder,
+        hint_text=placeholder or tr("ui.common.search"),
         hint_style=ft.TextStyle(size=text_size, color=p.hint, font_family=font_family),
         dense=True,
         border=ft.NoInputBorder(),
@@ -250,7 +252,7 @@ SPEC = Spec(
         Api("on_change", "Callable[[str], None] | None", "None", "文本变化，收到纯字符串"),
         Api("on_submit", "Callable[[], None] | None", "None", "回车提交"),
         Api("on_focus / on_blur", "Callable | None", "None", "焦点进出，原样转给外部"),
-        Api("placeholder", "str", "'搜索'", "占位文案"),
+        Api("placeholder", "str", "''", "占位文案；留空用当前语言默认"),
         Api("icon", "str | None", "ft.Icons.SEARCH", "左侧图标；None 不显示"),
         Api("height", "int", "32", "外壳高度；紧凑工具栏可显式降到 28 或 24"),
         Api("radius", "float", "RADIUS['md']", "圆角"),

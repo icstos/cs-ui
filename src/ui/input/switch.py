@@ -24,6 +24,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.focus import focus_indicator, use_focus_visible
+from ui.core.i18n import use_t
 from ui.core.motion import animate
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
@@ -143,6 +144,7 @@ class Switch(Label):
     def ui(self) -> ft.Control:
         """渲染开关：40×24 紧凑轨道 + 32px 命中区 + 标签（+ 说明 / 图标）。"""
         focused, on_gain, on_lose = use_focus_visible()
+        tr = use_t()  # 订阅语言：无标签时的无障碍名称与 tooltip 跟着切
 
         def _on_change(e: ft.ControlEvent | None = None) -> None:
             if self.disabled:
@@ -212,12 +214,12 @@ class Switch(Label):
         )
         v_ui = ft.Semantics(
             content=hit,
-            label=self.label or "开关",
+            label=self.label or tr("ui.common.switch"),
             identifier="switch.control",
             toggled=bool(self.value),
             focusable=not self.disabled,
             container=True,
-            tooltip=self.label or "开关",
+            tooltip=self.label or tr("ui.common.switch"),
             on_tap=None if self.disabled else _on_change,
             on_did_gain_accessibility_focus=on_gain,
             on_did_lose_accessibility_focus=on_lose,

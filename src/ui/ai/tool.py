@@ -38,6 +38,7 @@ import flet as ft
 
 from ui.core.events import truthy
 from ui.core.fonts import monospace_family, monospace_font_fallback
+from ui.core.i18n import Translator, use_t
 from ui.core.motion import animate
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import use_theme_colors
@@ -58,11 +59,12 @@ _LINE = ft.Colors.OUTLINE_VARIANT
 
 #: 调用状态。未知值按 ``done`` 处理 —— 状态错一次的代价远小于整张卡消失。
 _STATUSES = frozenset({"pending", "running", "done", "error"})
-_STATUS_LABEL = {
-    "pending": "等待执行",
-    "running": "执行中",
-    "done": "已完成",
-    "error": "失败",
+#: 状态 → 语言包键。文案在渲染期查表，切语言即时生效。
+_STATUS_KEYS: dict[str, str] = {
+    "pending": "ui.ai.tool.status.pending",
+    "running": "ui.ai.tool.status.running",
+    "done": "ui.ai.tool.status.done",
+    "error": "ui.ai.tool.status.error",
 }
 
 #: 状态标记的槽宽：与 Tasks 一致，工具名与正文对得上。
@@ -245,18 +247,31 @@ def _section(label: str, control: ft.Control) -> ft.Column:
     )
 
 
-def _body(call: ToolCall, colors: ThemeModeColors) -> ft.Container:
+def _body(
+    call: ToolCall, colors: ThemeModeColors, tr: Translator
+) -> ft.Container:
     sections: list[ft.Control] = []
     if _has_input(call):
-        sections.append(_section("参数", _input_view(call.input, colors)))
+        sections.append(
+            _section(tr("ui.ai.tool.input"), _input_view(call.input, colors))
+        )
     if call.output is not None:
-        sections.append(_section("结果", _block(_block_text(call.output), colors)))
+        sections.append(
+            _section(
+                tr("ui.ai.tool.output"), _block(_block_text(call.output), colors)
+            )
+        )
     if call.error:
-        sections.append(_section("错误", _block(call.error, colors, tone="danger")))
+        sections.append(
+            _section(
+                tr("ui.ai.tool.error"),
+                _block(call.error, colors, tone="danger"),
+            )
+        )
     if call.call_id:
         sections.append(
             _mono(
-                f"调用 ID · {call.call_id}",
+                tr("ui.ai.tool.call_id", id=call.call_id),
                 size=FONT_SIZE["caption"],
                 color=_MUTED,
             )
@@ -280,11 +295,12 @@ def _header(
     interactive: bool,
     hovered: bool,
     colors: ThemeModeColors,
+    tr: Translator,
     on_click: Callable[[], None] | None,
     on_hover: Callable[[ft.Event[ft.Container]], None] | None,
 ) -> ft.Container:
     status = _status(call)
-    meta = call.summary or _STATUS_LABEL[status]
+    meta = call.summary or tr(_STATUS_KEYS[status])
 
     controls: list[ft.Control] = [
         ft.Container(
@@ -362,6 +378,7 @@ def Tool(
     """
     override, set_override = ft.use_state(None)
     hovered, set_hovered = ft.use_state(False)
+    tr = use_t()  # 订阅语言：状态摘要、分区标题与调用 ID 前缀跟着切
     colors = use_theme_colors()  # 订阅主题：语义红 / 错误淡底按当前 theme_mode 取色
 
     if open is not None:
@@ -393,12 +410,13 @@ def Tool(
             interactive=interactive,
             hovered=hovered,
             colors=colors,
+            tr=tr,
             on_click=_toggle if interactive else None,
             on_hover=_hover if interactive else None,
         )
     ]
     if open_now and has_body:
-        blocks.append(_body(call, colors))
+        blocks.append(_body(call, colors, tr))
 
     return ft.Container(
         width=width,

@@ -235,7 +235,7 @@ class Notification:
         label = (
             self.title
             if isinstance(self.title, str) and self.title
-            else (self.content if isinstance(self.content, str) else "通知")
+            else (self.content if isinstance(self.content, str) else t("ui.common.notification"))
         )
         card = ft.Container(
             width=self.width,

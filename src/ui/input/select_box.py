@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.i18n import t
+from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
@@ -155,6 +155,7 @@ class SelectBox(Label):
     @ft.component
     def ui(self) -> ft.Control:
         """渲染下拉框：可选标签 + 一行输入区 + 可展开的候选列表。"""
+        use_t()  # 订阅语言：默认占位文案跟着切
 
         def _on_select(e: ft.ControlEvent) -> None:
             self._on_change(e)

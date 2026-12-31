@@ -33,6 +33,7 @@ from collections.abc import Callable, Sequence
 import flet as ft
 
 from ui.core.constants import StyleType
+from ui.core.i18n import use_t
 from ui.core.motion import animate, curve_of, duration_of
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.input.button import Button
@@ -76,7 +77,9 @@ def _content(
 
 
 def _jump_button(
-    visible: bool, on_click: Callable[[ft.Event[ft.Container]], None]
+    visible: bool,
+    label: str,
+    on_click: Callable[[ft.Event[ft.Container]], None],
 ) -> ft.Container:
     """「回到最新」胶囊：离底时淡入并可点，贴底时透明且不吃点击。"""
     return ft.Container(
@@ -102,7 +105,7 @@ def _jump_button(
                     color=_MUTED,
                 ),
                 ft.Text(
-                    "回到最新",
+                    label,
                     size=FONT_SIZE["small"],
                     weight=FONT_WEIGHT["medium"],
                     color=ft.Colors.ON_SURFACE,
@@ -135,6 +138,7 @@ def ChatContainer(
     """
     at_bottom, set_at_bottom = ft.use_state(True)
     scroll_ref = ft.use_ref(None)
+    tr = use_t()  # 订阅语言：「回到最新」的胶囊文案跟着切
 
     def _measure(event: ft.OnScrollEvent) -> None:
         # 只认 END：滚轮一格、拖拽松手、惯性停下的那一帧才有稳定位置。
@@ -193,7 +197,11 @@ def ChatContainer(
                 right=0,
                 bottom=SPACE["4"],
                 alignment=ft.Alignment.CENTER,
-                content=_jump_button(not at_bottom, _to_latest),
+                content=_jump_button(
+                    not at_bottom,
+                    tr("ui.ai.chat.jump_latest"),
+                    _to_latest,
+                ),
             )
         )
 

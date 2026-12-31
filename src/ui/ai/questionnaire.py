@@ -52,6 +52,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.events import truthy
+from ui.core.i18n import use_t
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
     FONT_SIZE,
@@ -397,10 +398,10 @@ def Questionnaire(
     default_step: int = 0,
     default_answers: Mapping[str, QuestionAnswer] | None = None,
     advance_delay: float = 0.18,
-    previous_label: str = "上一步",
-    next_label: str = "下一步",
-    complete_label: str = "完成",
-    other_label: str = "其他",
+    previous_label: str = "",
+    next_label: str = "",
+    complete_label: str = "",
+    other_label: str = "",
     width: float | None = None,
 ) -> ft.Control:
     """AI 提问卡：一题一步、逐步回答、完成时一次性提交。
@@ -420,8 +421,8 @@ def Questionnaire(
         default_step: 非受控初始题号。
         default_answers: 非受控初始答案。
         advance_delay: 单选点选后自动切题的延迟（秒）。
-        previous_label / next_label / complete_label: 页脚按钮文案。
-        other_label: 自由文本行的行首文案。
+        previous_label / next_label / complete_label: 页脚按钮文案；留空用当前语言默认。
+        other_label: 自由文本行的行首文案；留空用当前语言默认。
         width: 卡片宽度；``None`` 跟随父容器。
     """
     total = len(questions)
@@ -432,6 +433,12 @@ def Questionnaire(
     hovered, set_hovered = ft.use_state("")
     focused, set_focused = ft.use_state("")
     pending = ft.use_ref(None)
+    tr = use_t()  # 订阅语言：页脚按钮、步骤胶囊与空态占位跟着切
+
+    previous_text = previous_label or tr("ui.ai.questionnaire.previous")
+    next_text = next_label or tr("ui.ai.questionnaire.next")
+    complete_text = complete_label or tr("ui.ai.questionnaire.complete")
+    other_text = other_label or tr("ui.ai.questionnaire.other")
 
     if total == 0:
         return ft.Container(
@@ -440,7 +447,11 @@ def Questionnaire(
             border=ft.Border.all(1, _LINE),
             border_radius=RADIUS["xl"],
             padding=ft.Padding.all(SPACE["3"]),
-            content=ft.Text("暂无问题", size=FONT_SIZE["small"], color=_MUTED),
+            content=ft.Text(
+                tr("ui.ai.questionnaire.empty"),
+                size=FONT_SIZE["small"],
+                color=_MUTED,
+            ),
         )
 
     if on_answers_change is not None:
@@ -581,7 +592,7 @@ def Questionnaire(
                 answer.other,
                 focused=focused == question.id,
                 hovered=hovered == key,
-                label=other_label,
+                label=other_text,
                 on_change=lambda _e, item=question: _edit_other(
                     item, _e.control.value or ""
                 ),
@@ -614,7 +625,7 @@ def Questionnaire(
                 border_radius=RADIUS["full"],
                 alignment=ft.Alignment.CENTER,
                 ink=True,
-                tooltip="关闭问卷",
+                tooltip=tr("ui.ai.questionnaire.close"),
                 on_click=lambda _e: on_dismiss(),
                 content=ft.Icon(
                     ft.Icons.CLOSE_ROUNDED, size=ICON_SIZE["sm"], color=_MUTED
@@ -639,7 +650,8 @@ def Questionnaire(
                         else (lambda _e, target=index: _go(target))
                     ),
                     content=ft.Text(
-                        item.step_label or f"第 {index + 1} 步",
+                        item.step_label
+                        or tr("ui.ai.questionnaire.step", n=index + 1),
                         size=FONT_SIZE["caption"],
                         weight=(
                             FONT_WEIGHT["semibold"]
@@ -656,14 +668,14 @@ def Questionnaire(
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             _text_action(
-                previous_label,
+                previous_text,
                 enabled=current > 0,
                 on_click=lambda _e: _go(current - 1),
             ),
             ft.Container(expand=True),
             *pills,
             _primary_action(
-                complete_label if current >= total - 1 else next_label,
+                complete_text if current >= total - 1 else next_text,
                 done=current >= total - 1,
                 on_click=_next,
             ),
@@ -1069,10 +1081,10 @@ SPEC = Spec(
         Api("default_step", "int", "0", "非受控初始题号"),
         Api("default_answers", "Mapping[str, QuestionAnswer] | None", "None", "非受控初始答案"),
         Api("advance_delay", "float", "0.18", "单选点选后自动切题的延迟（秒）"),
-        Api("previous_label", "str", "'上一步'", "上一步按钮文案"),
-        Api("next_label", "str", "'下一步'", "下一步按钮文案"),
-        Api("complete_label", "str", "'完成'", "最后一题的提交按钮文案"),
-        Api("other_label", "str", "'其他'", "自由文本行的行首文案"),
+        Api("previous_label", "str", "''", "上一步按钮文案；留空用当前语言默认"),
+        Api("next_label", "str", "''", "下一步按钮文案；留空用当前语言默认"),
+        Api("complete_label", "str", "''", "最后一题的提交按钮文案；留空用当前语言默认"),
+        Api("other_label", "str", "''", "自由文本行的行首文案；留空用当前语言默认"),
         Api("width", "float | None", "None", "卡片宽度；None 跟随父容器"),
     ],
     notes=[

@@ -29,7 +29,7 @@ import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
 from ui.core.events import truthy
-from ui.core.i18n import t
+from ui.core.i18n import t, use_t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.styles import outline_input, outline_input_padding_y
@@ -381,6 +381,7 @@ class Input(Label):
         ``NumberInput`` 的 ``prefix`` / ``suffix`` 字符串参数。
         """
         compact = use_compact()
+        use_t()  # 订阅语言：文件 / 目录按钮的 tooltip 跟着切
         if self.data_type == "int" or self.data_type == "float":
             return self._number_ui()
 

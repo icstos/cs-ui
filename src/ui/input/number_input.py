@@ -43,7 +43,7 @@ import flet as ft
 
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.events import truthy
-from ui.core.i18n import t
+from ui.core.i18n import t, use_t
 from ui.core.icons import STEP_DOWN, STEP_UP
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
@@ -363,6 +363,7 @@ class NumberInput(Label):
     def ui(self) -> ft.Control:
         """构建数字输入框（含标签排版；compact 档自动纵排并铺满）。"""
         compact = use_compact()
+        use_t()  # 订阅语言：步进按钮的 tooltip 跟着切
         vertical, fill = adaptive_field(self.is_vertical, self.width, compact=compact)
         return self._with_label(
             self._box(fill=fill), vertical=vertical, fill=fill

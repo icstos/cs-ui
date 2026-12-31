@@ -32,9 +32,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from enum import Enum
 
 import flet as ft
 
+from ui.core.i18n import use_t
 from ui.core.motion import animate
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
@@ -55,6 +57,15 @@ __all__ = ["Composer", "ComposerAttachment", "ComposerOption"]
 
 _MUTED = ft.Colors.ON_SURFACE_VARIANT
 _HAIRLINE = ft.Colors.OUTLINE_VARIANT
+
+
+class _AutoHint(Enum):
+    """``hint`` 未传时的占位：渲染期按当前语言取默认快捷键提示。
+
+    ``None`` / ``""`` 仍表示「隐藏提示」，所以不能拿 ``None`` 当"未传"。
+    """
+
+    DEFAULT = "default"
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,6 +242,7 @@ def _select_chip(
 def _attachment_chip(
     attachment: ComposerAttachment,
     on_remove: Callable[[str], None] | None,
+    remove_tooltip: str,
 ) -> ft.Container:
     controls: list[ft.Control] = [
         ft.Icon(attachment.icon, size=ICON_SIZE["sm"], color=_MUTED),
@@ -253,7 +265,7 @@ def _attachment_chip(
                 border_radius=RADIUS["full"],
                 alignment=ft.Alignment.CENTER,
                 ink=True,
-                tooltip="移除附件",
+                tooltip=remove_tooltip,
                 on_click=lambda _e: on_remove(attachment.id),
                 content=ft.Icon(
                     ft.Icons.CLOSE_ROUNDED, size=ICON_SIZE["sm"], color=_MUTED
@@ -286,7 +298,7 @@ def Composer(
     *,
     on_change: Callable[[str], None] | None = None,
     on_submit: Callable[[str], None] | None = None,
-    placeholder: str = "给 AI 发消息…",
+    placeholder: str | None = None,
     attachments: Sequence[ComposerAttachment] = (),
     on_remove_attachment: Callable[[str], None] | None = None,
     on_attach: Callable[[], None] | None = None,
@@ -301,7 +313,7 @@ def Composer(
     on_voice: Callable[[], None] | None = None,
     leading: Sequence[ft.Control] = (),
     trailing: Sequence[ft.Control] = (),
-    hint: str | None = "Enter 发送 · Shift+Enter 换行",
+    hint: str | None | _AutoHint = _AutoHint.DEFAULT,
     min_lines: int = 1,
     max_lines: int = 8,
     disabled: bool = False,
@@ -319,6 +331,7 @@ def Composer(
         value: 当前草稿（受控）。
         on_change: 文本变化，收到纯字符串。
         on_submit: 发送，收到去首尾空白的文本；附件请从 ``attachments`` 读。
+        placeholder: 输入区占位文案；``None`` / 空串时用当前语言的默认文案。
         attachments: 卡片顶部附件 chip；为空时不占位。
         on_remove_attachment: 点附件上的叉，收到附件 ``id``。
         on_attach: 有值才显示左下角的添加附件按钮。
@@ -331,7 +344,7 @@ def Composer(
         sending: 生成中：发送键变成停止键（有 ``on_stop``）或转圈。
         on_voice: 有值才显示语音按钮。
         leading / trailing: 工具栏自定义控件，分别排在模型胶囊之后、发送键之前。
-        hint: 卡片下方的快捷键提示；``None`` 或空串即隐藏。
+        hint: 卡片下方的快捷键提示；不传时按当前语言显示，传 ``None`` 或空串隐藏。
         min_lines / max_lines: 输入区行数；超过 ``max_lines`` 内部滚动。
         disabled: 整卡只读，发送键禁用。
         field_ref: 输入框引用，供快捷键把光标送进来。
@@ -341,6 +354,12 @@ def Composer(
     focused, set_focused = ft.use_state(False)
     inner_model, set_inner_model = ft.use_state(model)
     inner_mode, set_inner_mode = ft.use_state(mode)
+    tr = use_t()  # 订阅语言：默认占位、提示与工具按钮的 tooltip 跟着切
+    hint_text = (
+        tr("ui.ai.composer.hint")
+        if isinstance(hint, _AutoHint)
+        else hint
+    )
 
     text = value if on_change is not None else draft
     model_value = model if on_model_change is not None else inner_model
@@ -390,7 +409,7 @@ def Composer(
 
     field = ft.TextField(
         value=text,
-        hint_text=placeholder,
+        hint_text=placeholder or tr("ui.ai.composer.placeholder"),
         hint_style=ft.TextStyle(
             size=FONT_SIZE["body"], color=_MUTED, height=1.45
         ),
@@ -420,7 +439,7 @@ def Composer(
         leading_controls.append(
             _icon_action(
                 ft.Icons.ADD_ROUNDED,
-                "添加附件",
+                tr("ui.ai.composer.add_attachment"),
                 on_click=on_attach,
                 color=disabled_layer("label") if disabled else _MUTED,
                 disabled=disabled,
@@ -433,7 +452,7 @@ def Composer(
                 options=models,
                 value=model_value,
                 on_pick=_pick_model,
-                tooltip="切换模型",
+                tooltip=tr("ui.ai.composer.switch_model"),
                 tinted=True,
                 disabled=disabled,
             )
@@ -445,7 +464,7 @@ def Composer(
                 options=modes,
                 value=mode_value,
                 on_pick=_pick_mode,
-                tooltip="切换模式",
+                tooltip=tr("ui.ai.composer.switch_mode"),
                 tinted=False,
                 disabled=disabled,
             )
@@ -456,7 +475,7 @@ def Composer(
         if on_stop is not None:
             send_button: ft.Control = _icon_action(
                 ft.Icons.STOP_ROUNDED,
-                "停止生成",
+                tr("ui.ai.composer.stop"),
                 on_click=on_stop,
                 color=ft.Colors.ON_SURFACE,
                 bgcolor=state_layer("pressed"),
@@ -479,7 +498,7 @@ def Composer(
     else:
         send_button = _icon_action(
             ft.Icons.ARROW_UPWARD_ROUNDED,
-            "发送",
+            tr("ui.ai.composer.send"),
             on_click=_submit,
             color=accent_on("primary") if can_send else disabled_layer("label"),
             bgcolor=ft.Colors.PRIMARY if can_send else disabled_layer("container"),
@@ -493,7 +512,7 @@ def Composer(
         trailing_controls.append(
             _icon_action(
                 ft.Icons.MIC_NONE_ROUNDED,
-                "语音输入",
+                tr("ui.ai.composer.voice"),
                 on_click=on_voice,
                 color=disabled_layer("label") if disabled else _MUTED,
                 disabled=disabled,
@@ -519,7 +538,11 @@ def Composer(
                 run_spacing=SPACE["1"],
                 wrap=True,
                 controls=[
-                    _attachment_chip(item, on_remove_attachment)
+                    _attachment_chip(
+                        item,
+                        on_remove_attachment,
+                        tr("ui.ai.composer.remove_attachment"),
+                    )
                     for item in attachments
                 ],
             )
@@ -547,11 +570,11 @@ def Composer(
     )
 
     outer: list[ft.Control] = [card]
-    if hint:
+    if hint_text:
         outer.append(
             ft.Container(
                 padding=ft.Padding.only(left=SPACE["2"], top=SPACE["1"]),
-                content=ft.Text(hint, size=FONT_SIZE["caption"], color=_MUTED),
+                content=ft.Text(hint_text, size=FONT_SIZE["caption"], color=_MUTED),
             )
         )
 
@@ -749,7 +772,7 @@ SPEC = Spec(
         Api("value", "str", "''", "受控草稿"),
         Api("on_change", "Callable[[str], None] | None", "None", "文本变化；传了即受控"),
         Api("on_submit", "Callable[[str], None] | None", "None", "发送，收到去首尾空白的文本"),
-        Api("placeholder", "str", "'给 AI 发消息…'", "占位文案"),
+        Api("placeholder", "str | None", "None", "占位文案；留空用当前语言默认"),
         Api("attachments", "Sequence[ComposerAttachment]", "()", "卡片顶部附件 chip"),
         Api("on_remove_attachment", "Callable[[str], None] | None", "None", "移除附件，收到 id"),
         Api("on_attach", "Callable[[], None] | None", "None", "有值才显示添加附件按钮"),
@@ -761,7 +784,7 @@ SPEC = Spec(
         Api("on_stop", "Callable[[], None] | None", "None", "停止生成"),
         Api("on_voice", "Callable[[], None] | None", "None", "有值才显示语音按钮"),
         Api("leading / trailing", "Sequence[Control]", "()", "工具栏自定义控件"),
-        Api("hint", "str | None", "Enter 发送…", "卡片下方提示；None 隐藏"),
+        Api("hint", "str | None", "当前语言默认", "卡片下方提示；None / '' 隐藏"),
         Api("min_lines / max_lines", "int", "1 / 8", "输入区行数"),
         Api("disabled", "bool", "False", "整卡只读"),
         Api("autofocus", "bool", "False", "挂载后聚焦输入框"),

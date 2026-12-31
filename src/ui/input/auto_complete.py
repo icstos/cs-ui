@@ -33,6 +33,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from ui.core.i18n import use_t
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
     CONTROL_HEIGHT,
@@ -271,7 +272,7 @@ def AutoComplete(
     on_change: Callable[[str], None] | None = None,
     on_select: Callable[[AutoCompleteOption], None] | None = None,
     label: str | None = None,
-    placeholder: str = "输入关键字以筛选…",
+    placeholder: str = "",
     helper_text: str | None = None,
     error_text: str | None = None,
     leading_icon: ft.IconData | None = None,
@@ -290,7 +291,7 @@ def AutoComplete(
         value: 初始文本；调用方随后更新它会同步进输入框。
         on_change: 输入文本变化，收到纯字符串。
         on_select: 选中候选项，收到 :class:`AutoCompleteOption`。
-        label / placeholder: 标签与占位文案。
+        label / placeholder: 标签与占位文案；占位留空用当前语言默认。
         helper_text / error_text: 底部说明；给了 ``error_text`` 就按错误态描边。
         leading_icon: 左侧图标；``None`` 表示不占那一列。
         clearable: 非空时是否给清空按钮。
@@ -302,6 +303,7 @@ def AutoComplete(
     """
     query, set_query = ft.use_state(value)
     hovered, set_hovered = ft.use_state(False)
+    tr = use_t()  # 订阅语言：占位文案与清空按钮提示跟着切
     p = palette or AutoCompletePalette()
 
     ft.use_effect(lambda: set_query(value), dependencies=(value,))
@@ -363,7 +365,7 @@ def AutoComplete(
         bottom=0,
         alignment=ft.Alignment.CENTER_LEFT,
         content=ft.Text(
-            placeholder,
+            placeholder or tr("ui.autocomplete.placeholder"),
             style=text_style(
                 "body",
                 color=disabled_fg if disabled else p.hint,
@@ -420,7 +422,7 @@ def AutoComplete(
                 padding=ft.Padding.all(0),
                 alignment=ft.Alignment.CENTER,
             ),
-            tooltip="清空" if query else None,
+            tooltip=tr("ui.common.clear") if query else None,
             opacity=1 if query else 0,
             disabled=disabled or not query,
             on_click=_clear if clearable else None,
@@ -618,7 +620,7 @@ SPEC = Spec(
         Api("value", "str", "''", "初始文本；外部更新会同步进输入框"),
         Api("on_change", "Callable[[str], None] | None", "None", "文本变化，收到纯字符串"),
         Api("on_select", "Callable[[AutoCompleteOption], None] | None", "None", "选中候选项"),
-        Api("label / placeholder", "str | None / str", "None / '输入关键字以筛选…'", "标签与占位文案"),
+        Api("label / placeholder", "str | None / str", "None / ''", "标签与占位文案；占位留空用当前语言默认"),
         Api("helper_text / error_text", "str | None", "None", "底部说明；错误文案会改描边"),
         Api("leading_icon", "ft.IconData | None", "None", "左侧图标"),
         Api("clearable", "bool", "True", "非空时是否显示清空按钮"),

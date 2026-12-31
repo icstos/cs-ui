@@ -47,6 +47,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.events import truthy
+from ui.core.i18n import Translator, use_t
 from ui.core.motion import animate
 from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import use_theme_colors
@@ -378,7 +379,9 @@ def _task_header(
     )
 
 
-def _overall(title: str, tasks: Sequence[TaskItem]) -> list[ft.Control]:
+def _overall(
+    title: str, tasks: Sequence[TaskItem], tr: Translator
+) -> list[ft.Control]:
     done = sum(1 for task in tasks if _task_status(task) == "done")
     total = len(tasks)
     head = ft.Container(
@@ -395,7 +398,11 @@ def _overall(title: str, tasks: Sequence[TaskItem]) -> list[ft.Control]:
                     color=ft.Colors.ON_SURFACE,
                 ),
                 ft.Container(expand=True),
-                ft.Text(f"{done}/{total} 完成", size=FONT_SIZE["caption"], color=_MUTED),
+                ft.Text(
+                    tr("ui.ai.tasks.progress", done=done, total=total),
+                    size=FONT_SIZE["caption"],
+                    color=_MUTED,
+                ),
             ],
         ),
     )
@@ -427,7 +434,7 @@ def Tasks(
     on_toggle: Callable[[str, bool], None] | None = None,
     auto_expand_running: bool = True,
     auto_expand_errors: bool = True,
-    empty: str = "暂无任务",
+    empty: str = "",
     width: float | None = None,
 ) -> ft.Control:
     """AI 执行日志：任务逐条展开步骤，运行中自动展开、完成后自动收起。
@@ -442,16 +449,17 @@ def Tasks(
         on_toggle: 点击任务头，收到 ``(id, 是否展开)``。
         auto_expand_running: 运行中的任务默认展开。
         auto_expand_errors: 失败的任务默认展开，把 ``detail`` 亮出来。
-        empty: 列表为空时的占位文案。
+        empty: 列表为空时的占位文案；留空用当前语言的默认文案。
         width: 卡片宽度；``None`` 跟随父容器。
     """
     overrides, set_overrides = ft.use_state(lambda: {})
     hovered, set_hovered = ft.use_state("")
+    tr = use_t()  # 订阅语言：完成计数与空态占位跟着切
     colors = use_theme_colors()  # 订阅主题：语义红等按当前 theme_mode 取色
 
     blocks: list[ft.Control] = []
     if title:
-        blocks.extend(_overall(title, tasks))
+        blocks.extend(_overall(title, tasks, tr))
 
     if not tasks:
         blocks.append(
@@ -459,7 +467,11 @@ def Tasks(
                 padding=ft.Padding.only(
                     left=SPACE["2"], right=SPACE["2"], top=SPACE["1"], bottom=SPACE["3"]
                 ),
-                content=ft.Text(empty, size=FONT_SIZE["small"], color=_MUTED),
+                content=ft.Text(
+                    empty or tr("ui.ai.tasks.empty"),
+                    size=FONT_SIZE["small"],
+                    color=_MUTED,
+                ),
             )
         )
 
@@ -820,7 +832,7 @@ SPEC = Spec(
         Api("on_toggle", "Callable[[str, bool], None] | None", "None", "点击任务头，收到 id 与是否展开"),
         Api("auto_expand_running", "bool", "True", "运行中的任务默认展开"),
         Api("auto_expand_errors", "bool", "True", "失败的任务默认展开"),
-        Api("empty", "str", "'暂无任务'", "空列表占位文案"),
+        Api("empty", "str", "''", "空列表占位文案；留空用当前语言默认"),
         Api("width", "float | None", "None", "卡片宽度；None 跟随父容器"),
     ],
     notes=[
