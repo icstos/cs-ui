@@ -31,7 +31,7 @@ import flet as ft
 
 from ui.core import catalog
 from ui_mcp import aliases, guidelines, paths
-from ui_mcp.build import WATCHED_GLOBS, staleness
+from ui_mcp.build import WATCHED_GLOBS, build, staleness
 from ui_mcp.docs import DocsIndex
 from ui_mcp.examples import ExamplesIndex
 from ui_mcp.store import api_store, render_listing, render_text
@@ -61,6 +61,11 @@ def check_true(label: str, cond: bool) -> None:
 
 # ---------------------------------------------------------------- 索引产物
 print("=== 索引产物存在 ===")
+# api.json / docs.json 被 .gitignore 忽略（生成物不进版本库）：新克隆的工作区
+# 直接跑测试时先按服务器同款规则补建一次，不让「没手动 build」变成红灯。
+if "error" in api_store.meta or staleness()["ok"] is False:
+    build()
+    api_store.reset()
 for path in (paths.api_json(), paths.examples_json(), paths.docs_json()):
     check_true(f"{path.name} 已生成", path.exists())
 
@@ -310,7 +315,7 @@ check_true(
 check_true("历史版本条款已并入 1.2.3（不单列 1.1.x / 1.2.0 / 1.2.1 / 1.2.2）", not ({"flet-1.1.3", "flet-1.1.4", "flet-1.2.0", "flet-1.2.1", "flet-1.2.2"} & topics))
 check_true("1.2.3 条款存在", "flet-1.2.3" in topics)
 guide_123 = guidelines.get("flet-1.2.3")["body"]
-check_true("1.2.3 条款对齐正式版基线", "1.2.3 正式版" in guide_123 and "flet>=1.2.3" in guide_123 and "flet-charts>=1.2.3" in guide_123)
+check_true("1.2.3 条款对齐正式版基线", "1.2.3 正式版" in guide_123 and "flet[all]>=1.2.3" in guide_123 and "flet-charts>=1.2.3" in guide_123)
 check_true("1.2.3 条款讲 Web FileStorage 并发替换修复", "FileStorage" in guide_123 and "NotReadableError" in guide_123 and "NotFoundError" in guide_123)
 check_true("1.2.3 条款讲 Safari 保存修复", "Safari" in guide_123 and "TypeError" in guide_123)
 check_true("1.2.3 条款讲嵌入键盘焦点规则", "FletApp" in guide_123 and "on_keyboard_event" in guide_123 and "焦点" in guide_123)

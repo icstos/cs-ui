@@ -607,9 +607,13 @@ of guess.
 The index is **built by runtime introspection** (`@ft.control` flattens the constructor,
 `@ft.observable` generates a proxy class — static scanning cannot see the real signature),
 enriched with `ui.core.catalog` (Chinese names, SPEC tags, official examples and doc routes).
-Three JSON files ship with the package; the server never imports `ui`:
+Three JSON files carry the index; **all three are generated artifacts rebuilt by `build()` and
+ignored by `.gitignore`** so they are not committed (smaller repo). `ui_mcp.server` checks
+`api_store.meta` and `staleness()` at module load: if any index file is missing or stale it runs
+`build()` automatically and prints one line to stderr; if the rebuild fails the server still starts
+and falls back to a readable error message. Query time never imports `ui` (only the rebuild does):
 
-| Artifact | Contents |
+| Artifact (generated, ignored) | Contents |
 |---|---|
 | `data/api.json` | 96 components, 61 data classes, 288 functions, 7 enums, 58 token constants, plus member tables for 49 inherited external classes |
 | `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 112 components |

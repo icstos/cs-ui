@@ -564,10 +564,14 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 模型对 cs-ui 的记忆必然是过期的、而且是编造的，与其让它猜，不如让它**查**。
 
 索引是**运行时内省**出来的（`@ft.control` 把构造器拍平、`@ft.observable` 造代理类，静态扫描
-看不到真实签名），并由 `ui.core.catalog` 补齐中文名、SPEC 标签、官方示例与官网路由；随包分发
-三份 JSON，服务期不 import `ui`：
+看不到真实签名），并由 `ui.core.catalog` 补齐中文名、SPEC 标签、官方示例与官网路由；
+`data/api.json` / `data/examples.json` / `data/docs.json` 三份索引**全部由 `build()` 生成，
+并被 `.gitignore` 忽略**（不进版本库，减小仓库体积）。`ui_mcp.server` 在模块加载时检查
+`api_store.meta` 与 `staleness()`：任意一份缺失或索引过期就自动 `build()` 一次并在 stderr
+打一行；重建失败不阻止服务启动，而是回退为可读错误提示。查询期不 import `ui`（只有重建
+索引时才会）：
 
-| 产物 | 内容 |
+| 产物（生成物，已忽略） | 内容 |
 |---|---|
 | `data/api.json` | 96 个组件、61 个数据类、288 个函数、7 个枚举、58 个令牌常量，外加组件继承到的 49 个外部类成员表 |
 | `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 112 个组件的真实调用片段 |

@@ -1,6 +1,8 @@
 """构建索引：``ui-mcp build`` 的实现。
 
-产物三份（都落在 ``src/ui_mcp/data/``）：
+产物三份（都落在 ``src/ui_mcp/data/``，全部由 :func:`build` 生成、被
+``.gitignore`` 忽略，不进版本库——减小仓库体积；服务启动时若缺失 / 过期会
+自动调用 :func:`build` 补建）：
 
 - ``api.json``      组件 / 数据类 / 函数 / 枚举 / 令牌常量 + 外部祖先类的成员表
 - ``examples.json`` demo 拆页 + 每个组件的真实用法片段
@@ -15,7 +17,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ui_mcp import aliases, docs, examples, introspect, paths, specs
+from ui_mcp import aliases, docs, examples, introspect, paths
 
 #: 索引的输入：任一文件比 ``api.json`` 新，索引就算过期。
 #: ``examples/**`` 必须整目录盯住，新增或删除示例都要让索引失效。
@@ -51,6 +53,10 @@ def build(
         )
 
     api = introspect.scan()
+    # ``specs`` 依赖 ``ui.core.catalog`` → 会把 ``ui`` / ``flet`` 拉进来；
+    # 只在真正构建时导入，保证服务启动只做 staleness 检查时不加载 ui。
+    from ui_mcp import specs
+
     known = {
         entry["name"]
         for bucket in ("components", "types", "functions", "enums")
@@ -149,8 +155,13 @@ def staleness(root: Path | None = None) -> dict[str, Any]:
     """
     project = root or paths.project_root()
     api_path = paths.api_json()
-    if not api_path.exists():
-        return {"ok": False, "reason": "data/api.json 还没生成，先跑 `ui-mcp build`"}
+    generated = (api_path, paths.examples_json(), paths.docs_json())
+    missing = [path.name for path in generated if not path.exists()]
+    if missing:
+        return {
+            "ok": False,
+            "reason": f"索引文件还没生成（{', '.join(missing)}），先跑 `ui-mcp build`",
+        }
     if project is None:
         return {"ok": True, "reason": "找不到仓库根目录，跳过新鲜度检查"}
 

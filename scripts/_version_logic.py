@@ -111,11 +111,19 @@ _deps = [
 
 
 def _dep_at_least(deps: list[str], name: str) -> str | None:
-    """取依赖声明里的 ``name>=x[,<y]`` 原文；没声明返回 ``None``。"""
+    """取依赖声明里的 ``name[extras]>=x[,<y]`` 原文；没声明返回 ``None``。"""
     for item in deps:
-        if item.startswith(f"{name}>=") or item.startswith(f"{name}=="):
+        if item.startswith((f"{name}>=", f"{name}==", f"{name}[", f"{name}~=")):
             return item
     return None
+
+
+def _without_extras(spec: str | None) -> str:
+    """去掉 extras 标记：``flet[all]>=1.2.3,<1.3.0`` → ``flet>=1.2.3,<1.3.0``。"""
+    if not spec:
+        return ""
+    head, sep, tail = spec.partition(">=")
+    return head.split("[", 1)[0] + (f"{sep}{tail}" if sep else "")
 
 
 _flet_dep = _dep_at_least(_deps, "flet")
@@ -123,12 +131,12 @@ _charts_dep = _dep_at_least(_deps, "flet-charts")
 check("pyproject 声明了 flet 依赖", _flet_dep is not None, True)
 check(
     "pyproject 的 flet 下限 = 守卫下限",
-    bool(_flet_dep) and f"flet>={v.FLET_MIN}" in (_flet_dep or ""),
+    f"flet>={v.FLET_MIN}" in _without_extras(_flet_dep),
     True,
 )
 check(
     "pyproject 的 flet 上界与系列一致",
-    bool(_flet_dep) and f"<{v._next_minor(v.FLET_SERIES)}" in (_flet_dep or ""),
+    f"<{v._next_minor(v.FLET_SERIES)}" in _without_extras(_flet_dep),
     True,
 )
 check(

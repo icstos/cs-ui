@@ -287,6 +287,18 @@ class ApiStore:
             }
         return self._data
 
+    def reset(self) -> None:
+        """丢弃已读入的数据与派生索引，下次访问重新从磁盘读取。
+
+        索引为空或有 error 时 :class:`ui_mcp.server` 会在模块加载时自动
+        :func:`ui_mcp.build.build` 重建索引 —— 重建后必须调用本方法清掉
+        启动阶段读到的旧数据 / 错误占位，后续查询才会看到新索引。
+        """
+        self._data = None
+        self._by_name = None
+        self._ancestors = None
+        self._items = None
+
     @property
     def meta(self) -> dict[str, Any]:
         return self._load().get("meta", {})

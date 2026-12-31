@@ -224,7 +224,7 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
         ],
         "body": """\
 cs-ui 当前基线是 **flet 1.2.3 正式版**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.3` / `flet>=1.2.3,<1.3.0` / `flet-charts>=1.2.3,<1.3.0`
+`dependencies` 是 `1.2.3` / `flet[all]>=1.2.3,<1.3.0` / `flet-charts>=1.2.3,<1.3.0`
 （图表包与 flet 同基线、上界与 `FLET_SERIES` 一致），`ui.version.FLET_MIN` 为
 `1.2.3`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
@@ -727,6 +727,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_a11y_logic.py               # 键盘与语义契约 / 导航算法 / 焦点环对比度
     python scripts/_flet_compat_logic.py        # flet 1.2.3 基线行为实测
     python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
+    python scripts/_ui_mcp_bootstrap_logic.py   # 服务启动自动建索引 / 失败回退
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶
     python scripts/_feedback_logic.py           # Message / Notification 栈
     python scripts/_calendar_logic.py           # Calendar 网格 / 状态机

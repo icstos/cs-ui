@@ -17,21 +17,65 @@ cs-ui 只有 10 个工具（flet-mcp 1.1 是 11 个），装得下；真要瘦�
 
 大小预算：单次响应控制在 ~2 万字符内。超长的示例/文档段会截断并给下钻提示 ——
 工具输出会进对话历史，每次调用都要重付 token。
+
+索引自举：``data/api.json`` / ``data/examples.json`` / ``data/docs.json`` 三份
+索引全部由 :func:`ui_mcp.build.build` 生成并被 ``.gitignore`` 忽略（不进版本库）。
+模块加载时检查 :attr:`api_store.meta` 与 :func:`staleness`：缺失 / 过期就自动
+:func:`build` 一次并在 stderr 打一行；重建失败不阻止服务启动，而是回退为可读
+错误提示。
 """
 
 from __future__ import annotations
 
 import os
+import sys
 
 from fastmcp import FastMCP
 
 from ui_mcp import guidelines
 from ui_mcp.__about__ import __version__
+from ui_mcp.build import build, staleness
 from ui_mcp.docs import DocsIndex
 from ui_mcp.examples import ExamplesIndex
 from ui_mcp.store import api_store, render_listing, render_text
 
 EXAMPLES_BUDGET = 24_000
+
+
+def _ensure_index() -> tuple[str, str]:
+    """检查索引状态，缺失或过期时自动重建一次。
+
+    ``api.json`` / ``examples.json`` / ``docs.json`` 都不进版本库，所以
+    「没跑过 ui-mcp build」是常态：首次启动服务应当自愈，而不是让每个工具都
+    返回空结果。任意一份缺失（或源码 / 版本变化导致过期）都会触发整套 build()。
+
+    Returns:
+        ``(fatal_error, warning)``：前者表示索引不可用且重建失败（API 工具应回退为
+        可读错误提示）；后者表示旧索引已过期但重建失败（继续用旧索引，仅在说明里
+        提醒）。两者均为空串表示索引正常。
+    """
+    meta = api_store.meta
+    status = staleness()
+    missing = "error" in meta
+    if not missing and status.get("ok") is not False:
+        return "", ""
+    reason = str(meta.get("error") or status.get("reason") or "索引缺失或过期")
+    try:
+        build()
+    except Exception as exc:  # noqa: BLE001 - 索引重建失败不该阻止服务启动
+        message = (
+            f"ui-mcp 索引{'不可用' if missing else '已过期'}：{reason}；"
+            f"自动重建失败：{exc}。请在仓库根目录运行 `ui-mcp build` 后重启服务。"
+        )
+        print(f"ui-mcp: {message}", file=sys.stderr, flush=True)
+        return (message, "") if missing else ("", message)
+    api_store.reset()
+    print(f"ui-mcp: {reason}，已自动重建索引。", file=sys.stderr, flush=True)
+    return "", ""
+
+
+_INDEX_ERROR, _INDEX_WARNING = _ensure_index()
+_INDEX_NOTE = _INDEX_ERROR or _INDEX_WARNING
 
 
 def _enabled(name: str, default: str = "1") -> bool:
@@ -78,6 +122,7 @@ mcp = FastMCP(
         "5. 真实写法：search_examples(query) → get_example(id)，含 examples/ 宿主与"
         "组件页同源的 SPEC 演示。\n"
         "所有公开符号都能 `from ui import X` 导入。"
+        + (f"\n索引状态：{_INDEX_NOTE}" if _INDEX_NOTE else "")
     ),
 )
 
@@ -101,6 +146,8 @@ if _API_ON:
         query: str | None = None,
     ) -> dict:
         """单符号查询；没命中时附上检索与拼写相近的候选。"""
+        if _INDEX_ERROR:
+            return {"error": _INDEX_ERROR}
         result = api_store.get(name, member=member, query=query)
         if result is not None:
             return result
@@ -215,6 +262,8 @@ if _API_ON:
         items = api_store.list_components(
             category=category, pattern=pattern, kind=kind, query=query, limit=limit
         )
+        if _INDEX_ERROR:
+            return _INDEX_ERROR
         if not items:
             return "没有匹配。放宽 category / kind，或用 search_components(query) 按需求搜。"
         return render_listing(items)
@@ -230,6 +279,8 @@ if _API_ON:
             query: 关键词，中英文都行。
             limit: 最多返回条数。
         """
+        if _INDEX_ERROR:
+            return _INDEX_ERROR
         hits = api_store.search(query, limit=limit)
         if not hits:
             return "没有匹配。换个说法，或 list_components() 浏览全部。"
@@ -247,6 +298,8 @@ if _API_ON:
             query: 可选，只列名字含该子串的成员。
             limit: query 时的最大条数。
         """
+        if _INDEX_ERROR:
+            return {"error": _INDEX_ERROR}
         enum = api_store.get_enum(name)
         if enum is None:
             return {"error": f"枚举 '{name}' 不存在"}
@@ -437,6 +490,8 @@ if _EXAMPLES_ON:
             query: 关键词，如 "表单"、"分页表格"、"通知"、"上传"。
             limit: 最多返回条数。
         """
+        if _INDEX_ERROR:
+            return _INDEX_ERROR
         hits = _examples.search(query, limit=limit)
         if not hits:
             return "没有匹配。换个说法，或 list_components() 浏览组件清单。"
@@ -468,6 +523,8 @@ if _EXAMPLES_ON:
             start_line: 从第几行开始（1 起）。
             max_lines: 本次最多返回多少行。
         """
+        if _INDEX_ERROR:
+            return {"error": _INDEX_ERROR}
         result = _examples.get(example_id, start_line=start_line, max_lines=max_lines)
         # docstring 在 code 里原文重复；tags/count 是建索引的内部字段 —— 都不外发
         for key in ("docstring", "tags", "count"):
@@ -501,6 +558,8 @@ if _DOCS_ON:
             query: 关键词，如 "令牌"、"主题"、"frozen"、"验收"。
             limit: 最多返回条数。
         """
+        if _INDEX_ERROR:
+            return [{"error": _INDEX_ERROR}]
         return _docs.search(query, limit=limit)
 
     @mcp.tool()
@@ -512,6 +571,8 @@ if _DOCS_ON:
         Args:
             location: search_docs() 返回的 location。
         """
+        if _INDEX_ERROR:
+            return {"error": _INDEX_ERROR}
         return _docs.get(location)
 
 
