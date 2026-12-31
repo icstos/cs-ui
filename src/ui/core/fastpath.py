@@ -113,10 +113,24 @@ _PROBE_REASON: str = ""
 # 探测与自检
 # ---------------------------------------------------------------------------
 def _probe_once() -> bool:
-    """探测 flet 的内部结构是否还长成快路径依赖的样子（结果缓存）。"""
+    """探测 flet 的内部结构是否还长成快路径依赖的样子（结果缓存）。
+
+    防御性取值：若应用运行期间更新了 cs-ui，内存里的 ``ui.core._flet_compat``
+    可能仍是旧版本（没有 ``fast_build_supported``）。此时不能让探测抛
+    ``AttributeError`` 拖垮菜单等热组件，而是明确判为不可用并回退正常构造。
+    """
     global _PROBE, _PROBE_REASON
     if _PROBE is None:
-        _PROBE, _PROBE_REASON = _compat.fast_build_supported()
+        probe_fn = getattr(_compat, "fast_build_supported", None)
+        if callable(probe_fn):
+            supported, reason = probe_fn()
+            _PROBE, _PROBE_REASON = bool(supported), str(reason)
+        else:
+            _PROBE = False
+            _PROBE_REASON = (
+                "当前加载的 ui.core._flet_compat 不含 fast_build_supported"
+                "（若刚更新 cs-ui，请重启应用）；快路径已回退正常构造"
+            )
     return _PROBE
 
 

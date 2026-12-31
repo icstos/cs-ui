@@ -1,6 +1,6 @@
 # CS-UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.2.2-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.2.3-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -35,8 +35,8 @@
 ## 环境要求
 
 - Python >= 3.12
-- flet[all] >= 1.2.2, < 1.3
-- flet-charts >= 1.2.2, < 1.3
+- flet[all] >= 1.2.3, < 1.3
+- flet-charts >= 1.2.3, < 1.3
 
 > 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）已拆到独立项目
 > [`cs-code`](../cs-code)：它基于 cs-ui + flet-code-editor，cs-ui 本体不再依赖编辑器内核。
@@ -584,7 +584,7 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 | `find_icon(query, family=)` | 按概念找图标（Material + Cupertino，内置中文映射） |
 | `search_examples` / `get_example` | 找示例页、读真实源码 |
 | `search_docs` / `get_doc` | 搜文档段落 |
-| `get_guidelines(topic)` | **经验条款**：flet 1.2.2 基线、frozen 树、STRETCH 陷阱、响应式、色板、令牌、验证脚本 |
+| `get_guidelines(topic)` | **经验条款**：flet 1.2.3 基线、frozen 树、STRETCH 陷阱、响应式、色板、令牌、验证脚本 |
 
 ```bash
 pip install -e ".[mcp]"      # 装 fastmcp 依赖

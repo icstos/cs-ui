@@ -197,8 +197,8 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
 - 辅助函数：`pandas_to_datatable(df)` 直接把 DataFrame 转成表。""",
     },
     {
-        "topic": "flet-1.2.2",
-        "title": "flet 1.2.2 适配：基线、客户端回写、滚动表格与页面尺寸钩子",
+        "topic": "flet-1.2.3",
+        "title": "flet 1.2.3 适配：基线、Web FileStorage、嵌入键盘事件与构建修复",
         "tags": [
             "版本",
             "flet",
@@ -216,13 +216,30 @@ overlay 节点**，宿主每次重渲染只换内容，并用 `carry_identities`
             "异常隔离",
             "OAuth",
             "page.login",
+            "FileStorage",
+            "Safari",
+            "FletApp",
+            "键盘事件",
+            "AndroidManifest",
         ],
         "body": """\
-cs-ui 当前基线是 **flet 1.2.2 正式版**：`pyproject.toml` 的 `version` /
-`dependencies` 是 `1.2.2` / `flet>=1.2.2,<1.3.0` / `flet-charts>=1.2.2,<1.3.0`
+cs-ui 当前基线是 **flet 1.2.3 正式版**：`pyproject.toml` 的 `version` /
+`dependencies` 是 `1.2.3` / `flet>=1.2.3,<1.3.0` / `flet-charts>=1.2.3,<1.3.0`
 （图表包与 flet 同基线、上界与 `FLET_SERIES` 一致），`ui.version.FLET_MIN` 为
-`1.2.2`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
+`1.2.3`，`FLET_SERIES` 是 `1.2`，`scripts/_version_logic.py` 断言不漂移。
 升级完要重建 `ui-mcp` 索引，否则 `meta.flet` 仍是旧版，`ui-mcp check` 报漂移。
+
+**1.2.3 补丁：纯修复版，Python API 无变化，cs-ui 组件不需要改代码。** 三处修复：
+Web 端 `FileStorage` 在别的标签页 / 应用实例同时替换文件时，读、`list()` /
+`exists()` / `size()` 与配额内写入不再报 `NotReadableError` / `NotFoundError`，
+Safari 上保存新文件不再报 `TypeError: Not enough arguments`；用 `FletApp` 嵌入
+宿主应用的页面里，`page.on_keyboard_event` 不再收到宿主应用里敲的键，只在焦点位于
+嵌入应用内（点击 / 轻点在它里面会拿到焦点）或无人持有焦点时收到；`flet build apk`
+/ `aab` 配置了 WebAuth 回调 scheme（`--web-auth-callback-scheme` 或
+`pyproject.toml` 的 `callback_scheme`）时不再因解析 `AndroidManifest.xml` 失败。
+cs-ui 自身不封装 `FileStorage`、不注册 `page.on_keyboard_event`、不负责打包，所以
+这次只需把基线版本、依赖区间与索引元数据跟到 1.2.3；flet-charts 1.2.3 的 Python
+源码与组件 API 也与 1.2.2 一致。
 
 **1.2.2 补丁：OAuth 回调只认发起登录的那个浏览器。** `page.login()` 走
 `/oauth_callback`（带 `provider.redirect_url` 的 Web 应用）时，1.2.2 起回调必须
@@ -339,11 +356,11 @@ pango / libwebkit2gtk 要求、Android 需要 JDK 21 / AGP 9.1.1 / Kotlin 2.4.10
   `open_window()` 标题以 `_` 开头不再当浏览器 target。外链只放 `http(s:)`。
 - **frozen 边界没松**：树仍然只在构建期定，运行期只能改属性（见 `frozen` 条款）。
 
-想确认环境真的在 1.2.2 上，跑 `python scripts/_flet_compat_logic.py`：它实测
+想确认环境真的在 1.2.3 上，跑 `python scripts/_flet_compat_logic.py`：它实测
 `ClientPolicy`、`SegmentedButton.selected` 的 set 语义、`View.on_size_change`、
 DataTable 滚动字段、图表 1.2 字段、`KeyboardKey`、`use_page_size`，1.2.1 的
-重渲染异常隔离与父先于子调度、1.2.2 的 OAuth 回调绑定字段，以及第十节那些
-“一直成立”的行为事实。""",
+重渲染异常隔离与父先于子调度、1.2.2 的 OAuth 回调绑定字段、1.2.3 的嵌入键盘
+焦点契约，以及第十节那些“一直成立”的行为事实。""",
     },
     {
         "topic": "layout",
@@ -657,7 +674,7 @@ Agent / 开发的查询入口（不用翻源码）：
 `adapted`（框架已落地语义与键盘适配，如 menu/pagination/calendar_panel）、
 `partial`（已登记、仍有已知缺口，默认审计不失败，但 `--gaps` 会列出来，禁止悄悄漏掉）。
 
-**Flet 1.2.2 的能力边界（先认清再写）**：
+**Flet 1.2.3 的能力边界（先认清再写）**：
 - 没有 `ft.Focus` widget、`ft.Control.focus()` 或 `page` 焦点查询 API；
   自绘可聚焦节点统一用 `ft.Semantics(label=..., button=True, focusable=...,
   identifier=..., on_did_gain_accessibility_focus=..., on_did_lose_accessibility_focus=...)`。
@@ -708,7 +725,7 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
     python scripts/_input_logic.py              # Input 补高公式与前后缀内边距
     python scripts/_float_layer_logic.py        # 浮层节点复用 / 焦点保持
     python scripts/_a11y_logic.py               # 键盘与语义契约 / 导航算法 / 焦点环对比度
-    python scripts/_flet_compat_logic.py        # flet 1.2.2 基线行为实测
+    python scripts/_flet_compat_logic.py        # flet 1.2.3 基线行为实测
     python scripts/_ui_mcp_logic.py             # MCP 索引、别名与经验条款契约
     python scripts/_heatmap_logic.py            # Heatmap 网格 / 色阶
     python scripts/_feedback_logic.py           # Message / Notification 栈

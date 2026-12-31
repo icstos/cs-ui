@@ -7,7 +7,9 @@ observable 原地改动会通知、富文本省略号未被吞、DataTable 默�
 ``SegmentedButton.selected`` 是 ``set[str]``、``View.on_size_change`` 真的会触发；
 1.2.1 起组件重渲染出错不再冻结整页（逐个更新并上报错误）且父先于子调度；
 1.2.2 起 ``page.login()`` 的 OAuth 回调只认发起登录的浏览器（桌面端远程 Python
-需在浏览器确认），``OAuthState`` 带上绑定字段、``page.login()`` 报出真实 redirect_uri。
+需在浏览器确认），``OAuthState`` 带上绑定字段、``page.login()`` 报出真实 redirect_uri；
+1.2.3 是纯修复版（Python API 无变化），补上嵌入 ``FletApp`` 的键盘事件焦点契约：
+``page.on_keyboard_event`` 只在焦点位于嵌入应用内或无人持有焦点时收到按键。
 任一条退化都会让界面静默变差（不抛异常），所以放进 `check_all` 当环境契约守着。
 
 用法::
@@ -49,8 +51,8 @@ def check(name: str, got: object, want: object) -> None:
 
 
 print("=== 版本 ===")
-check("运行时不低于 1.2.2 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
-check("下限就是正式版 1.2.2", FLET_MIN, "1.2.2")
+check("运行时不低于 1.2.3 下限", _parse(FLET_VERSION) >= _parse(FLET_MIN), True)
+check("下限就是正式版 1.2.3", FLET_MIN, "1.2.3")
 
 print()
 print("=== 1.2.1 正式版：重渲染容错 ===")
@@ -81,6 +83,20 @@ check(
 check(
     "page.login() 报出真实 redirect_uri",
     "redirectUrl" in inspect.getsource(ft.Page.login),
+    True,
+)
+
+print()
+print("=== 1.2.3 正式版：嵌入键盘焦点契约 ===")
+_page_source = " ".join(inspect.getsource(ft.Page).split())
+check(
+    "on_keyboard_event 声明嵌入 FletApp 的焦点规则",
+    "FletApp" in _page_source and "nothing has the focus" in _page_source,
+    True,
+)
+check(
+    "点击 / 轻点嵌入应用会拿到焦点",
+    "A click or tap in it gives it the focus" in _page_source,
     True,
 )
 

@@ -56,7 +56,14 @@ __all__ = [
 #: 别的站点 iframe 里发起的登录直接拒绝；Python 在本机之外的桌面端会先在浏览器
 #: 里弹出确认页。cs-ui 不封装登录，但依赖 flet 内置 ``page.login()`` 的应用必须
 #: 跟到这个补丁版，否则回调可被别的浏览器顶替完成。
-FLET_MIN: str = "1.2.2"
+#: 1.2.3 是纯修复版，Python API 无变化：Web 端 ``FileStorage`` 在别的标签页 / 应用
+#: 实例替换文件的瞬间读、``list()`` / ``exists()`` / ``size()`` 及配额内写入不再报
+#: ``NotReadableError`` / ``NotFoundError``，Safari 上保存新文件不再报
+#: ``TypeError``；用 ``FletApp`` 嵌入的页面里 ``page.on_keyboard_event`` 不再收到
+#: 宿主应用里敲的键（只在焦点位于嵌入应用内或无人持有焦点时收到，点击 / 轻点嵌入
+#: 应用会拿到焦点）；``flet build apk`` / ``aab`` 在配置了 WebAuth 回调 scheme 时
+#: 不再因解析 ``AndroidManifest.xml`` 失败。
+FLET_MIN: str = "1.2.3"
 
 #: 受支持的 flet 次版本系列（``major.minor``）。
 #:
@@ -66,7 +73,7 @@ FLET_SERIES: str = "1.2"
 
 #: 源码目录直接运行（尚未 ``pip install``）时的兜底版本，与 pyproject 保持一致。
 #: cs-ui 的版本号自 1.1.4 起与所适配的 flet 基线对齐，便于一眼看出兼容性。
-_FALLBACK_UI_VERSION: str = "1.2.2"
+_FALLBACK_UI_VERSION: str = "1.2.3"
 
 _VERSION_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
 
@@ -152,7 +159,7 @@ def require_flet() -> None:
     """校验 flet 版本，不合格就抛出**能照着做**的错误。
 
     Raises:
-        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.2.x 且 >= 1.2.2 范围内。
+        ImportError: flet 未安装、版本无法识别，或不在受支持的 1.2.x 且 >= 1.2.3 范围内。
     """
     found = _parse(FLET_VERSION)
     if found is None:

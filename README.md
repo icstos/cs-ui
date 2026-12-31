@@ -1,6 +1,6 @@
 # CS UI
 
-[![Flet](https://img.shields.io/badge/Flet-1.2.2-blue)](https://flet.dev)
+[![Flet](https://img.shields.io/badge/Flet-1.2.3-blue)](https://flet.dev)
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
@@ -44,8 +44,8 @@ typographic law.
 ## Requirements
 
 - Python >= 3.12
-- flet[all] >= 1.2.2, < 1.3
-- flet-charts >= 1.2.2, < 1.3
+- flet[all] >= 1.2.3, < 1.3
+- flet-charts >= 1.2.3, < 1.3
 
 > Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) now live in the
 > separate [`cs-code`](../cs-code) project (cs-ui + flet-code-editor). This package
@@ -626,7 +626,7 @@ Three JSON files ship with the package; the server never imports `ui`:
 | `find_icon(query, family=)` | Find icons by concept (Material + Cupertino, Chinese mapping included) |
 | `search_examples` / `get_example` | Find example pages, read real source |
 | `search_docs` / `get_doc` | Search documentation sections |
-| `get_guidelines(topic)` | **Hard-won rules**: flet 1.2.2 baseline, frozen trees, the STRETCH trap, responsive, palette, tokens, verification scripts |
+| `get_guidelines(topic)` | **Hard-won rules**: flet 1.2.3 baseline, frozen trees, the STRETCH trap, responsive, palette, tokens, verification scripts |
 
 ```bash
 pip install -e ".[mcp]"      # fastmcp dependency

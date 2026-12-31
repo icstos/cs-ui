@@ -150,6 +150,24 @@ again = fast_control(ft.Container, width=1)
 check("reset() 后重新自检并通过", "Container" in explain()["verified"], True)
 check("reset() 后仍等价", again._values, ft.Container(width=1)._values)
 
+# 兼容层缺少探测能力（例如应用运行期间更新了 cs-ui，内存里还是旧版 _flet_compat）：
+# 必须判为不可用并回退正常构造，而不是抛 AttributeError 拖垮热组件。
+_saved_probe = _flet_compat.fast_build_supported
+try:
+    delattr(_flet_compat, "fast_build_supported")
+    fastpath.reset()
+    degraded = fastpath.probe()
+    degraded_reason = explain()["reason"]
+    degraded_box = fast_control(ft.Container, width=1)
+    degraded_calls = explain()["calls"]
+finally:
+    setattr(_flet_compat, "fast_build_supported", _saved_probe)
+    fastpath.reset()
+check("探测能力缺失时回退正常构造而不抛 AttributeError", degraded, False)
+check_true("回退原因说明缺少 fast_build_supported", "fast_build_supported" in degraded_reason, degraded_reason)
+check("回退后构造结果仍然正确", degraded_box.width, 1)
+check("回退后计入 slow", degraded_calls["slow"], 1)
+
 
 # ---------------------------------------------------------------------------
 section("热组件确实走快路径")

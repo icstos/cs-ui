@@ -1,6 +1,6 @@
 [project]
 name = "cs-ui"
-version = "1.2.2"
+version = "1.2.3"
 description = "A Python UI framework inspired by Flet"
 readme = "README.md"
 license = "MIT"
@@ -9,8 +9,8 @@ requires-python = ">=3.12"
 authors = [{ name = "Shawn Chen", email = "cs@cstos.com" }]
 dependencies = [
     # 上界与 ui.version.FLET_SERIES 一致：跨次版本必须回来复核后再放行。
-    "flet>=1.2.2,<1.3.0",
-    "flet-charts>=1.2.2,<1.3.0",
+    "flet[all]>=1.2.3,<1.3.0",
+    "flet-charts>=1.2.3,<1.3.0",
     # CodeEditor 的内置语义高亮：lexer 惰性导入，缺依赖时回退纯文本。
     "pygments>=2.19.0",
 ]
@@ -43,7 +43,7 @@ include = ["ui*"] # 匹配顶层包名 + 所有子包（*通配符）
 ui_mcp = ["data/*.json"]
 # 随包字体（正文阿里巴巴普惠体 / 等宽 JetBrains Mono）：装完即用。缺了也能跑，
 # 只是退回系统字体 —— 那就不是框架自己的排印了。
-ui = ["data/fonts/*"]
+ui = ["data/fonts/*", "data/images/*"]
 
 [project.scripts]
 ui-mcp = "ui_mcp.cli:main"
