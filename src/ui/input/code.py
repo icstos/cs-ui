@@ -30,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import math
 from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import Any
 from dataclasses import replace
@@ -84,6 +85,7 @@ from ._code_text import (
     highlight_lines,
     lang_display,
     lang_entries,
+    line_visual_row_count,
     measure_mono_width,
     span_style,
 )
@@ -654,7 +656,7 @@ def CodeEditor(
         selected: 整块落在向外选区里时逐行铺选中底色。
         decor: 逐行差异标注（对比视图用），普通场景不用。
         layout: 可选精确文本度量器（如 HarfBuzz）。
-        simple_edit: 编辑时不叠高亮层（大文件性能分支）。
+        simple_edit: 编辑时不叠高亮层（大文件性能分支）；行号槽独立保留。
         edit_request / edit_request_offset: 外部请求进入编辑态的一次性序号与光标。
         on_edit_request_consumed: 兑现请求后回报调用方，避免重建时重复消费。
         on_change: 文本变化，收到纯字符串（与 SearchField 一致）。
@@ -733,6 +735,10 @@ def CodeEditor(
     suppress_selection_ref = ft.use_ref(None)
     tap_pos_ref = ft.use_ref(None)
     client_text_ref = ft.use_ref(None)
+    # 单层编辑态的行号槽缓存：静态行号列只在折行布局/样式变化时重建，
+    # 折行行数按「行文本」缓存（单次击键只重新测量改动的那一行）。
+    simple_gutter_ref = ft.use_ref(None)
+    wrap_rows_cache_ref = ft.use_ref(None)
 
     incoming = value or ""
     if prop_ref.current != incoming:
@@ -1109,6 +1115,110 @@ def CodeEditor(
             spacing=_GAP_LG,
         )
 
+    # ==================== 单层编辑态的行号槽（大文件性能分支） ====================
+    def _visual_rows_per_line() -> list[int]:
+        """每条逻辑行占用的视觉行数；不折行时恒为 1。
+
+        折行行数按行文本缓存：单次击键只有改动行需要重新测量。强制行高与
+        原生编辑框 ``strut_style`` 同源，行号槽才能逐行贴齐（不会随 CJK 行高漂移）。
+        """
+        text_lines = code.split("\n")
+        if not wrap or not math.isfinite(text_area_w):
+            return [1] * len(text_lines)
+        cache_key = (round(float(text_area_w), 3), float(font_size), font_family)
+        holder = wrap_rows_cache_ref.current
+        if holder is None or holder[0] != cache_key:
+            cache: dict[str, int] = {}
+            holder = (cache_key, cache)
+            wrap_rows_cache_ref.current = holder
+        cache = holder[1]
+        rows: list[int] = []
+        for text_line in text_lines:
+            count = cache.get(text_line)
+            if count is None:
+                count = line_visual_row_count(
+                    text_line,
+                    text_area_w,
+                    size=font_size,
+                    font_family=font_family,
+                    layout=layout,
+                )
+                cache[text_line] = count
+            rows.append(count)
+        return rows
+
+    def _simple_gutter_column(rows_per_line: list[int]) -> ft.Control:
+        """静态行号列：与行数/折行布局绑定，布局不变时复用同一控件树。
+
+        每个逻辑行用一个定高透明 Stack（高度 = 视觉行数 × 行盒高），行号只落在
+        首视觉行；底板与当前行高亮由 :func:`_simple_gutter_layers` 垫在数字下方，
+        数字不会被高亮底色二次染色，语义与浏览态 ``_read_column`` 一致。
+        """
+        signature = (
+            tuple(rows_per_line),
+            gutter_w,
+            text_h,
+            font_size,
+            font_family,
+            tuple(fallback),
+            p.muted,
+        )
+        cached = simple_gutter_ref.current
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+        cells: list[ft.Control] = []
+        for i, n_rows in enumerate(rows_per_line):
+            cells.append(
+                ft.Stack(
+                    alignment=ft.Alignment.TOP_LEFT,
+                    clip_behavior=ft.ClipBehavior.NONE,
+                    width=gutter_w,
+                    height=n_rows * text_h,
+                    controls=[_gutter_cell(i + 1, False)],
+                )
+            )
+        column = ft.Column(controls=cells, spacing=0, tight=True)
+        simple_gutter_ref.current = (signature, column)
+        return column
+
+    def _simple_gutter_layers() -> list[ft.Control]:
+        """单层编辑态的行号槽叠层（自下而上）：槽底 → 当前行高亮带 → 行号数字列。"""
+        if not gutter_w:
+            return []
+        rows_per_line = _visual_rows_per_line()
+        layers: list[ft.Control] = [
+            ft.Container(
+                left=0,
+                top=0,
+                bottom=0,
+                width=gutter_w,
+                bgcolor=gutter_bg,
+                border=_only_border(right=ft.BorderSide(1, border_color)),
+            )
+        ]
+        if 0 <= caret_line < len(rows_per_line):
+            active_top = sum(rows_per_line[:caret_line]) * text_h
+            active_h = rows_per_line[caret_line] * text_h
+            layers.append(
+                ft.Container(
+                    left=0,
+                    top=active_top,
+                    width=gutter_w,
+                    height=active_h,
+                    bgcolor=ft.Colors.with_opacity(0.26, p.current_line),
+                    border=_only_border(right=ft.BorderSide(1, border_color)),
+                )
+            )
+        layers.append(
+            ft.Container(
+                left=0,
+                top=0,
+                width=gutter_w,
+                content=_simple_gutter_column(rows_per_line),
+            )
+        )
+        return layers
+
     # ============================ 编辑态 ============================
     def _caret_logical_line() -> int:
         caret = caret_ref.current
@@ -1164,7 +1274,9 @@ def CodeEditor(
                 letter_spacing=0.25,
                 color=p.fg if visible_edit else ft.Colors.TRANSPARENT,
             ),
-            strut_style=edit_strut(font_size, line_height, font_family),
+            strut_style=edit_strut(
+                font_size, line_height, font_family, force_strut_height=visible_edit
+            ),
             cursor_color=p.cursor,
             cursor_width=2,
             selection_color=ft.Colors.with_opacity(0.25, p.selection or p.cursor),
@@ -1203,7 +1315,17 @@ def CodeEditor(
             )
 
         if visible_edit:
-            body: ft.Control = field_layer
+            # 单层可见编辑框不画高亮正文层，但行号槽要保留：行号列按逻辑行的
+            # 实际视觉行高独立排版，叠在编辑框左侧留白上方（编辑框左内边距为它让位）。
+            gutter_layers = _simple_gutter_layers()
+            body: ft.Control = (
+                ft.Stack(
+                    alignment=ft.Alignment.TOP_LEFT,
+                    controls=[field_layer, *gutter_layers],
+                )
+                if gutter_layers
+                else field_layer
+            )
             if not wrap:
                 body = ft.Row(
                     controls=[body],

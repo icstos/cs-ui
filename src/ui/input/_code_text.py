@@ -19,6 +19,7 @@ Pygments 是**可选**依赖：首次出现代码控件时才惰性导入，缺�
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -66,6 +67,7 @@ __all__ = [
     "hit_test_line_x_raw",
     "lang_display",
     "lang_entries",
+    "line_visual_row_count",
     "measure_mono_width",
     "span_style",
     "wrap_offsets_into_visual_lines",
@@ -496,14 +498,23 @@ def span_style(
 
 
 def edit_strut(
-    size: float, height: float = LINE_HEIGHT, font_family: str | None = None
+    size: float,
+    height: float = LINE_HEIGHT,
+    font_family: str | None = None,
+    *,
+    force_strut_height: bool = False,
 ) -> ft.StrutStyle:
-    """编辑框行盒：``force_strut_height=False`` 才不会压掉 CJK 回退字形的行高。"""
+    """编辑框行盒。
+
+    叠层编辑（默认 ``force_strut_height=False``）不能压掉 CJK 回退字形的行高，
+    否则透明编辑框与底层可见 ``ft.Text`` 逐行错位；单层编辑（``simple_edit``）
+    没有底层文本，改为强制固定行高，让独立行号槽与编辑框逐行严格对齐。
+    """
     return ft.StrutStyle(
         font_family=font_family,
         size=size,
         height=height,
-        force_strut_height=False,
+        force_strut_height=force_strut_height,
     )
 
 
@@ -600,6 +611,35 @@ def wrap_offsets_into_visual_lines(
     if not vlines or vline_start < n:
         vlines.append(_make_visual_line(len(vlines), vline_start, n, offsets_x))
     return vlines
+
+
+def line_visual_row_count(
+    text: str,
+    wrap_width: float,
+    *,
+    size: float,
+    font_family: str | None = None,
+    layout: CodeTextLayout | None = None,
+) -> int:
+    """一条逻辑行在 ``wrap_width`` 下占用的视觉行数（至少 1 行）。
+
+    单层编辑态不再绘制高亮正文层，行号槽需要知道每行折成了几行才能与原生
+    ``TextField`` 逐行对齐。折行判据与 :func:`caret_offset_in_code` 同源
+    （注入的精确测量器优先，缺省回退等宽估算），保证点击定位与行号槽口径一致。
+    """
+    if not text or not math.isfinite(wrap_width) or wrap_width <= 0:
+        return 1
+    offsets: list[float] | None = None
+    if layout is not None and layout.offsets is not None:
+        try:
+            offsets = list(layout.offsets(text))
+        except Exception:  # noqa: BLE001 - 外部测量器失效时回退等宽估算
+            offsets = None
+    if offsets is None or len(offsets) != len(text) + 1:
+        offsets = _default_offsets(
+            text, size, mono_advance_em(font_family), cjk_advance_em()
+        )
+    return max(1, len(wrap_offsets_into_visual_lines(offsets, text, wrap_width)))
 
 
 def hit_test_line_x_raw(offsets_x: Sequence[float], x: float) -> int:
