@@ -7,6 +7,8 @@
 A component library for [Flet](https://flet.dev/): <!-- STAT:components -->84<!-- /STAT --> components, a
 computed palette, and a typographic law.
 
+> First time in this repo? Read [AGENTS.md](AGENTS.md) for the hard rules, dependency boundaries, gate commands and change map.
+
 ## Features
 
 - **Colors are computed, not picked** — one brand color expands into 46 M3 roles (a set for light,

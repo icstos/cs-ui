@@ -6,6 +6,8 @@
 
 基于 [Flet](https://flet.dev/) 的 Python UI 组件库：<!-- STAT:components -->84<!-- /STAT --> 个组件、一套算出来的配色、一套排印律。
 
+> 第一次进仓库的 AI Agent 先看 [AGENTS.md](AGENTS.md)：三条硬规矩、依赖边界、门禁命令与改动定位。
+
 ## 特点
 
 - **颜色是算出来的** — 一个品牌色经 `ui.core.palette` 展开成 46 个 M3 角色（明暗各一套）。
