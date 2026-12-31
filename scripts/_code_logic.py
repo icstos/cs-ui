@@ -35,9 +35,11 @@ from ui.input._code_text import (  # noqa: E402
     CodePalette,
     apply_indent,
     clear_highlight_cache,
+    edit_strut,
     font_fallback,
     highlight_lines,
     lang_entries,
+    line_visual_row_count,
     measure_mono_width,
     span_style,
 )
@@ -320,6 +322,27 @@ check("顶部行文案都成对带回退链", bool(_header_texts), True)
 check(
     "顶部行文案回退链与族名匹配",
     all(c.font_family_fallback == font_fallback(c.font_family) for c in _header_texts),
+    True,
+)
+
+# ---------------------------------------------------------------------------
+section("单层编辑：行号槽折行行数与强制行高")
+check("短行只占 1 个视觉行", line_visual_row_count("abc", 1000, size=16), 1)
+check("长行按宽度折成多行", line_visual_row_count("x" * 200, 200, size=16), 10)
+check("空行仍占 1 行", line_visual_row_count("", 200, size=16), 1)
+check(
+    "无限宽度不折行",
+    line_visual_row_count("x" * 200, float("inf"), size=16),
+    1,
+)
+check(
+    "叠层编辑保持自然行高",
+    edit_strut(16).force_strut_height,
+    False,
+)
+check(
+    "单层编辑强制固定行高（行号槽对齐）",
+    edit_strut(16, force_strut_height=True).force_strut_height,
     True,
 )
 
