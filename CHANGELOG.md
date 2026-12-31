@@ -17,7 +17,8 @@
     `tour.py`、视图 `_tour_view.py`、文档 `_tour_spec.py`。
   - `color_picker`：纯逻辑 `color_picker_logic.py`、状态机 `color_picker.py`、
     视图 `_color_picker_view.py`、文档 `_color_picker_spec.py`。
-  - 拆分后全部单文件 ≤ 1200 行（最大 865 行），所有函数带完整类型注解；
+  - 拆分涉及的 `advanced_tabs` / `tour` / `color_picker` 拆分后各文件均 ≤ 870 行
+    （最大为 `advanced_tabs.py` 的 865 行），所有函数带完整类型注解；
     纯逻辑模块可直接 import 复算，`SPEC` 不再随导入组件构建。
 - ui-mcp 索引内容刷新：组件描述统一取官网 `SPEC` 摘要；`Text` 与普通函数组件
   （`Button`、`Tag`、`MetricCard`、`MenuBar`、`StatusBar`、`ProgressBar`、`CodeEditor`）
@@ -25,6 +26,9 @@
 
 ### Fixed
 
+- 修正文档与实际实现不一致的描述：README 两语的代码类组件说明、组件 / 数据类 /
+  函数 / 页面数量、CHANGELOG 单文件行数统计，以及 `ui_mcp.guidelines` 的组件数量
+  口径；新增 `scripts/doc_stats.py` 数字锚点校验并纳入 `check_all.py` docs 档位。
 - 修复 `App.run()` 吞掉所有异常、退出码仍为 0 的问题：启动渲染失败时清掉残留
   浮层，在页面上渲染错误控件（异常摘要 + 可滚动 traceback + 提示），窗口关闭后
   以 `SystemExit(1)` 结束（`__cause__` 为原始异常）；`ft.run` 自身抛出的启动前

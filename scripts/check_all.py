@@ -13,7 +13,7 @@
 ===================  ==========================================  ==========
 ``fast``             ruff + 设计令牌一致性 + 键盘与语义契约审计      快
 ``logic``            全部 ``_*_logic.py`` 纯逻辑测试（无需窗口）     中
-``docs``             组件文档规格 + 导出注册表                     中
+``docs``             组件文档规格 + 文档数字 + 导出注册表           中
 ``all``（默认）      以上全部                                      中
 ``visual``           真机截图 + 灰块检测（**需要桌面，不进 all**）   数分钟
 ===================  ==========================================  ==========
@@ -111,6 +111,13 @@ def stages() -> list[Stage]:
             argv=(sys.executable, str(SCRIPTS / "_doc_check.py")),
             tier="docs",
             timeout=300,
+        ),
+        Stage(
+            key="doc-stats",
+            title="文档数字锚点（组件 / 索引统计）",
+            argv=(sys.executable, str(SCRIPTS / "doc_stats.py"), "--check"),
+            tier="docs",
+            timeout=180,
         ),
         Stage(
             key="registry",

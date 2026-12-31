@@ -4,7 +4,7 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-基于 [Flet](https://flet.dev/) 的 Python UI 组件库：95 个组件、一套算出来的配色、一套排印律。
+基于 [Flet](https://flet.dev/) 的 Python UI 组件库：<!-- STAT:components -->84<!-- /STAT --> 个组件、一套算出来的配色、一套排印律。
 
 ## 特点
 
@@ -38,8 +38,10 @@
 - flet[all] >= 1.2.3, < 1.3
 - flet-charts >= 1.2.3, < 1.3
 
-> 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）已拆到独立项目
-> [`cs-code`](../cs-code)：它基于 cs-ui + flet-code-editor，cs-ui 本体不再依赖编辑器内核。
+> 代码类组件（`Code` / `Json` / `CodeEditor` / `CodeView`）自 1.2.0 起已内置于
+> cs-ui：基于 Flet 原生控件实现语法高亮、行号、折行开关与 JSON 节点折叠，
+> 唯一的外部依赖是 `pygments`（lexer 惰性导入，缺依赖时回退纯文本）。
+> 历史说明：这四项早先曾拆到独立项目 `cs-code`，现已在本仓原生实现。
 
 > 不含媒体播放能力：音频 / 视频要接管时间轴、设备与播放列表状态，属于应用而不是控件。
 > 需要播放器的项目自行封装引擎（参考 `cs-music-player` 的 `infra/audio`）。
@@ -524,7 +526,8 @@ python scripts/check_all.py --stage visual  # 真机截图 + 灰块检测（会�
 | `_fastpath_logic.py` | 控件构造快路径契约：快 / 慢构造逐字段相等（含序列化载荷）、回退边界、`explain()` 快照、热组件确实走快路径、导入纯净度 |
 | `_perf_logic.py` | 性能结构契约：样式值对象缓存、面板闭合不构建、Tree 行不外包手势层 |
 | `_ui_mcp_logic.py` | MCP 索引契约：范式与代码一致、常量只收底座、同名可分辨、中文别名不指向已删符号 |
-| `_doc_check.py` | 73 个组件页面的 SPEC / 示例 / API 完整性（示例真跑一遍） |
+| `_doc_check.py` | <!-- STAT:components -->84<!-- /STAT --> 个组件页面的 SPEC / 示例 / API 完整性（示例真跑一遍） |
+| `doc_stats.py --check` | 文档数字锚点：README / 经验条款里的组件、数据类、函数、页面与索引统计与实测一致 |
 | `gen_ui_registry.py --check` | `ui.__all__` 与注册表不漂移 |
 | `build_docs_i18n.py --check` | 站点三语文案同步 |
 
@@ -533,7 +536,7 @@ python scripts/check_all.py --stage visual  # 真机截图 + 灰块检测（会�
 
 ## 文档站与示例
 
-组件文档站本身就是示例库：73 个组件页面各自带可运行示例与 API 说明，路由即页面。
+组件文档站本身就是示例库：<!-- STAT:components -->84<!-- /STAT --> 个组件页面各自带可运行示例与 API 说明，路由即页面。
 
 ```bash
 python docs/main.py
@@ -573,8 +576,8 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 
 | 产物（生成物，已忽略） | 内容 |
 |---|---|
-| `data/api.json` | 92 个组件、66 个数据类、332 个函数、7 个枚举、60 个令牌常量，外加组件继承到的 47 个外部类成员表 |
-| `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 113 个组件的真实调用片段 |
+| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> 个组件、<!-- STAT:types -->67<!-- /STAT --> 个数据类、<!-- STAT:functions -->409<!-- /STAT --> 个函数、<!-- STAT:enums -->7<!-- /STAT --> 个枚举、<!-- STAT:constants -->60<!-- /STAT --> 个令牌常量，外加组件继承到的 <!-- STAT:ancestors -->47<!-- /STAT --> 个外部类成员表 |
+| `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 <!-- STAT:examples -->163<!-- /STAT --> 段）+ <!-- STAT:usage_components -->113<!-- /STAT --> 个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 
 10 个工具，可用 `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` 关掉整组：

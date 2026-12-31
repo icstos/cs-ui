@@ -20,7 +20,8 @@ GUIDELINES: list[dict[str, Any]] = [
         "title": "cs-ui 是什么 / 怎么导入",
         "tags": ["入门", "导入", "结构", "范式"],
         "body": """\
-cs-ui 是 flet 1.2.x 的组件库（产品名 cs-ui，Python 包名 `ui`），90+ 个组件，
+cs-ui 是 flet 1.2.x 的组件库（产品名 cs-ui，Python 包名 `ui`），
+<!-- STAT:components -->84<!-- /STAT --> 个组件，
 按 `ai / input / layout / display / feedback / navigation / chart / core` 分目录，
 另有三层框架能力：**设计令牌**（tokens）、**主题与色板**（theme / palette）、
 **响应式**（responsive）。

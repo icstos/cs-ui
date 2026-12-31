@@ -4,8 +4,8 @@
 [![Python](https://img.shields.io/badge/Python-3.12%2B-green)](https://python.org)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-A component library for [Flet](https://flet.dev/): 95 components, a computed palette, and a
-typographic law.
+A component library for [Flet](https://flet.dev/): <!-- STAT:components -->84<!-- /STAT --> components, a
+computed palette, and a typographic law.
 
 ## Features
 
@@ -47,9 +47,12 @@ typographic law.
 - flet[all] >= 1.2.3, < 1.3
 - flet-charts >= 1.2.3, < 1.3
 
-> Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) now live in the
-> separate [`cs-code`](../cs-code) project (cs-ui + flet-code-editor). This package
-> has no editor dependency.
+> Code components (`Code` / `Json` / `CodeEditor` / `CodeView`) have shipped inside cs-ui
+> since 1.2.0: syntax highlighting, line numbers, a wrap toggle and JSON folding are
+> implemented natively on Flet controls, with `pygments` as the only external dependency
+> (its lexer is imported lazily and falls back to plain text when absent).
+> Historical note: these four were once split into the separate `cs-code` project;
+> they are now implemented natively in this repository.
 
 > No media playback here: audio / video own the timeline, devices and queue state, which
 > makes them applications rather than controls. Wrap your own engine (see
@@ -564,7 +567,8 @@ python scripts/check_all.py --stage visual  # real screenshots + grey-block dete
 | `_ui_mcp_logic.py` | MCP index contract: paradigm matches code, only base-module constants, same-name lookups resolvable, Chinese aliases never point at deleted symbols |
 | `_fastpath_logic.py` | Fast-path contract: fast / slow construction equal field-by-field (incl. serialized payload), fallback boundaries, `explain()` snapshot, hot components really use the fast path, import purity |
 | `_perf_logic.py` | Structural perf contracts: cached style value objects, closed panels are not built, Tree rows skip the gesture wrapper |
-| `_doc_check.py` | SPEC / examples / API completeness for 73 component pages (examples are actually executed) |
+| `_doc_check.py` | SPEC / examples / API completeness for <!-- STAT:components -->84<!-- /STAT --> component pages (examples are actually executed) |
+| `doc_stats.py --check` | Doc stat anchors: component / data-class / function / page and index counts in README and the guidelines match live stats |
 | `gen_ui_registry.py --check` | `ui.__all__` and the registry do not drift |
 | `build_docs_i18n.py --check` | the three site locales stay in sync |
 
@@ -573,7 +577,7 @@ the hue changes; assert invariants such as "the lightness spread across four sem
 
 ## Docs site and examples
 
-The docs site is the example library: 73 component pages, each with runnable examples and an API table.
+The docs site is the example library: <!-- STAT:components -->84<!-- /STAT --> component pages, each with runnable examples and an API table.
 
 ```bash
 python docs/main.py
@@ -615,8 +619,8 @@ and falls back to a readable error message. Query time never imports `ui` (only 
 
 | Artifact (generated, ignored) | Contents |
 |---|---|
-| `data/api.json` | 92 components, 66 data classes, 332 functions, 7 enums, 60 token constants, plus member tables for 47 inherited external classes |
-| `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 113 components |
+| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> components, <!-- STAT:types -->67<!-- /STAT --> data classes, <!-- STAT:functions -->409<!-- /STAT --> functions, <!-- STAT:enums -->7<!-- /STAT --> enums, <!-- STAT:constants -->60<!-- /STAT --> token constants, plus member tables for <!-- STAT:ancestors -->47<!-- /STAT --> inherited external classes |
+| `data/examples.json` | `examples/` hosts + SPEC demos (<!-- STAT:examples -->163<!-- /STAT --> sections) + real call snippets for <!-- STAT:usage_components -->113<!-- /STAT --> components |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 
 10 tools; `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` disables a whole group:
