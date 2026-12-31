@@ -114,7 +114,7 @@ def stages() -> list[Stage]:
         ),
         Stage(
             key="registry",
-            title="导出注册表（ui.__all__ 与 _registry 对齐）",
+            title="导出注册表与 IDE 类型桩",
             argv=(sys.executable, str(SCRIPTS / "gen_ui_registry.py"), "--check"),
             tier="docs",
             timeout=180,
@@ -158,7 +158,9 @@ def run(stage: Stage) -> tuple[bool, float, str]:
 
 def _display_width(text: str) -> int:
     """终端显示宽度：CJK 字符占两列，``str.ljust`` 按字符数补空格会错位。"""
-    return sum(2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
+    return sum(
+        2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text
+    )
 
 
 def _pad(text: str, width: int) -> str:
@@ -205,7 +207,9 @@ def main() -> int:
     for stage in selected:
         ok, seconds, output = run(stage)
         mark = "OK  " if ok else "FAIL"
-        print(f"[{mark}] {_pad(stage.title, width)}  {seconds * 1000:7.0f}ms", flush=True)
+        print(
+            f"[{mark}] {_pad(stage.title, width)}  {seconds * 1000:7.0f}ms", flush=True
+        )
         if not ok:
             failures.append((stage, output))
 
@@ -223,7 +227,9 @@ def main() -> int:
         for line in shown:
             print(f"    {line}")
         if not args.verbose and len(lines) > len(shown):
-            print(f"    …（前 {len(lines) - len(shown)} 行已省略，加 --verbose 看全部）")
+            print(
+                f"    …（前 {len(lines) - len(shown)} 行已省略，加 --verbose 看全部）"
+            )
     return 1
 
 
