@@ -18,6 +18,7 @@
 
 from __future__ import annotations
 
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -27,6 +28,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 
 from docs import site  # noqa: E402
+from ui import _registry  # noqa: E402
 from ui.core import catalog  # noqa: E402
 
 _fails: list[str] = []
@@ -103,6 +105,30 @@ check(
     len(site.CATEGORIES),
     len(catalog.CATEGORIES),
 )
+
+# ---------------------------------------------------------------------------
+print("\n== 目录：每个条目都对应真实存在的导出组件 ==")
+# 文档站侧边栏 / 路由全部从目录长出来：目录里有、库里没有的组件，页面标题写着
+# "Heading"，用户照着 `from ui import Heading` 却直接 ImportError。
+missing_exports: list[str] = []
+for _key, _item in catalog.ENTRIES.items():
+    _module = importlib.import_module(_item.module)
+    _declared = getattr(_module, "__all__", None)
+    if not hasattr(_module, _item.attr) or (
+        _declared is not None and _item.attr not in _declared
+    ):
+        missing_exports.append(f"{_key} -> {_item.attr}")
+check("目录条目都在实现模块里且被 __all__ 声明", missing_exports, [])
+check(
+    "目录条目都在 ui 的导出注册表里（from ui import X 可用）",
+    sorted(
+        item.attr
+        for item in catalog.ENTRIES.values()
+        if item.attr not in _registry.COMPONENT_MODULES
+    ),
+    [],
+)
+check("Heading 已登记为 ui 导出", _registry.COMPONENT_MODULES.get("Heading"), "ui.display")
 
 # ---------------------------------------------------------------------------
 print("\n== 语言：生成物与分类同步 ==")

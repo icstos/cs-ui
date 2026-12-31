@@ -2,7 +2,8 @@
 
 这一组组件都在解决「一段内容怎么显示」：
 
-* :class:`Text` 是正文；:class:`Header_1` … :class:`Header_6` 是六级标题；
+* :class:`Text` 是正文；:class:`Header_1` … :class:`Header_6` 是六级标题，
+  :class:`Heading` 是默认按二级标题（H2）样式呈现的常用入口；
 * :class:`Quote` 给一段话划出边界，:class:`Link` 让文字可点；
 * :class:`Markdown` 负责「来自别处」的文档文本。
 
@@ -32,6 +33,7 @@ __all__ = [
     "Header_4",
     "Header_5",
     "Header_6",
+    "Heading",
     "Link",
     "Markdown",
     "Quote",
@@ -136,6 +138,21 @@ class Header_6(ft.Text):
     """六级标题：14px / 600 —— 与正文同号，靠字重区分层级。"""
 
     _LEVEL = 6
+
+    def init(self) -> None:
+        _apply_heading(self, self._LEVEL)
+
+
+@ft.control
+class Heading(ft.Text):
+    """常用标题：默认按二级标题（H2）样式呈现 —— 28px / 700 / 行高 1.366。
+
+    与 :class:`Header_2` 同一套字阶映射，适合「只想放一个标题、不需要逐级选档」
+    的场景；需要严格的 H1–H6 层级时用对应的 :class:`Header_1` … :class:`Header_6`。
+    字号 / 字重 / 颜色仍可按 :class:`~flet.Text` 的属性覆盖。
+    """
+
+    _LEVEL = 2
 
     def init(self) -> None:
         _apply_heading(self, self._LEVEL)
@@ -638,6 +655,7 @@ Text("长文在窄容器里收成省略号。", max_lines=2, overflow=ft.TextOve
 
 _HEADING_CODE = """Header_1("页面主标题")      # 36 / 700 / 行高 1.222
 Header_2("分区标题")        # 28 / 700 / 行高 1.366
+Heading("常用分区标题")     # 等同 Header_2：28 / 700 / 行高 1.366
 Header_3("小节标题")        # 24 / 600 / 行高 1.438
 Header_4("段落组标题")      # 20 / 600 / 行高 1.510
 Header_5("卡片标题")        # 16 / 600 / 行高 1.582
@@ -823,6 +841,7 @@ _HEADING_SPEC = Spec(
         ),
     ],
     api=[
+        Api("Heading", "type[ft.Text]", "", "默认标题：等同 H2（28px / 700 / 行高 1.366）"),
         Api("Header_1", "type[ft.Text]", "", "H1：36px / 700 / 行高 1.222"),
         Api("Header_2", "type[ft.Text]", "", "H2：28px / 700 / 行高 1.366"),
         Api("Header_3", "type[ft.Text]", "", "H3：24px / 600 / 行高 1.438"),
@@ -836,6 +855,10 @@ _HEADING_SPEC = Spec(
         ),
     ],
     notes=[
+        info(
+            "Heading 是 H2 样式的常用入口：Heading(\"标题\") 与 Header_2(\"标题\") "
+            "字号、字重、行高、字距完全一致；需要其他层级时用对应的 Header_n。"
+        ),
         info(
             "六档对到字阶的六个档位（36 / 28 / 24 / 20 / 16 / 14），行高与字距"
             "按各自字号现算。**不要按 M3 的 theme_style 槽位来想**：那层映射一改，"

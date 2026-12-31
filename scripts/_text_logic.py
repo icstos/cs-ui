@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft
 
+import ui
 from ui.core import typography
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE
 from ui.display.text import (
@@ -27,6 +28,7 @@ from ui.display.text import (
     Header_4,
     Header_5,
     Header_6,
+    Heading,
     Quote,
 )
 
@@ -152,6 +154,18 @@ check_true(
     heads[0].style.letter_spacing < 0 < heads[-1].style.letter_spacing + 0.001,
 )
 check("调用方覆盖字号后行高重算", Header_3(size=30).style.height, typography.leading(30))
+
+# ---------------------------------------------------------------------------
+section("Heading：默认入口 = H2 样式，且能从 ui 直接导入")
+heading = Heading("常用标题")
+check("Heading 字号 = H2", heading.size, Header_2("x").size)
+check("Heading 字重 = H2", heading.weight, Header_2("x").weight)
+check("Heading 行高 = H2", heading.style.height, Header_2("x").style.height)
+check("Heading 字距 = H2", heading.style.letter_spacing, Header_2("x").style.letter_spacing)
+check("Heading 保留文字内容", heading.value, "常用标题")
+check("Heading 覆盖颜色不丢样式", Heading("x", color=ft.Colors.PRIMARY).color, ft.Colors.PRIMARY)
+check("Heading 覆盖字号后行高重算", Heading("x", size=30).style.height, typography.leading(30))
+check("from ui import Heading 可用", ui.Heading is Heading, True)
 
 # ---------------------------------------------------------------------------
 print(f"\n{_passed} passed, {len(_fails)} failed")
