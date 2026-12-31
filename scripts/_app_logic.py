@@ -15,7 +15,10 @@
 
 from __future__ import annotations
 
+import importlib
+import os
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -24,6 +27,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import flet as ft  # noqa: E402
 
+import ui.app as app_module  # noqa: E402
 from ui.app import App, _error_view  # noqa: E402
 from ui.core.i18n import t  # noqa: E402
 
@@ -61,6 +65,29 @@ def _texts(node: object) -> list[str]:
     if controls is not None:
         found.extend(_texts(controls))
     return found
+
+
+class _CaptureLogger:
+    """只收集 warning 的假日志器，用于断言 auto_routing 的告警内容。"""
+
+    def __init__(self) -> None:
+        self.records: list[str] = []
+
+    def warning(self, msg: str, *args: object, **kwargs: object) -> None:
+        """记录格式化后的 warning 文案。"""
+        self.records.append(msg % args if args else msg)
+
+
+_ROUTE_MODULE = """\
+import flet as ft
+
+
+def Home() -> ft.Control:
+    return ft.Text("home")
+
+
+route = ft.Route(index=True, component=Home)
+"""
 
 
 def _make_error(message: str = "route exploded") -> Exception:
@@ -204,6 +231,81 @@ check("未渲染错误页", len(ok_page.rendered), 1)
 check("成功路径不改标题", ok_page.title, "before")
 check("参数 name 透传", seen.get("name"), "Demo")
 check("参数 view 透传", seen.get("view"), ft.AppView.FLET_APP)
+
+# ---------------------------------------------------------------------------
+section("auto_routing：基目录解析与失败语义")
+
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp) / "project"
+    views = base / "views"
+    views.mkdir(parents=True)
+    (views / "home.py").write_text(_ROUTE_MODULE, encoding="utf-8")
+    elsewhere = Path(tmp) / "elsewhere"
+    elsewhere.mkdir()
+    original_cwd = Path.cwd()
+    original_argv0 = sys.argv[0]
+    try:
+        os.chdir(elsewhere)
+
+        by_base = App(name="ByBase", with_auto_routing=False)
+        by_base.auto_routing("views", base_dir=base)
+        check("cwd 在别处时仍按 base_dir 加载路由", len(by_base.route.children), 1)
+        check("加载到的路由为 index", by_base.route.children[0].index, True)
+
+        by_script = App(name="ByScript", with_auto_routing=False)
+        sys.argv[0] = str(base / "main.py")
+        by_script.auto_routing()
+        check("缺省 base_dir 取入口脚本所在目录", len(by_script.route.children), 1)
+        sys.argv[0] = original_argv0
+
+        missing = App(name="Missing", with_auto_routing=False)
+        caught_missing: BaseException | None = None
+        try:
+            missing.auto_routing("nope", base_dir=base)
+        except FileNotFoundError as exc:
+            caught_missing = exc
+        check("目录缺失抛 FileNotFoundError", isinstance(caught_missing, FileNotFoundError), True)
+        check(
+            "缺失错误包含解析后的绝对路径",
+            str((base / "nope").resolve()) in str(caught_missing),
+            True,
+        )
+
+        empty_views = base / "empty_views"
+        empty_views.mkdir()
+        (empty_views / "__init__.py").write_text("", encoding="utf-8")
+        capture = _CaptureLogger()
+        original_logger = app_module.logger
+        app_module.logger = capture  # type: ignore[assignment]
+        try:
+            empty_app = App(name="Empty", with_auto_routing=False)
+            empty_app.auto_routing("empty_views", base_dir=base)
+        finally:
+            app_module.logger = original_logger
+        check("0 路由仍保持 warning", len(capture.records), 1)
+        check(
+            "warning 含扫描目录的绝对路径",
+            str(empty_views.resolve()) in capture.records[0],
+            True,
+        )
+        check("0 路由不添加任何路由", empty_app.route.children, [])
+    finally:
+        os.chdir(original_cwd)
+        sys.argv[0] = original_argv0
+
+    mod_dir = Path(tmp) / "mods"
+    mod_dir.mkdir()
+    mod_name = f"_app_routes_{os.getpid()}"
+    (mod_dir / f"{mod_name}.py").write_text(_ROUTE_MODULE, encoding="utf-8")
+    sys.path.insert(0, str(mod_dir))
+    try:
+        importlib.invalidate_caches()
+        by_modules = App(name="Modules", with_auto_routing=False)
+        by_modules.auto_routing(modules=[mod_name])
+        check("直接传 modules 时不扫盘也能加载路由", len(by_modules.route.children), 1)
+    finally:
+        sys.path.remove(str(mod_dir))
+        sys.modules.pop(mod_name, None)
 
 # ---------------------------------------------------------------------------
 print()

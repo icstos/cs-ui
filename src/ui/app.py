@@ -12,10 +12,14 @@
 from __future__ import annotations
 
 import contextlib
+import importlib
+import sys
 import traceback
+from collections.abc import Sequence
 from importlib.util import module_from_spec, spec_from_file_location
 from inspect import getmembers
 from pathlib import Path
+from types import ModuleType
 
 import flet as ft
 
@@ -115,6 +119,11 @@ def _error_text(error: BaseException) -> tuple[str, str]:
         traceback.format_exception(type(error), error, error.__traceback__)
     ).strip()
     return summary, trace
+
+
+def _routes_of(module: ModuleType) -> list[ft.Route]:
+    """返回模块顶层声明的全部 ``ft.Route`` 实例（按成员名排序）。"""
+    return [obj for _, obj in getmembers(module) if isinstance(obj, ft.Route)]
 
 
 def _error_view(error: BaseException) -> ft.Control:
@@ -282,11 +291,57 @@ class App:
             return
         self.route.children.extend(route)
 
-    def auto_routing(self, file_dir: str | Path = "views") -> None:
-        """扫描 ``file_dir`` 下所有模块，收集其中的 ``ft.Route`` 实例。"""
-        routes = []
-        file_dir = Path(file_dir)
-        for file in file_dir.rglob("*.py"):
+    def auto_routing(
+        self,
+        file_dir: str | Path | None = None,
+        *,
+        base_dir: str | Path | None = None,
+        modules: Sequence[str] | None = None,
+    ) -> None:
+        """扫描 ``file_dir`` 目录或导入 ``modules``，收集其中的 ``ft.Route`` 实例。
+
+        相对路径的 ``file_dir`` 以 ``base_dir`` 为基准，而不是进程当前工作目录；
+        ``base_dir`` 缺省取入口脚本所在目录（``Path(sys.argv[0]).resolve().parent``），
+        避免从其它目录启动时找不到 ``views/``。
+
+        Args:
+            file_dir: 路由文件目录，缺省为 ``"views"``；相对路径按 ``base_dir`` 解析。
+            base_dir: 相对 ``file_dir`` 的基准目录；缺省为入口脚本所在目录。
+            modules: 直接给出的模块名列表；提供时只导入这些模块，不扫描磁盘。
+
+        Raises:
+            FileNotFoundError: 磁盘扫描模式下 ``file_dir`` 指向的目录不存在。
+        """
+        routes: list[ft.Route] = []
+        if modules is not None:
+            for name in modules:
+                routes.extend(_routes_of(importlib.import_module(name)))
+            if not routes:
+                logger.warning(
+                    "No ft.Route found in modules: %s",
+                    ", ".join(modules) or "(empty)",
+                )
+            self.add_route(routes)
+            return
+
+        raw_dir = Path(file_dir) if file_dir is not None else Path("views")
+        if raw_dir.is_absolute():
+            directory = raw_dir.resolve()
+        else:
+            root = (
+                Path(base_dir).resolve()
+                if base_dir is not None
+                else Path(sys.argv[0]).resolve().parent
+            )
+            directory = (root / raw_dir).resolve()
+        if not directory.is_dir():
+            raise FileNotFoundError(
+                f"auto_routing directory not found: {directory} "
+                f"(file_dir={raw_dir}); pass an existing file_dir / base_dir "
+                "or modules=[...]"
+            )
+
+        for file in directory.rglob("*.py"):
             if file.name == "__init__.py":
                 continue
             spec = spec_from_file_location(file.stem, file)
@@ -295,11 +350,9 @@ class App:
             module = module_from_spec(spec)
             if spec.loader is not None:
                 spec.loader.exec_module(module)
-            routes.extend(
-                obj for _, obj in getmembers(module) if isinstance(obj, ft.Route)
-            )
+            routes.extend(_routes_of(module))
         if not routes:
-            logger.warning("No ft.Route found in %s", file_dir.resolve())
+            logger.warning("No ft.Route found in %s", directory)
         self.add_route(routes)
 
     def _show_error(self, page: ft.Page, error: BaseException) -> None:
