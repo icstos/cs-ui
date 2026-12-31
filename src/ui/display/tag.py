@@ -63,6 +63,7 @@ def _build_tag(
     icon: ft.IconData | None,
     dense: bool,
     solid: bool,
+    tooltip: str | None = None,
 ) -> ft.Container:
     """纯构造函数：给定一档 ``theme_mode`` 的配色配置，产出标签控件。
 
@@ -91,6 +92,7 @@ def _build_tag(
             3,
         ),
         border=None if solid else ft.Border.all(1, ft.Colors.with_opacity(EDGE, tone.text)),
+        tooltip=tooltip,
         content=ft.Row(
             spacing=SPACE["1"],
             tight=True,
@@ -125,6 +127,7 @@ def Tag(
     icon: ft.IconData | None = None,
     dense: bool = False,
     solid: bool = False,
+    tooltip: str | None = None,
 ) -> ft.Control:
     """一枚只读的语义标签。
 
@@ -135,11 +138,14 @@ def Tag(
         dense: 紧凑档：字号 11、图标 12、左右 8px。用于卡片内的标签行。
         solid: 实底档：实底打底 + 实底前景文字。只在必须一眼
             看到时才用 —— 一屏超过两枚实底标签就变成"到处在喊"。
+        tooltip: 悬停提示文案；标签本身放不下完整说明时补一句。
 
     Returns:
         随 ``theme_mode`` 自动重绘的控件节点：浅色 / 深色各自取该档配色。
     """
-    return themed(lambda colors: _build_tag(colors, text, role, icon, dense, solid))
+    return themed(
+        lambda colors: _build_tag(colors, text, role, icon, dense, solid, tooltip)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -225,6 +231,7 @@ SPEC = Spec(
         Api("icon", "ft.IconData | None", "None", "文字左侧的小图标，与文字同色"),
         Api("dense", "bool", "False", "紧凑档：字号 11、图标 12、左右 8px"),
         Api("solid", "bool", "False", "实底档：accent_fill 打底 + accent_on 文字"),
+        Api("tooltip", "str | None", "None", "悬停提示文案"),
     ],
     notes=[
         info(
