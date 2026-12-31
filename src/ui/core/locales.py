@@ -212,7 +212,12 @@ _ZH_CN: dict[str, object] = {
             "range": "{name}：0 ~ {max}",
         },
         "image": {"size": "缩略图尺寸", "unit": "张"},
-        "app": {"not_found": "当前页未定义", "back_home": "回到首页"},
+        "app": {
+            "not_found": "当前页未定义",
+            "back_home": "回到首页",
+            "error_title": "应用启动失败",
+            "error_hint": "渲染应用时发生异常。修复后请重新启动；本次运行将以非零退出码结束。",
+        },
         "file": {
             "choose": "选择文件",
             "choose_dir": "选择文件夹",
@@ -454,7 +459,12 @@ _ZH_TW: dict[str, object] = {
             "range": "{name}：0 ~ {max}",
         },
         "image": {"size": "縮圖尺寸", "unit": "張"},
-        "app": {"not_found": "目前頁面未定義", "back_home": "回到首頁"},
+        "app": {
+            "not_found": "目前頁面未定義",
+            "back_home": "回到首頁",
+            "error_title": "應用啟動失敗",
+            "error_hint": "渲染應用時發生例外。修正後請重新啟動；本次執行將以非零退出碼結束。",
+        },
         "file": {
             "choose": "選擇檔案",
             "choose_dir": "選擇資料夾",
@@ -696,7 +706,12 @@ _EN_US: dict[str, object] = {
             "range": "{name}: 0 – {max}",
         },
         "image": {"size": "Thumbnail size", "unit": "images"},
-        "app": {"not_found": "Page not found", "back_home": "Back to home"},
+        "app": {
+            "not_found": "Page not found",
+            "back_home": "Back to home",
+            "error_title": "Application failed to start",
+            "error_hint": "An exception occurred while rendering the app. Fix it and restart; this run will exit with a non-zero code.",
+        },
         "file": {
             "choose": "Choose file",
             "choose_dir": "Choose folder",

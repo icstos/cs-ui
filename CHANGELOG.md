@@ -25,6 +25,11 @@
 
 ### Fixed
 
+- 修复 `App.run()` 吞掉所有异常、退出码仍为 0 的问题：启动渲染失败时清掉残留
+  浮层，在页面上渲染错误控件（异常摘要 + 可滚动 traceback + 提示），窗口关闭后
+  以 `SystemExit(1)` 结束（`__cause__` 为原始异常）；`ft.run` 自身抛出的启动前
+  异常记录日志后原样上抛。补充 `ui.app.error_title` / `ui.app.error_hint` 三语
+  文案与 `scripts/_app_logic.py` 单测。
 - 修复 ui-mcp 中 `Text` 缺失、`list_components()` 漏掉普通函数组件的问题。
 - 修复 ui-mcp 类型描述携带 `Annotated[...]` 闭包内存地址、索引内容不可复现的问题。
 

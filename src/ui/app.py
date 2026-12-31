@@ -3,6 +3,10 @@
 ``App.run()`` 就是 ``ft.run(lambda page: page.render(self._app))`` —— 唯一的要求是
 根视图走 ``page.render`` + ``Router(manage_views=False)``（见 :mod:`ui.core.float_layer`：
 视图栈会盖住 ``page.overlay``，浮层面板全部失灵）。
+
+启动期异常不静默失败：首次渲染抛出的异常会被记录到日志、在页面上渲染错误控件
+（摘要 + 可滚动 traceback），应用退出后 ``App.run()`` 以 ``SystemExit(1)``
+结束进程；``ft.run`` 自身在启动前抛出的异常则原样向上抛，不再被吞掉。
 """
 
 from __future__ import annotations
@@ -18,11 +22,18 @@ import flet as ft
 from ui.core import fonts
 from ui.core.config import logger
 from ui.core.constants import StyleType
-from ui.core.i18n import use_t
+from ui.core.i18n import t, use_t
 from ui.core.responsive import apply_responsive
 from ui.core.session import provide_session, session_for
 from ui.core.theme import apply_theme
-from ui.core.tokens import FONT_SIZE, RADIUS
+from ui.core.tokens import (
+    FONT_SIZE,
+    FONT_WEIGHT,
+    ICON_SIZE,
+    RADIUS,
+    SPACE,
+    elevation,
+)
 from ui.input.button import Button
 
 
@@ -91,6 +102,112 @@ def NotFoundView() -> ft.Control:
         bgcolor=ft.Colors.SURFACE_CONTAINER,
         padding=20,
         border_radius=RADIUS["lg"],
+    )
+
+
+# ---------------------------------------------------------------------------
+# 启动失败错误页（异常时替换整页，保证用户看得见、程序不假装成功）
+# ---------------------------------------------------------------------------
+def _error_text(error: BaseException) -> tuple[str, str]:
+    """把异常整理成 ``(单行摘要, 完整 traceback)``，供错误控件展示。"""
+    summary = f"{type(error).__name__}: {error}"
+    trace = "".join(
+        traceback.format_exception(type(error), error, error.__traceback__)
+    ).strip()
+    return summary, trace
+
+
+def _error_view(error: BaseException) -> ft.Control:
+    """启动渲染失败时展示的错误控件：错误摘要、说明与可滚动的 traceback。
+
+    不依赖主题会话 / 语言 hook（失败可能就出在主题或路由初始化上）：
+    只用设计令牌与 Flutter 能解析的语义色角色，保证错误页本身不会再抛。
+    """
+    summary, trace = _error_text(error)
+    return ft.Container(
+        expand=True,
+        alignment=ft.Alignment.CENTER,
+        padding=ft.Padding.all(SPACE["6"]),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        content=ft.Container(
+            width=760,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOWEST,
+            border=ft.Border.all(1, ft.Colors.ERROR),
+            border_radius=ft.BorderRadius.all(RADIUS["lg"]),
+            padding=ft.Padding.all(SPACE["6"]),
+            shadow=elevation(3),
+            content=ft.Column(
+                tight=True,
+                spacing=SPACE["3"],
+                horizontal_alignment=ft.CrossAxisAlignment.START,
+                controls=[
+                    ft.Row(
+                        spacing=SPACE["3"],
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        controls=[
+                            ft.Container(
+                                width=36,
+                                height=36,
+                                alignment=ft.Alignment.CENTER,
+                                border_radius=ft.BorderRadius.all(RADIUS["sm"]),
+                                bgcolor=ft.Colors.with_opacity(0.12, ft.Colors.ERROR),
+                                content=ft.Icon(
+                                    ft.Icons.ERROR_OUTLINE_ROUNDED,
+                                    size=ICON_SIZE["lg"],
+                                    color=ft.Colors.ERROR,
+                                ),
+                            ),
+                            ft.Column(
+                                tight=True,
+                                spacing=2,
+                                controls=[
+                                    ft.Text(
+                                        t("ui.app.error_title"),
+                                        size=FONT_SIZE["title"],
+                                        weight=FONT_WEIGHT["semibold"],
+                                        color=ft.Colors.ON_SURFACE,
+                                    ),
+                                    ft.Text(
+                                        summary,
+                                        size=FONT_SIZE["body"],
+                                        color=ft.Colors.ERROR,
+                                        selectable=True,
+                                        max_lines=3,
+                                        overflow=ft.TextOverflow.ELLIPSIS,
+                                    ),
+                                ],
+                            ),
+                        ],
+                    ),
+                    ft.Text(
+                        t("ui.app.error_hint"),
+                        size=FONT_SIZE["small"],
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                    ft.Container(
+                        width=712,
+                        height=340,
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                        border_radius=ft.BorderRadius.all(RADIUS["md"]),
+                        padding=ft.Padding.all(SPACE["3"]),
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        content=ft.Column(
+                            scroll=ft.ScrollMode.AUTO,
+                            spacing=0,
+                            controls=[
+                                ft.Text(
+                                    trace,
+                                    size=FONT_SIZE["small"],
+                                    color=ft.Colors.ON_SURFACE_VARIANT,
+                                    selectable=True,
+                                ),
+                            ],
+                        ),
+                    ),
+                ],
+            ),
+        ),
     )
 
 
@@ -185,15 +302,51 @@ class App:
             logger.warning("No ft.Route found in %s", file_dir.resolve())
         self.add_route(routes)
 
+    def _show_error(self, page: ft.Page, error: BaseException) -> None:
+        """在页面上渲染启动错误控件。
+
+        失败渲染可能已经往 ``page.overlay`` 挂了半个浮层；先清掉，再把整页
+        替换成错误控件（摘要 + 可滚动 traceback），让用户直接看到失败原因。
+        """
+        with contextlib.suppress(Exception):
+            page.overlay.clear()
+        with contextlib.suppress(Exception):
+            page.title = f"{self.name} · {t('ui.app.error_title')}"
+        page.render(lambda: _error_view(error))
+
     def run(self) -> None:
+        """启动应用并阻塞到窗口关闭。
+
+        启动期异常不会被吞掉：首次渲染 ``_app`` 失败时记录日志并在页面上渲染
+        错误控件；窗口关闭、``ft.run`` 返回后抛 ``SystemExit(1)``，保证进程
+        以非零退出码结束。``ft.run`` 自身（启动前配置）抛出的异常记录日志后
+        原样向上抛，绝不静默当成成功。
+
+        Raises:
+            SystemExit: 启动渲染失败且应用退出后，退出码为 ``1``（``__cause__``
+                是原始异常）。
+        """
         # 浏览器读不到服务端文件系统：随包字体必须先铺到 assets 目录，Web 端才按
         # 相对路径取得到（桌面端直接用绝对路径，不必复制）。这一步要在 ft.run 之前，
         # 否则静态资源目录已经映射完了。
         if self.view == ft.AppView.WEB_BROWSER and self.assets_dir:
             fonts.stage_fonts(self.assets_dir)
+        failure: BaseException | None = None
+
+        def boot(page: ft.Page) -> None:
+            """页面会话入口：把启动渲染失败转成错误页，并记下原始异常。"""
+            nonlocal failure
+            try:
+                page.render(self._app)
+            except Exception as exc:  # noqa: BLE001 - 任何启动异常都要上屏并记录退出码
+                failure = exc
+                with contextlib.suppress(Exception):
+                    logger.error("App startup failed: %s", exc, exc_info=exc)
+                self._show_error(page, exc)
+
         try:
             ft.run(
-                lambda page: page.render(self._app),
+                boot,
                 name=self.name,
                 host=self.host,
                 port=self.port,
@@ -205,10 +358,12 @@ class App:
                 no_cdn=self.no_cdn,
                 export_asgi_app=self.export_asgi_app,
             )
-        except Exception as e:
-            error_message = f"Error: {e!s}\n\n message:\n{traceback.format_exc()}"
+        except Exception as exc:
             with contextlib.suppress(Exception):
-                logger.error(error_message)
+                logger.error("App failed to launch: %s", exc, exc_info=exc)
+            raise
+        if failure is not None:
+            raise SystemExit(1) from failure
 
 
 if __name__ == "__main__":
