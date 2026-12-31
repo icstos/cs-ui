@@ -74,7 +74,9 @@ def test_raw_controls_are_whitelisted() -> None:
                 "multi_select.py",
                 "date_input.py",
                 "datetime_input.py",
-                "color_picker.py",
+                # ColorPicker 的视图层（状态机/纯逻辑/视图/SPEC 三件套）：
+                # 十六进制与 RGB/HSL 数值框仍是面板内的无边框专用输入。
+                "_color_picker_view.py",
                 "code.py",
                 "cascader.py",
                 "questionnaire.py",
@@ -113,7 +115,8 @@ def test_composite_targets_use_framework() -> None:
         ("display/tree.py", ("SearchField(",)),
         ("feedback/alert_dialog.py", ("Input(",)),
         ("feedback/progress_bar.py", ("Slider(",)),
-        ("feedback/tour.py", ("Switch(",)),
+        # 演示（示例页）随 SPEC 拆到 _tour_spec.py，开关仍复用框架组件。
+        ("feedback/_tour_spec.py", ("Switch(",)),
         ("ai/tasks.py", ("ProgressBar(",)),
         ("display/image_gridview.py", ("Slider(",)),
     )

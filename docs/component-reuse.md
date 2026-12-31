@@ -36,7 +36,7 @@
 | `display/tree.py` 过滤示例 | `ft.TextField(height=40)` | `SearchField(width=240)` | 32px 基线、聚焦态与全站一致 |
 | `feedback/alert_dialog.py` 邀请表单 | `ft.TextField(prefix_icon=...)` | `Input().ui(prefix=...)` | 标签 + 32px 输入 + 居中前缀图标 |
 | `feedback/progress_bar.py` 示例滑块 | `ft.Slider` | `input.Slider` | 复用框架滑块（32px 高与气泡逻辑） |
-| `feedback/tour.py` 示例开关 | `ft.Switch` | `input.Switch` | 复用自绘 40×24 轨道与居中滑块 |
+| `feedback/_tour_spec.py` 示例开关 | `ft.Switch` | `input.Switch` | 复用自绘 40×24 轨道与居中滑块（演示随 SPEC 拆分） |
 | `ai/tasks.py` 进度条 | `ft.ProgressBar` | `feedback.ProgressBar(progress=...)` | 轨道自动取前景色 15% 透明 |
 | `display/image_gridview.py` 尺寸滑块 | `ft.Slider` | `input.Slider(width=180)` | 复用框架滑块与回调语义 `float -> None` |
 
@@ -50,7 +50,7 @@
 | `input/number_input.py` | `TextField` | 数字框 + 步进按钮一体化实现 |
 | `input/multi_select.py` | `TextField` | 多选标签 + 输入组合的底层输入 |
 | `input/date_input.py` / `datetime_input.py` | `TextField` | 面板触发态需要 `ignore_pointers` / 无边框 |
-| `input/color_picker.py` | `TextField` | 色值十六进制 / RGB 数值是面板内无边框专用输入 |
+| `input/_color_picker_view.py` | `TextField` | 色值十六进制 / RGB 数值是面板内无边框专用输入（ColorPicker 视图层） |
 | `input/code.py` | `TextField` | 代码编辑器需要透明输入层叠在高亮层上 |
 | `input/cascader.py` | `TextField` | 级联面板内的无边框过滤输入 |
 | `ai/questionnaire.py` / `ai/composer.py` / `ai/chat_container.py` | `TextField` | 问卷行内填空、对话输入多行/附件槽位等专用编辑区域 |

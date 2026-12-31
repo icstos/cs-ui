@@ -75,6 +75,17 @@ ALLOW: dict[str, dict[str, str]] = {
     "core/i18n.py": {"覆盖缺口": "语言切换菜单，由 ft.PopupMenuButton 原生提供键盘导航"},
     "core/theme.py": {"覆盖缺口": "主题切换按钮，由 ft.IconButton 原生提供键盘导航"},
     "app.py": {"覆盖缺口": "示例应用入口，非组件库契约对象"},
+    # 以下组件把控件树绘制拆到私有视图模块（纯逻辑 / 视图 / SPEC 三件套）；
+    # 交互状态机与键盘/语义契约仍登记在公开组件模块的 CONTRACT 条目里。
+    "layout/_advanced_tabs_view.py": {
+        "覆盖缺口": "视图层：交互状态机与键盘/语义契约登记在 layout/advanced_tabs.py"
+    },
+    "feedback/_tour_view.py": {
+        "覆盖缺口": "视图层：交互状态机与键盘/语义契约登记在 feedback/tour.py"
+    },
+    "input/_color_picker_view.py": {
+        "覆盖缺口": "视图层：交互状态机与键盘/语义契约登记在 input/color_picker.py"
+    },
     # AI 应用容器属于应用层组合，设计原则与组件契约分开
     "ai/chat_container.py": {"覆盖缺口": "应用层对话容器，非交互组件契约"},
     "ai/tasks.py": {"覆盖缺口": "应用层任务列表，非交互组件契约"},

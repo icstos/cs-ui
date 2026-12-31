@@ -9,6 +9,16 @@
 
 ### Changed
 
+- 拆分巨型组件模块，保持公开导入路径与行为不变：
+  - `advanced_tabs`：纯逻辑 `advanced_tabs_logic.py`（原 `_tab_logic.py` 保留兼容
+    re-export）、状态机 `advanced_tabs.py`、视图 `_advanced_tabs_view.py`、文档
+    `_advanced_tabs_spec.py`；渲染从状态机中独立出来，`SPEC` 改为按需加载。
+  - `tour`：纯逻辑 `tour_logic.py`（锚点 / 卡片 / 遮罩 / 宿主几何）、状态机
+    `tour.py`、视图 `_tour_view.py`、文档 `_tour_spec.py`。
+  - `color_picker`：纯逻辑 `color_picker_logic.py`、状态机 `color_picker.py`、
+    视图 `_color_picker_view.py`、文档 `_color_picker_spec.py`。
+  - 拆分后全部单文件 ≤ 1200 行（最大 865 行），所有函数带完整类型注解；
+    纯逻辑模块可直接 import 复算，`SPEC` 不再随导入组件构建。
 - ui-mcp 索引内容刷新：组件描述统一取官网 `SPEC` 摘要；`Text` 与普通函数组件
   （`Button`、`Tag`、`MetricCard`、`MenuBar`、`StatusBar`、`ProgressBar`、`CodeEditor`）
   补齐进索引与组件清单；同步 README 索引统计与「三套组件形态」说明。

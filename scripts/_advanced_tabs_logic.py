@@ -1,7 +1,7 @@
 """高级标签页纯逻辑与状态机单测（不需要窗口）。
 
 覆盖两层：
-* ``ui.layout._tab_logic`` 的纯函数：区域规范化、同区拖拽、固定 / 取消固定落点、
+* ``ui.layout.advanced_tabs_logic`` 的纯函数：区域规范化、同区拖拽、固定 / 取消固定落点、
   关闭候选、关闭后激活下标、菜单禁用态、定宽布局、滚轮 / 揭示滚动、菜单夹边；
 * ``ui.layout.advanced_tabs.AdvancedTabs`` 的状态变更：选中、重排、关闭（含
   ``on_close`` 返回 False 拦截、关当前后的右邻 / 左邻选择）、固定、静音、新建与
@@ -23,7 +23,7 @@ from types import SimpleNamespace
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from ui.layout._tab_logic import (  # noqa: E402
+from ui.layout.advanced_tabs_logic import (  # noqa: E402
     active_after_removal,
     canonical_order,
     clamp_menu_position,
