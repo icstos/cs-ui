@@ -41,12 +41,12 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_line
 from ui.core.float_layer import use_float_layer
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.responsive import adaptive_field, use_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, ICON_SIZE, disabled_layer
 from ui.input.input import Label
 from ui.input.panel_field import (

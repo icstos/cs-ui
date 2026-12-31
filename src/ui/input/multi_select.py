@@ -44,13 +44,13 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.empty import empty_line
 from ui.core.events import truthy
 from ui.core.float_layer import overlay_usable, use_float_layer
 from ui.core.format import format_list
 from ui.core.i18n import t, use_t
 from ui.core.responsive import adaptive_field, use_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,

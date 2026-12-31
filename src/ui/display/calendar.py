@@ -49,8 +49,8 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.fastpath import fast_control
 from ui.core.format import (
     calendar_title,
     first_weekday,
@@ -60,6 +60,7 @@ from ui.core.format import (
 )
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     FONT_SIZE,
@@ -445,19 +446,23 @@ class Calendar:
     # 视图主体
     # ==================================================================
     def _weekday_row(self) -> ft.Control:
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             # 一条 1px 发丝线把表头和日期分开：42 个数字堆在一起时，
             # 没有它很难一眼看出"星期这一行"到哪儿结束。
             border=ft.Border.only(bottom=hairline()),
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 spacing=0,
                 controls=[
-                    ft.Container(
+                    fast_control(
+                        ft.Container,
                         expand=True,
                         height=WEEKDAY_H,
                         alignment=ft.Alignment.CENTER,
-                        content=ft.Text(
-                            label,
+                        content=fast_control(
+                            ft.Text,
+                            value=label,
                             size=FONT_SIZE["small"],
                             color=ft.Colors.ON_SURFACE_VARIANT,
                         ),
@@ -471,7 +476,8 @@ class Calendar:
         year, month = self._view
         days = month_grid(year, month, self._first_day())
         rows = [
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=0,
                 controls=[
                     self._day_cell(day, (day.year, day.month) == (year, month))
@@ -480,9 +486,10 @@ class Calendar:
             )
             for row in range(GRID_ROWS)
         ]
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             padding=_SECTION_PAD,
-            content=ft.Column(spacing=0, tight=True, controls=rows),
+            content=fast_control(ft.Column, spacing=0, tight=True, controls=rows),
         )
 
     def _day_cell(self, day: _dt.date, in_month: bool) -> ft.Control:
@@ -509,9 +516,7 @@ class Calendar:
             color = _OUT_MONTH_FG
 
         if not enabled:
-            bg: ft.ColorValue | None = (
-                disabled_layer("container") if picked else None
-            )
+            bg: ft.ColorValue | None = disabled_layer("container") if picked else None
         elif picked:
             bg = ft.Colors.PRIMARY
         elif hovered:
@@ -519,7 +524,8 @@ class Calendar:
         else:
             bg = None
 
-        pill = ft.Container(
+        pill = fast_control(
+            ft.Container,
             width=DOT,
             height=DOT,
             bgcolor=bg,
@@ -528,8 +534,9 @@ class Calendar:
             border=(_TODAY_BORDER if today and enabled and not picked else None),
             border_radius=RADIUS["full"],
             alignment=ft.Alignment.CENTER,
-            content=ft.Text(
-                str(day.day),
+            content=fast_control(
+                ft.Text,
+                value=str(day.day),
                 size=FONT_SIZE["body"],
                 color=color,
                 weight=FONT_WEIGHT["semibold"]
@@ -541,7 +548,8 @@ class Calendar:
         if self.cell_content is None:
             # 没有附加内容时不再套一层 Column：容器自身就能把胶囊居中，
             # 42 个格子每格少一个控件。
-            return ft.Container(
+            return fast_control(
+                ft.Container,
                 expand=True,
                 height=self.cell_height,
                 padding=_DAY_CELL_PAD,
@@ -557,16 +565,22 @@ class Calendar:
         body: list[ft.Control] = [pill]
         extra = self.cell_content(day)
         if extra is not None:
-            body.append(ft.Container(content=extra, padding=ft.Padding.only(top=2)))
+            body.append(
+                fast_control(
+                    ft.Container, content=extra, padding=ft.Padding.only(top=2)
+                )
+            )
 
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             expand=True,
             height=self.cell_height,
             padding=_DAY_CELL_PAD,
             on_click=None if not enabled else (lambda _e, d=day: self.select(d)),
             on_hover=None if not enabled else (lambda e, d=day: self._hover_cell(d, e)),
             tooltip=format_date(day, long=True) if enabled else None,
-            content=ft.Column(
+            content=fast_control(
+                ft.Column,
                 spacing=0,
                 tight=True,
                 alignment=ft.MainAxisAlignment.CENTER,
@@ -578,7 +592,8 @@ class Calendar:
     def _year_body(self) -> ft.Control:
         year = self._view[0]
         rows = [
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=0,
                 controls=[
                     self._month_unit(year, row * UNIT_COLS + col + 1)
@@ -587,7 +602,7 @@ class Calendar:
             )
             for row in range(UNIT_ROWS)
         ]
-        return ft.Column(spacing=SPACE["2"], tight=True, controls=rows)
+        return fast_control(ft.Column, spacing=SPACE["2"], tight=True, controls=rows)
 
     def _month_unit(self, year: int, month: int) -> ft.Control:
         """年视图里的一个月。点它 = 回到该月的日视图。"""
@@ -603,7 +618,8 @@ class Calendar:
         else:
             color = ft.Colors.ON_SURFACE
 
-        pill = ft.Container(
+        pill = fast_control(
+            ft.Container,
             # 宽度跟着文字走（不是定宽）：``11月`` 与 ``Nov`` 差一倍，
             # 钉死宽度在英文界面里会变成一个空荡荡的长胶囊。
             padding=ft.Padding.symmetric(
@@ -612,20 +628,23 @@ class Calendar:
             bgcolor=ft.Colors.PRIMARY if picked else (_HOVER_BG if hovered else None),
             border_radius=RADIUS["full"],
             alignment=ft.Alignment.CENTER,
-            content=ft.Text(
-                month_cell(month),
+            content=fast_control(
+                ft.Text,
+                value=month_cell(month),
                 size=FONT_SIZE["body"],
                 color=color,
                 weight=FONT_WEIGHT["semibold"] if picked else FONT_WEIGHT["regular"],
             ),
         )
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             expand=True,
             height=self.cell_height + SPACE["3"],
             on_click=lambda _e, m=month: self._pick_month(year, m),
             on_hover=lambda e, k=key: self._hover_unit(k, e.data),
             tooltip=calendar_title(year, month),
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 alignment=ft.MainAxisAlignment.CENTER,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[pill],
@@ -656,13 +675,16 @@ class Calendar:
             rows.append(self._month_body())
         if self.footer is not None:
             rows.append(
-                ft.Container(
-                    padding=ft.Padding.only(top=SPACE["3"]), content=self.footer
+                fast_control(
+                    ft.Container,
+                    padding=ft.Padding.only(top=SPACE["3"]),
+                    content=self.footer,
                 )
             )
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=self.width,
-            content=ft.Column(spacing=0, tight=True, controls=rows),
+            content=fast_control(ft.Column, spacing=0, tight=True, controls=rows),
         )
 
 
@@ -783,7 +805,9 @@ def _marked() -> ft.Control:
         ),
         [],
     )
-    return ft.Container(max_width=620, alignment=ft.Alignment.TOP_LEFT, content=cal.ui())
+    return ft.Container(
+        max_width=620, alignment=ft.Alignment.TOP_LEFT, content=cal.ui()
+    )
 
 
 @ft.component

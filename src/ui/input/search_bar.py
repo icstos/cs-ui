@@ -30,8 +30,8 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import CONTROL_HEIGHT, ICON_SIZE, RADIUS, SPACE
 from ui.core.typography import text_style
 from ui.display.list_tile import ListTile

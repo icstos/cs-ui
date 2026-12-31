@@ -36,7 +36,7 @@ from ui.chart._data import (
     x_axis_labels,
     y_axis_label_size,
 )
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 
 __all__ = ["ScatterChart"]
 

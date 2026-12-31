@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Example, Spec, run
+from ui.core.spec import Example, Spec, run
 from ui.core.tokens import FONT_SIZE, ICON_SIZE
 
 __all__ = ["BreadCrumb", "Crumb"]

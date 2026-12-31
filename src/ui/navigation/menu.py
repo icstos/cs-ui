@@ -60,11 +60,12 @@ from typing import Any
 import flet as ft
 
 from ui.core.a11y import normalize_key, roving_next
-from ui.core.doc import Example, Spec, run
 from ui.core.events import truthy
+from ui.core.fastpath import fast_control
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.i18n import t, use_t
 from ui.core.motion import animate
+from ui.core.spec import Example, Spec, run
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -630,7 +631,9 @@ class Menu:
         只在可见行间移动，禁用行自动跳过；焦点环由 ``_row_view`` 根据
         ``_focused_key`` 点亮，不抢内层输入框的按键。
         """
-        rows = visible_rows(self.items, self._effective_expanded(), collapsed=self.collapsed)
+        rows = visible_rows(
+            self.items, self._effective_expanded(), collapsed=self.collapsed
+        )
         keys = [item.key for item, _ in rows]
         if not keys:
             return
@@ -638,7 +641,11 @@ class Menu:
         name = normalize_key(getattr(e, "key", e))
         active = self._focused_key
         if active not in keys or active in disabled:
-            active = self.selected_key if self.selected_key in keys and self.selected_key not in disabled else ""
+            active = (
+                self.selected_key
+                if self.selected_key in keys and self.selected_key not in disabled
+                else ""
+            )
         if not active:
             active = keys[0]
         if name in ("ENTER", "SPACE"):
@@ -682,7 +689,9 @@ class Menu:
         body: list[ft.Control] = []
 
         if self.header is not None and not self.collapsed:
-            body.append(ft.Container(content=self.header, padding=_HEADER_PAD))
+            body.append(
+                fast_control(ft.Container, content=self.header, padding=_HEADER_PAD)
+            )
 
         for item, depth in rows:
             group = group_starts.get(item.key)
@@ -702,7 +711,9 @@ class Menu:
             )
 
         if self.footer is not None and not self.collapsed:
-            body.append(ft.Container(content=self.footer, padding=_FOOTER_PAD))
+            body.append(
+                fast_control(ft.Container, content=self.footer, padding=_FOOTER_PAD)
+            )
         if self.show_collapse_arrow:
             body.append(self._collapse_arrow())
 
@@ -718,19 +729,20 @@ class Menu:
             ),
             controls=body,
         )
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=None if self.collapsed else self.width,
-            content=ft.KeyboardListener(
-                content=column, on_key_down=self._on_key_down
-            ),
+            content=ft.KeyboardListener(content=column, on_key_down=self._on_key_down),
         )
 
     def _group_title(self, group: MenuGroup) -> ft.Control:
         """分组标题：小一号、更淡，只做视觉切分。"""
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             padding=_GROUP_PAD,
-            content=ft.Text(
-                group.text,
+            content=fast_control(
+                ft.Text,
+                value=group.text,
                 size=FONT_SIZE["small"],
                 color=FG_MUTED,
                 weight=FONT_WEIGHT["medium"],
@@ -751,21 +763,23 @@ class Menu:
             )
             for item in _tops(self.items)
         ]
-        return ft.Row(spacing=0, tight=True, controls=tabs)
+        return fast_control(ft.Row, spacing=0, tight=True, controls=tabs)
 
     def _tab(self, item: MenuItem, selected: bool, hovered: bool) -> ft.Control:
         """顶栏的一项。悬停只换字色 —— 顶栏不铺底色（见下）。"""
         size = self._size_key
         icon = (
-            ft.Icon(
-                item.icon,
+            fast_control(
+                ft.Icon,
+                icon=item.icon,
                 size=ROW_ICON[size],
                 color=self._icon_fg(item, selected, False, hovered),
             )
             if item.icon
             else None
         )
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             height=row_height(size),
             padding=_TAB_PAD,
             alignment=ft.Alignment.CENTER,
@@ -778,14 +792,16 @@ class Menu:
                 if selected and not item.disabled
                 else _TAB_BORDER_IDLE
             ),
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 spacing=ICON_GAP,
                 tight=True,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     *([icon] if icon else []),
-                    ft.Text(
-                        item.text,
+                    fast_control(
+                        ft.Text,
+                        value=item.text,
                         size=ROW_TEXT[size],
                         color=self._fg(item, selected, False, hovered),
                         weight=FONT_WEIGHT["medium"]
@@ -829,7 +845,8 @@ class Menu:
             # 折叠后只剩图标，选中项的**父级**也必须亮起来：选中项本身藏在
             # 子菜单里看不见，整条图标栏里不给任何标记，用户就找不到自己在哪。
             lit = selected or in_path
-            return ft.Container(
+            return fast_control(
+                ft.Container,
                 width=row_height(size),
                 height=row_height(size),
                 alignment=ft.Alignment.CENTER,
@@ -840,8 +857,9 @@ class Menu:
                 if lit
                 else None,
                 animate=animate("state"),
-                content=ft.Icon(
-                    item.icon or ft.Icons.CIRCLE_OUTLINED,
+                content=fast_control(
+                    ft.Icon,
+                    icon=item.icon or ft.Icons.CIRCLE_OUTLINED,
                     size=ROW_ICON[size],
                     color=self._icon_fg(item, lit, False, hovered),
                 ),
@@ -861,8 +879,9 @@ class Menu:
             pad_left = max(0, pad_left - DOT_SIZE - ICON_GAP)
         if item.icon is not None:
             leading.append(
-                ft.Icon(
-                    item.icon,
+                fast_control(
+                    ft.Icon,
+                    icon=item.icon,
                     size=ROW_ICON[size],
                     color=self._icon_fg(item, selected, in_path, hovered),
                 )
@@ -873,7 +892,8 @@ class Menu:
             trailing.append(self._badge(item, lit=selected))
         if item.children:
             trailing.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     width=CHEVRON_BOX,
                     height=CHEVRON_BOX,
                     alignment=ft.Alignment.CENTER,
@@ -889,16 +909,18 @@ class Menu:
                     clip_behavior=ft.ClipBehavior.NONE,
                     rotate=math.pi if expanded else 0,
                     animate_rotation=animate("state"),
-                    content=ft.Icon(
-                        ft.Icons.EXPAND_MORE,
+                    content=fast_control(
+                        ft.Icon,
+                        icon=ft.Icons.EXPAND_MORE,
                         size=CHEVRON,
                         color=FG_DISABLED if item.disabled else FG_MUTED,
                     ),
                 )
             )
 
-        label = ft.Text(
-            item.text,
+        label = fast_control(
+            ft.Text,
+            value=item.text,
             size=ROW_TEXT[size],
             color=self._fg(item, selected, in_path, hovered),
             weight=FONT_WEIGHT["medium"]
@@ -909,7 +931,8 @@ class Menu:
             expand=True,
         )
 
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             height=row_height(size),
             padding=_row_padding(pad_left),
             border_radius=RADIUS["lg"],
@@ -929,7 +952,8 @@ class Menu:
             key=scroll_key(item.key) if selected else None,
             on_click=None if item.disabled else self._click,
             on_hover=hover_handler,
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 spacing=ICON_GAP,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[*leading, label, *trailing],
@@ -980,7 +1004,8 @@ class Menu:
 
     def _dot(self, disabled: bool = False) -> ft.Control:
         """小圆点：可用时跟选中文字同色，禁用时退到禁用前景。"""
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=DOT_SIZE,
             height=DOT_SIZE,
             border_radius=RADIUS["full"],
@@ -994,18 +1019,16 @@ class Menu:
         视线会被它拽走。改成中性淡底后它只提供信息、不参与层级竞争；行被选中时
         转成淡主色底，免得压在淡蓝底上糊掉。
         """
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             padding=_BADGE_PAD,
             border_radius=RADIUS["full"],
             bgcolor=_BADGE_BG if item.disabled or not lit else _BADGE_BG_LIT,
-            content=ft.Text(
-                str(item.badge),
+            content=fast_control(
+                ft.Text,
+                value=str(item.badge),
                 size=FONT_SIZE["caption"],
-                color=FG_DISABLED
-                if item.disabled
-                else FG_SELECTED
-                if lit
-                else FG,
+                color=FG_DISABLED if item.disabled else FG_SELECTED if lit else FG,
                 weight=FONT_WEIGHT["medium"],
                 no_wrap=True,
             ),
@@ -1025,7 +1048,8 @@ class Menu:
           没有这条线，它和禁用行的视觉差别几乎为零。
         """
         closed = self.collapsed
-        button = ft.Container(
+        button = fast_control(
+            ft.Container,
             # 与菜单行同高 —— 它是"菜单的最后一行"，不该自带另一套尺寸。
             height=row_height(self._size_key),
             # ``alignment`` 不只是对齐：设了它，Container 才会撑满可用宽度（Flutter
@@ -1037,7 +1061,8 @@ class Menu:
             ink=True,
             tooltip=t("ui.menu.expand") if closed else t("ui.menu.collapse"),
             on_click=lambda _e: self.set_collapsed(not closed),
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 spacing=ICON_GAP,
                 tight=True,
                 alignment=(
@@ -1047,8 +1072,11 @@ class Menu:
                 ),
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    ft.Icon(
-                        ft.Icons.CHEVRON_RIGHT if closed else ft.Icons.CHEVRON_LEFT,
+                    fast_control(
+                        ft.Icon,
+                        icon=(
+                            ft.Icons.CHEVRON_RIGHT if closed else ft.Icons.CHEVRON_LEFT
+                        ),
                         size=CHEVRON,
                         color=FG_MUTED,
                     ),
@@ -1056,8 +1084,9 @@ class Menu:
                         []
                         if closed
                         else [
-                            ft.Text(
-                                t("ui.menu.collapse"),
+                            fast_control(
+                                ft.Text,
+                                value=t("ui.menu.collapse"),
                                 size=FONT_SIZE["small"],
                                 color=FG_MUTED,
                             )
@@ -1066,7 +1095,8 @@ class Menu:
                 ],
             ),
         )
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             margin=_COLLAPSE_WRAP_MARGIN,
             padding=_COLLAPSE_WRAP_PAD,
             border=_COLLAPSE_WRAP_BORDER,
@@ -1317,7 +1347,10 @@ SPEC = Spec(
             "选中项 12% 主色底 + 主色字；它的祖先只转主色、不铺底 —— "
             "一层标「你在哪」，另一层标「你从哪来」。",
         ),
-        ("展开箭头", "16px 的箭头转 180°，150ms ease-out（motion.state）；旋转是属性动画，能吃补间。"),
+        (
+            "展开箭头",
+            "16px 的箭头转 180°，150ms ease-out（motion.state）；旋转是属性动画，能吃补间。",
+        ),
         ("圆点 / 徽标", "圆点标「有新内容」，徽标是计数。两个前导符号不会同时出现。"),
         ("折叠行", "底部一枚左对齐的折叠按钮，与行同高，上方一条发丝线。"),
         ("分组标题", "更小更淡的一行字，只做视觉切分，不参与展开与选中逻辑。"),

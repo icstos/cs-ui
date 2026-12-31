@@ -21,10 +21,10 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.responsive import adaptive_field, use_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.styles import INPUT_RADIUS, menu_surface, outline_input
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, SPACE
 from ui.input.button import Button

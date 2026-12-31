@@ -32,9 +32,10 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core import fonts
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_line
+from ui.core.fastpath import fast_control
 from ui.core.i18n import t, use_t
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import use_theme_colors
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, ThemeModeColors
 from ui.input.button import Button
@@ -93,14 +94,19 @@ def _color(line: str, colors: ThemeModeColors) -> ft.ColorValue:
     return colors.text(_ROLE[match.group(1).lower()])
 
 
+#: 日志行的行盒：整块面板共用一份（每行 new 一个 TextStyle 是白扔的值对象）。
+_LINE_STYLE = ft.TextStyle(height=1.6)
+
+
 def _log_text(line: str, colors: ThemeModeColors) -> ft.Text:
-    return ft.Text(
-        line,
+    return fast_control(
+        ft.Text,
+        value=line,
         size=FONT_SIZE["small"],
         color=_color(line, colors),
         font_family=fonts.monospace_family(),
         font_family_fallback=fonts.monospace_font_fallback(),
-        style=ft.TextStyle(height=1.6),
+        style=_LINE_STYLE,
     )
 
 
@@ -152,14 +158,16 @@ class LogContainer:
                     padding=ft.Padding.only(top=SPACE["6"]),
                 )
             ]
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             height=self.height,
             bgcolor=PANEL,
             border=ft.Border.all(1, LINE),
             border_radius=RADIUS["md"],
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.SelectionArea(
-                content=ft.ListView(
+                content=fast_control(
+                    ft.ListView,
                     expand=1,
                     spacing=2,
                     padding=ft.Padding.all(SPACE["2"]),
@@ -254,7 +262,9 @@ def _stream() -> ft.Control:
 def _colors() -> ft.Control:
     """五个级别的着色；最后一行故意写「fail=0」，它仍是 INFO 的蓝色。"""
     logs = ft.use_memo(lambda: LogContainer(logs=list(_LEVELS), height=170), [])
-    return ft.Container(max_width=620, alignment=ft.Alignment.TOP_LEFT, content=logs.ui())
+    return ft.Container(
+        max_width=620, alignment=ft.Alignment.TOP_LEFT, content=logs.ui()
+    )
 
 
 @ft.component

@@ -39,7 +39,7 @@ import dataclasses
 import inspect
 import logging
 import weakref
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import dataclass
 from typing import Any, TypeVar
 
@@ -84,18 +84,26 @@ class _LazyLogger:
 logger: _LazyLogger = _LazyLogger()
 
 __all__ = [
+    "ControlBuildPlan",
     "FletCompatCapabilities",
+    "adopt_type_name",
+    "build_from_plan",
     "can_patch_overlay_tree",
     "can_rebind_overlay_tree",
     "carry_control_identities",
     "carry_control_identity",
+    "control_state",
+    "fast_build_supported",
     "flet_compat_capabilities",
+    "has_notifier",
     "mount_component",
     "overlay_session_index",
     "patch_overlay_session",
+    "plan_fast_build",
     "probe_flet_compat",
     "rebind_overlay_parents",
     "reset_flet_compat_cache",
+    "restore_class_hash",
     "run_with_renderer_context",
     "supports_overlay_patch",
     "unfreeze_overlay_tree",
@@ -940,3 +948,193 @@ def run_with_renderer_context(
         if renderer is not None:
             with contextlib.suppress(Exception):
                 renderer.pop_context(key)
+
+
+# ---------------------------------------------------------------------------
+# 控件构造快路径（ui.core.fastpath 的底层原语）
+# ---------------------------------------------------------------------------
+# flet 1.2 的控件是 @dataclass + Prop 描述符：__init__ 会把**全部字段**（Container
+# 74 个）逐个赋值，每个都要过一次 Prop.__set__（读 _values、比默认值、判冻结）。
+# 快路径用 object.__new__ 跳过 __init__，只把非默认值直接写进稀疏的 _values ——
+# 与 Prop.__set__ 的存储完全同构，结果逐字段相等。
+#
+# 「哪些私有字段、怎么读写」只允许出现在本模块：准入名单、等价自检与计数在
+# ui.core.fastpath；flet 升级改了内部结构时 fast_build_supported() 返回 False，
+# fastpath 自动退回正常构造。
+
+
+@dataclass(slots=True)
+class ControlBuildPlan:
+    """一个类的快路径构造计划（由 :func:`plan_fast_build` 生成，只读）。
+
+    Attributes:
+        cls: 要构造的类。
+        defaults: Prop 字段 → 声明默认值（等于默认值的入参不写进 ``_values``）。
+        factories: 结构字段 → ``default_factory``（未传参时补一份新容器）。
+        plain: 跳过字段 / 普通字段 → 默认值（写进实例字典）。
+        names: 该类全部 dataclass 字段名（用来拒绝未知字段）。
+        required: 没有默认值的必填字段（缺了就该让 dataclass 抛它自己的 TypeError）。
+        is_control: ``True`` = 控件（要分配 ``_i`` / ``_internals`` / ``_c``）。
+        has_init: 是否需要调用 ``init()``（子类覆盖了 ``BaseControl.init``）。
+        type_name: Dart 侧控件类型名（``_c``），首次自检时从正常构造的实例上抄来。
+        verified: 是否已通过快 / 慢等价自检（由 :mod:`ui.core.fastpath` 置位）。
+    """
+
+    cls: type
+    defaults: dict[str, Any]
+    factories: dict[str, Callable[[], Any]]
+    plain: dict[str, Any]
+    names: frozenset[str]
+    required: frozenset[str]
+    is_control: bool
+    has_init: bool
+    type_name: str = ""
+    verified: bool = False
+
+
+def fast_build_supported() -> tuple[bool, str]:
+    """探测 flet 的控件结构是否仍支持快路径。
+
+    Returns:
+        ``(可用, 原因)``；不可用时「原因」是一句人话（写进日志与 ``explain()``）。
+    """
+    try:
+        from flet.controls.base_control import BaseControl
+        from flet.controls.id_counter import ControlId
+    except Exception as exc:  # noqa: BLE001 - 导入失败即不可用
+        return False, f"无法导入 flet 控件内核：{exc}"
+    reasons: list[str] = []
+    for attr in ("_prop_defaults", "_structural_fields"):
+        if not hasattr(ft.Container, attr):
+            reasons.append(f"flet.Container 缺 {attr}")
+    if not callable(getattr(ControlId, "next", None)):
+        reasons.append("flet ControlId.next 不可调用")
+    if not hasattr(BaseControl, "init"):
+        reasons.append("flet BaseControl 缺 init()")
+    if not hasattr(ft.Container, "__dataclass_fields__"):
+        reasons.append("flet 控件不再是 dataclass")
+    return (not reasons), "；".join(reasons)
+
+
+def plan_fast_build(cls: type, *, control: bool) -> ControlBuildPlan | None:
+    """为类生成快路径构造计划；结构不符合（缺 ``_prop_defaults`` 等）返回 ``None``。
+
+    Args:
+        cls: 要构造的类（控件或 ``@value`` 值对象）。
+        control: ``True`` = 控件；``False`` = 值对象（不分配控件 id）。
+
+    Returns:
+        构造计划；``None`` 表示这个类不适合走快路径。
+    """
+    prop_defaults = getattr(cls, "_prop_defaults", None)
+    structural = getattr(cls, "_structural_fields", None)
+    if not isinstance(prop_defaults, dict) or structural is None:
+        return None
+    if not hasattr(cls, "__dataclass_fields__"):
+        return None
+    defaults: dict[str, Any] = {}
+    factories: dict[str, Callable[[], Any]] = {}
+    plain: dict[str, Any] = {}
+    names: set[str] = set()
+    required: set[str] = set()
+    for item in dataclasses.fields(cls):
+        names.add(item.name)
+        if item.name in ("_values", "_dirty"):
+            continue  # 这两个由 build_from_plan 直接建
+        if (
+            item.init
+            and item.default is dataclasses.MISSING
+            and item.default_factory is dataclasses.MISSING
+        ):
+            required.add(item.name)
+        if item.metadata.get("skip", False):
+            # 跳过字段（如 data）：dataclass 仍会给它赋默认值 → 写进实例字典
+            if item.default is not dataclasses.MISSING:
+                plain[item.name] = item.default
+            elif item.default_factory is not dataclasses.MISSING:
+                factories[item.name] = item.default_factory
+            continue
+        if item.name in prop_defaults:
+            defaults[item.name] = prop_defaults[item.name]
+        elif item.default_factory is not dataclasses.MISSING:
+            factories[item.name] = item.default_factory
+        elif item.default is not dataclasses.MISSING:
+            plain[item.name] = item.default
+    has_init = False
+    if control:
+        from flet.controls.base_control import BaseControl
+
+        has_init = cls.init is not BaseControl.init
+    return ControlBuildPlan(
+        cls=cls,
+        defaults=defaults,
+        factories=factories,
+        plain=plain,
+        names=frozenset(names),
+        required=frozenset(required),
+        is_control=control,
+        has_init=has_init,
+    )
+
+
+def build_from_plan(plan: ControlBuildPlan, fields: Mapping[str, Any]) -> Any:
+    """按计划构造一个实例（跳过 dataclass ``__init__``，结果与正常构造逐字段相等）。
+
+    Args:
+        plan: :func:`plan_fast_build` 的返回值。
+        fields: 与 ``cls(**fields)`` 相同的入参（调用方已确认字段名都在 ``plan.names`` 里）。
+
+    Returns:
+        新实例：``_values`` 只含非默认值，``_dirty`` 为空，控件另有 ``_i`` / ``_c`` /
+        ``_internals`` 并已执行 ``init()``。
+    """
+    obj = object.__new__(plan.cls)
+    state = obj.__dict__
+    values: dict[str, Any] = {}
+    state["_values"] = values
+    state["_dirty"] = {}
+    if plan.is_control:
+        from flet.controls.id_counter import ControlId
+
+        state["_internals"] = {}
+        state["_i"] = ControlId.next()
+        state["_c"] = plan.type_name
+    defaults = plan.defaults
+    for name, value in fields.items():
+        default = defaults.get(name, _MISSING)
+        if default is _MISSING:
+            state[name] = value  # 结构字段（controls / data …）：普通实例属性
+        elif value != default:
+            values[name] = value
+    for name, default in plan.plain.items():
+        if name not in fields:
+            state[name] = default
+    for name, factory in plan.factories.items():
+        if name not in fields:
+            state[name] = factory()
+    if plan.has_init:
+        obj.init()
+        obj._dirty.clear()
+    return obj
+
+
+def adopt_type_name(plan: ControlBuildPlan, sample: Any) -> None:
+    """从一份**正常构造**的实例上抄下 Dart 侧类型名（``_c``，类属性上没有）。"""
+    plan.type_name = str(getattr(sample, "_c", "") or "")
+
+
+def control_state(obj: Any) -> dict[str, Any]:
+    """实例字典快照（去掉自增的控件 id ``_i``），供快 / 慢等价自检逐字段比对。"""
+    return {key: value for key, value in obj.__dict__.items() if key != "_i"}
+
+
+def has_notifier(obj: Any) -> bool:
+    """实例是否带变更通知器（``Page`` 会在 ``init`` 里挂 ``_notify``）——有就不走快路径。"""
+    return hasattr(obj, "_notify")
+
+
+def restore_class_hash(cls: type) -> None:
+    """补回 dataclass(eq=True) 置空的 ``__hash__``（正常构造是在 ``__post_init__`` 里补的）。"""
+    from flet.controls.base_control import BaseControl
+
+    cls.__hash__ = BaseControl.__hash__

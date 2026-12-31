@@ -2,7 +2,7 @@
 
 **这个包的门面是惰性的**（PEP 562），理由和 :mod:`ui` 顶层一样，但代价更隐蔽：
 
-``ui.core`` 是每个组件模块的父包 —— ``from ui.core.doc import Spec`` 这行看起来
+``ui.core`` 是每个组件模块的父包 —— ``from ui.core.spec import Spec`` 这行看起来
 只想要一个文档数据类，实际会先执行本文件的 ``__init__``。所以这里**不能有
 star-import**：一旦有，只要 import 任何一个组件，就要连带加载 i18n（651 键 × 3 语
 的文案表）、theme、logger（拖进 ``logging.handlers`` + ``pickle``）、format……
@@ -126,6 +126,9 @@ _ORIGIN: dict[str, str] = {
     "INPUT_RADIUS": ".styles",
     "outline_input": ".styles",
     "underline_input": ".styles",
+    # fastpath —— 控件构造快路径（热路径逐行逐格造控件时用，见 ui.core.fastpath）
+    "fast_control": ".fastpath",
+    "fast_value": ".fastpath",
     # fonts —— 随包字体（阿里巴巴普惠体 Regular/Bold / JetBrains Mono）+ 平台回退链
     "BOLD_FAMILY": ".fonts",
     "BOLD_FONT_FILE": ".fonts",

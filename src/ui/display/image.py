@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, warn
+from ui.core.spec import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import ICON_SIZE
 
 __all__ = ["Image"]

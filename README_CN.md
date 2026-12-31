@@ -460,15 +460,19 @@ from ui import Button, Card, Column, Container, Divider, Row, Text, TextField, f
 `ui.__all__` 由 flet 全部公开名 + 各子包 `__all__` + 子模块名 + `ft` 拼成（数量随 flet
 版本变化，用 `len(ui.__all__)` 取当前值）。
 
-**导入是懒的**：`import ui` 只加载 `flet` 本身（约 0.2s），组件在第一次被访问时才从所属子包
+**导入是懒的**：`import ui` 只加载 `flet` 本身（约 50ms），组件在第一次被访问时才从所属子包
 导入。全量 star-import 的实测代价是 **1.4s** —— `ui.chart` 单它就把 matplotlib + plotly 拖进来
 （约 0.62s），536 个逐属性反射再花约 0.59s。
 
 ```python
-import ui              # ~0.2s
-ui.Container           # ~35ms，顺带把 ui.layout 导进来（一次性）
+import ui              # ~50ms（几乎全是 flet 本身）
+ui.Container           # 首次访问 ~50ms：组件模块 + 它的依赖，一次性
 ui.BarChart            # 只有真用到图表时才会导入 ui.chart
 ```
+
+组件模块的冷启动也按"用不到就不付"拆过（见 [`docs/performance.md`](docs/performance.md)）：
+组件只从 `ui.core.spec` 取文档数据类（不拉文档渲染器），语义色表与 `THEME_COLORS`
+首次访问才解算，`ui.core.session` 不在导入期求值 `ft.Page`。
 
 `dir(ui)` 仍返回完整名字表，IDE 补全与 `from ui import *` 行为不变。名字 → 子包的映射在
 `src/ui/_registry.py`，由脚本生成，**改了组件必须重生成**：
@@ -477,6 +481,24 @@ ui.BarChart            # 只有真用到图表时才会导入 ui.chart
 python scripts/gen_ui_registry.py           # 新增 / 删除组件后
 python scripts/gen_ui_registry.py --check   # 校验是否与源码一致
 ```
+
+## 性能
+
+三条曲线可测、可回归（完整分析、瓶颈定位与约定见 [`docs/performance.md`](docs/performance.md)）：
+
+```bash
+python scripts/bench.py                     # 冷启动 / 组件构建 / 热路径函数
+python scripts/bench.py --baseline scripts/bench_baseline.json
+```
+
+- **控件构造快路径**：`ui.core.fastpath.fast_control(ft.Container, …)` 与 `ft.Container(…)`
+  同参同义，但跳过 flet dataclass 的 74 个默认值赋值（单控件 ~9.8µs → ~1.2µs）。
+  首次使用做快 / 慢等价自检，不一致自动回退正常构造；准入名单、探测、计数可用
+  `fastpath.explain()` 查看。
+- **实测**（CPython 3.12 / flet 1.2.2）：Tree 300 行 + 勾选框 33.3 → 8.1 ms、Heatmap 365 格
+  9.8 → 2.3 ms、Menu 84 行 12.9 → 3.8 ms、Calendar 4.4 → 1.1 ms；`import ui.navigation.menu`
+  190 → 103 ms。
+- **导入链**：组件从 `ui.core.spec` 取文档数据类，语义色表惰性解算，导入期不求值 `ft.Page`。
 
 ## 回归
 
@@ -499,6 +521,8 @@ python scripts/check_all.py --stage visual  # 真机截图 + 灰块检测（会�
 | `_typography_logic.py` | 排印律：行高公式、字距在字阶上与档位逐项相等、六级标题单调、86 条 |
 | `_responsive_logic.py` | 断点表与 `ResponsiveRow` 逐项相同、档位单调且边界左闭右开、同档不重绘、限宽取 `min()`、私有字段不漏进序列化树 |
 | `_*_logic.py` | 各组件纯逻辑（状态推导、取值边界、回调、冻结树降级） |
+| `_fastpath_logic.py` | 控件构造快路径契约：快 / 慢构造逐字段相等（含序列化载荷）、回退边界、`explain()` 快照、热组件确实走快路径、导入纯净度 |
+| `_perf_logic.py` | 性能结构契约：样式值对象缓存、面板闭合不构建、Tree 行不外包手势层 |
 | `_ui_mcp_logic.py` | MCP 索引契约：范式与代码一致、常量只收底座、同名可分辨、中文别名不指向已删符号 |
 | `_doc_check.py` | 73 个组件页面的 SPEC / 示例 / API 完整性（示例真跑一遍） |
 | `gen_ui_registry.py --check` | `ui.__all__` 与注册表不漂移 |

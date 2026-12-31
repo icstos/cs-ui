@@ -24,7 +24,7 @@ import flet as ft
 
 from ui.core.constants import LayoutType
 from ui.core.responsive import use_compact
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer, selected_layer
 from ui.core.typography import text_style
 from ui.input.input import Label

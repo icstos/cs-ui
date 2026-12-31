@@ -52,7 +52,7 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.spec import Api, Example, Spec, info, run, tip
 from ui.core.tokens import FONT_SIZE, accent_soft, state_layer
 
 __all__ = ["Step", "StepItem"]

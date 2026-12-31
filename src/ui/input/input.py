@@ -28,10 +28,10 @@ from typing import TYPE_CHECKING
 import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.i18n import t
 from ui.core.responsive import adaptive_field, use_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.styles import outline_input, outline_input_padding_y
 from ui.core.tokens import (
     CONTROL_HEIGHT,

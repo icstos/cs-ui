@@ -36,10 +36,10 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.fonts import monospace_family, monospace_font_fallback
 from ui.core.motion import animate
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import use_theme_colors
 from ui.core.tokens import (
     FONT_SIZE,

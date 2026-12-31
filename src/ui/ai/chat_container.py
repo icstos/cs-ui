@@ -32,9 +32,9 @@ from collections.abc import Callable, Sequence
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.constants import StyleType
 from ui.core.motion import animate, curve_of, duration_of
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.input.button import Button
 from ui.core.tokens import (
     CONTENT_MAX,

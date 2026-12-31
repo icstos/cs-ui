@@ -34,8 +34,8 @@ from typing import Any
 import flet as ft
 
 from ui.core.constants import StyleType
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.i18n import t
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,

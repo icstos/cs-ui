@@ -41,6 +41,9 @@ _BOILERPLATE_DOCS = (
     "An enumeration.",
 )
 
+#: ``getattr(mod, name, _MISSING)`` 的哨兵：区分「没有这个属性」与「值是 None」
+_MISSING = object()
+
 # 库里各模块自带的示例入口（`def App()` / `main()` / 模板页），不是公共 API
 _DEMO_ENTRY_NAMES = {
     "App",
@@ -711,9 +714,14 @@ def scan() -> dict[str, Any]:
         if mod.__name__ not in _CONST_MODULES:
             continue
         for name in getattr(mod, "__all__", ()) or ():
-            if name.startswith("_") or name not in vars(mod):
+            if name.startswith("_"):
                 continue
-            value = vars(mod)[name]
+            # 用 getattr 而不是 vars(mod)[name]：模块可以把自己的常量做成惰性
+            # （PEP 562 ``__getattr__``，如 tokens 的 SEMANTIC / THEME_COLORS），
+            # 它们不在模块字典里，但确实是公共 API，索引里不能缺。
+            value = getattr(mod, name, _MISSING)
+            if value is _MISSING:
+                continue
             const = _const_entry(
                 name,
                 value,

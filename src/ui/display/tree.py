@@ -48,10 +48,11 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
 from ui.core.empty import EMPTY_HEIGHT, empty_line
 from ui.core.events import truthy
+from ui.core.fastpath import fast_control
 from ui.core.i18n import t, use_t
+from ui.core.spec import Api, Example, Spec, info, run, tip
 from ui.core.tokens import (
     FONT_SIZE,
     RADIUS,
@@ -670,14 +671,14 @@ class Tree:
         controls.append(self._label(row, selected, disabled))
         if row.node.trailing:
             controls.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     padding=_TRAILING_PAD,
-                    content=ft.Text(
-                        row.node.trailing,
+                    content=fast_control(
+                        ft.Text,
+                        value=row.node.trailing,
                         size=TRAILING_SIZE,
-                        color=DISABLED_FG
-                        if disabled
-                        else ft.Colors.ON_SURFACE_VARIANT,
+                        color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
                         no_wrap=True,
                     ),
                 )
@@ -740,13 +741,15 @@ class Tree:
         **handlers: object,
     ) -> ft.Container:
         """行容器本体：高度、内边距、底色与内容行。"""
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             height=self.node_height,
             margin=_ROW_MARGIN,
             padding=_row_padding(indent),
             border_radius=_ROW_RADIUS,
             bgcolor=bgcolor,
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 spacing=0,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=controls,
@@ -767,12 +770,16 @@ class Tree:
         cells: list[ft.Control] = []
         for _ in range(depth):
             cells.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     width=self.indent,
                     height=self.node_height,
                     alignment=ft.Alignment.CENTER,
-                    content=ft.Container(
-                        width=1, height=self.node_height, bgcolor=GUIDE_COLOR
+                    content=fast_control(
+                        ft.Container,
+                        width=1,
+                        height=self.node_height,
+                        bgcolor=GUIDE_COLOR,
                     ),
                 )
             )
@@ -781,18 +788,22 @@ class Tree:
     def _arrow(self, row: _Row, disabled: bool) -> ft.Control:
         """展开箭头：叶子留等宽占位，保证同级的文字左边缘对齐。"""
         if not row.children:
-            return ft.Container(width=ARROW_BOX, height=ARROW_BOX)
+            return fast_control(ft.Container, width=ARROW_BOX, height=ARROW_BOX)
 
         expanded = row.key in self.expanded
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=ARROW_BOX,
             height=ARROW_BOX,
             alignment=ft.Alignment.CENTER,
             border_radius=_ARROW_RADIUS,
-            content=ft.Icon(
-                ft.Icons.KEYBOARD_ARROW_DOWN
-                if expanded
-                else ft.Icons.KEYBOARD_ARROW_RIGHT,
+            content=fast_control(
+                ft.Icon,
+                icon=(
+                    ft.Icons.KEYBOARD_ARROW_DOWN
+                    if expanded
+                    else ft.Icons.KEYBOARD_ARROW_RIGHT
+                ),
                 size=18,
                 color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
             ),
@@ -803,26 +814,30 @@ class Tree:
     def _checkbox(self, row: _Row, state: _Check, disabled: bool) -> ft.Control:
         """三态复选框：选中是实心方块 + 对勾，半选是一条短横。"""
         if state is _Check.CHECKED:
-            box = ft.Container(
+            box = fast_control(
+                ft.Container,
                 width=CHECK_BOX,
                 height=CHECK_BOX,
                 border_radius=_CHECK_RADIUS,
                 bgcolor=DISABLED_BG if disabled else ft.Colors.PRIMARY,
                 alignment=ft.Alignment.CENTER,
-                content=ft.Icon(
-                    ft.Icons.CHECK,
+                content=fast_control(
+                    ft.Icon,
+                    icon=ft.Icons.CHECK,
                     size=12,
                     color=DISABLED_FG if disabled else ft.Colors.ON_PRIMARY,
                 ),
             )
         elif state is _Check.HALF:
-            box = ft.Container(
+            box = fast_control(
+                ft.Container,
                 width=CHECK_BOX,
                 height=CHECK_BOX,
                 border_radius=_CHECK_RADIUS,
                 bgcolor=DISABLED_BG if disabled else ft.Colors.PRIMARY,
                 alignment=ft.Alignment.CENTER,
-                content=ft.Container(
+                content=fast_control(
+                    ft.Container,
                     width=8,
                     height=2,
                     border_radius=_HALF_BAR_RADIUS,
@@ -832,7 +847,8 @@ class Tree:
         else:
             # 空框必须真的空心：写 Colors.TRANSPARENT 时 Flutter 侧会画出一块
             # 灰底，深色主题下看着像"半灰的实心块"，和勾选态撞在一起。
-            box = ft.Container(
+            box = fast_control(
+                ft.Container,
                 width=CHECK_BOX,
                 height=CHECK_BOX,
                 border_radius=_CHECK_RADIUS,
@@ -840,7 +856,8 @@ class Tree:
                 border=_CHECK_BORDER_OFF if disabled else _CHECK_BORDER,
             )
 
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=CHECK_HIT,
             height=CHECK_HIT,
             margin=_CHECK_MARGIN,
@@ -850,13 +867,15 @@ class Tree:
         )
 
     def _icon(self, row: _Row, disabled: bool) -> ft.Control:
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=18,
             height=18,
             margin=_ICON_MARGIN,
             alignment=ft.Alignment.CENTER,
-            content=ft.Icon(
-                row.node.icon,
+            content=fast_control(
+                ft.Icon,
+                icon=row.node.icon,
                 size=16,
                 color=DISABLED_FG if disabled else ft.Colors.ON_SURFACE_VARIANT,
             ),
@@ -883,10 +902,11 @@ class Tree:
         needle = self._query.casefold()
         at = row.node.label.casefold().find(needle) if needle else -1
         if at < 0:
-            return ft.Text(row.node.label, **common)
+            return fast_control(ft.Text, value=row.node.label, **common)
 
         end = at + len(needle)
-        return ft.Text(
+        return fast_control(
+            ft.Text,
             spans=[
                 ft.TextSpan(row.node.label[:at]),
                 ft.TextSpan(

@@ -25,8 +25,8 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.constants import LayoutType
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.responsive import is_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import CONTROL_HEIGHT, SPACE
 from ui.input.input import Label
 

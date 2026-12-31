@@ -729,6 +729,35 @@ Python 侧不抛异常 **≠** Flutter 侧渲染成功：裸字符串混进 `con
 Python 解释器优先用 `py -3.12`；若 shell 里的 `python` 指向未安装 flet 的版本，
 改用明确的 Python 3.12 解释器路径。""",
     },
+    {
+        "topic": "performance",
+        "title": "热路径性能：逐行 / 逐格造控件用 fast_control，先量再改",
+        "tags": ["性能", "fastpath", "渲染", "构建", "bench"],
+        "body": """**先量再改**（`python scripts/bench.py`）：三条曲线 —— 冷启动（子进程 import）、
+组件构建（`ui()` 到控件树，无页面渲染器）、热路径纯函数。`--json` 存档，
+`--baseline scripts/bench_baseline.json` 比对（超 +25% 且 ≥0.5ms 才报回归）。
+
+**构建期的钱花在哪儿**：flet 控件是 dataclass + Prop 描述符，`ft.Container()` 会把
+74 个字段逐个赋值（其中 70 个是默认值）。所以「一屏几百行」的渲染函数里：
+
+    from ui.core.fastpath import fast_control
+    row = fast_control(ft.Container, height=32, padding=..., content=...)   # ≈1.2µs
+    label = fast_control(ft.Text, value=text, size=14, no_wrap=True)         # ≈1.1µs
+
+与 `ft.X(...)` **同参同义**，但只收关键字参数（`ft.Icon(ft.Icons.ADD)` → `icon=ft.Icons.ADD`）。
+首次使用会做快 / 慢等价自检，不一致 / 子类 / 非准入类自动退回正常构造；
+`ui.core.fastpath.explain()` 可查 `eligible` / `verified` / `rejected` / `calls`。
+
+**别做的事**：不要缓存已挂载的控件（冻结树不能复用）；不要在组件里每次重绘新建
+`ft.Padding` / `ft.BorderRadius` / `ft.Animation`（走模块级常量或 `motion.animate()`）；
+悬停 / 选中这类高频状态放在**行组件**里（`use_state`），不要放在列表对象上 —— 否则
+划过一行重绘整棵树。
+
+**回归门禁**：`python scripts/_fastpath_logic.py`（快路径等价 + 导入纯净度）、
+`python scripts/_perf_logic.py`（样式缓存 / 面板闭合不构建 / 行不外包手势层）。
+规范全文：`docs/performance.md`。""",
+    },
+
 ]
 
 

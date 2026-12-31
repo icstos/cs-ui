@@ -56,11 +56,11 @@ from typing import Any
 import flet as ft
 
 from ui.core.config import logger
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block
 from ui.core.events import truthy
 from ui.core.i18n import t, use_t
 from ui.core.motion import animate
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import use_theme
 from ui.input.button import Button
 from ui.core.tokens import (

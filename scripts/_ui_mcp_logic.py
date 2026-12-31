@@ -301,6 +301,12 @@ check_true("主题条款讲 build_scheme，而不是 color_scheme_seed", "build_
 check_true("主题条款提醒 dark_theme 也要写", "dark_theme" in theme_body)
 check_true("布局条款记住 STRETCH 的代价", "intrinsic_height" in guidelines.get("layout")["body"])
 check_true("frozen 条款含结构补丁不上屏", "结构补丁" in guidelines.get("frozen")["body"])
+check_true("性能条款存在", "performance" in topics)
+perf_body = guidelines.get("performance")["body"]
+check_true(
+    "性能条款讲 fast_control、bench 与等价自检",
+    all(word in perf_body for word in ("fast_control", "bench.py", "explain()")),
+)
 check_true("历史版本条款已并入 1.2.2（不单列 1.1.x / 1.2.0 / 1.2.1）", not ({"flet-1.1.3", "flet-1.1.4", "flet-1.2.0", "flet-1.2.1"} & topics))
 check_true("1.2.2 条款存在", "flet-1.2.2" in topics)
 guide_122 = guidelines.get("flet-1.2.2")["body"]

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, warn
+from ui.core.spec import Api, Example, Spec, caption, info, run, warn
 from ui.core.tokens import CONTROL_HEIGHT, FONT_SIZE, ICON_SIZE, RADIUS, SPACE, disabled_layer
 from ui.core.typography import text_style
 

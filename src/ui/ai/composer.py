@@ -35,8 +35,8 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.motion import animate
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,

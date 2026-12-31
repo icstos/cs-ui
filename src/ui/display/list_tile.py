@@ -27,7 +27,7 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.input.button import Button
 from ui.input.switch import Switch as ToggleSwitch
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE

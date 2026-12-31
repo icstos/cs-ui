@@ -41,7 +41,7 @@ from collections.abc import Sequence
 
 import flet as ft
 
-from ui.core.doc import Example, Spec, info, run, tip
+from ui.core.spec import Example, Spec, info, run, tip
 from ui.core.theme import themed
 from ui.core.tokens import (
     FONT_SIZE,

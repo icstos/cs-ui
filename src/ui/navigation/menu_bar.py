@@ -43,8 +43,8 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.motion import duration_of
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.styles import menu_surface
 from ui.core.tokens import (
     FONT_SIZE,

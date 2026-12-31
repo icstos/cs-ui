@@ -21,7 +21,7 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Example, Spec, run
+from ui.core.spec import Example, Spec, run
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, hairline
 
 __all__ = ["AppBar"]

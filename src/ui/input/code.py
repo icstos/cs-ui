@@ -36,7 +36,6 @@ from dataclasses import replace
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.fonts import (
     active_family,
     body_font_fallback,
@@ -45,6 +44,7 @@ from ui.core.fonts import (
 )
 from ui.core.i18n import register_messages, use_t
 from ui.core.motion import animate, animate_style, curve_of, duration_of
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import use_theme_colors
 from ui.core.tokens import (
     FONT_SIZE,

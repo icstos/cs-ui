@@ -50,11 +50,12 @@ from typing import Any
 import flet as ft
 
 from ui.core.color import ramp
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_line
+from ui.core.fastpath import fast_control
 from ui.core.format import first_weekday as locale_first_weekday
 from ui.core.format import format_date, format_number, month_name, weekday_names
 from ui.core.i18n import t, use_t
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import theme_state, use_theme
 from ui.core.tokens import FONT_SIZE, PRIMARY_SEEDS, SPACE, overlay
 
@@ -103,9 +104,7 @@ SCALE_ANCHORS: dict[str, str] = {
 #: 为什么仍然要预先算好两套：M3 的 ``ColorScheme`` 是"语义角色"，推不出
 #: "由浅到深的 4 级绿"；而色值一旦是具体十六进制，就必须自己按模式各备一份。
 COLOR_THEMES: dict[str, dict[str, tuple[str, ...]]] = {
-    name: {
-        mode: ramp(base, SCALE_STEPS, mode) for mode in ("light", "dark")
-    }
+    name: {mode: ramp(base, SCALE_STEPS, mode) for mode in ("light", "dark")}
     for name, base in SCALE_ANCHORS.items()
 }
 
@@ -136,6 +135,12 @@ class HeatmapItem:
     def has_value(self) -> bool:
         """是否有有效数值（> 0）。"""
         return self.value is not None and self.value > 0
+
+
+#: 一周七天的日期偏移：格子只加偏移，不再每格 new 一个 ``timedelta``。
+_ROW_OFFSETS: tuple[_dt.timedelta, ...] = tuple(
+    _dt.timedelta(days=row) for row in range(SEVEN)
+)
 
 
 def _as_date(raw: Any) -> _dt.date:
@@ -462,6 +467,10 @@ class Heatmap:
     def _day_at(self, col: int, row: int) -> _dt.date:
         return self._origin + _dt.timedelta(days=col * SEVEN + row)
 
+    def _col_origin(self, col: int) -> _dt.date:
+        """第 ``col`` 列第 0 行的日期：整列共用一个 ``timedelta``，行内只加偏移。"""
+        return self._origin + _dt.timedelta(days=col * SEVEN)
+
     def _painted(self, day: _dt.date) -> bool:
         """这一天是否要画（``False`` = 透明的空气格，只占位不显示）。"""
         if self.fill_calendar_leading:
@@ -471,10 +480,15 @@ class Heatmap:
     # =====================================================================
     # 渲染：网格
     # =====================================================================
-    def _cell_control(self, col: int, row: int) -> ft.Control:
-        day = self._day_at(col, row)
+    def _cell_control(
+        self, col: int, row: int, *, col_origin: _dt.date | None = None
+    ) -> ft.Control:
+        """一个格子。``col_origin`` 由 :meth:`_build_grid` 整列算一次传进来。"""
+        base = self._col_origin(col) if col_origin is None else col_origin
+        day = base + _ROW_OFFSETS[row]
         item = self._days.get(day)
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=self._cell,
             height=self._cell,
             bgcolor=self._color_of(item) if self._painted(day) else None,
@@ -482,18 +496,21 @@ class Heatmap:
         )
 
     def _build_grid(self) -> ft.Control:
-        return ft.Row(
-            spacing=self._gap_x,
-            tight=True,
-            controls=[
-                ft.Column(
+        columns: list[ft.Control] = []
+        for col in range(self._cols):
+            base = self._col_origin(col)
+            columns.append(
+                fast_control(
+                    ft.Column,
                     spacing=self._gap_y,
                     tight=True,
-                    controls=[self._cell_control(col, row) for row in range(SEVEN)],
+                    controls=[
+                        self._cell_control(col, row, col_origin=base)
+                        for row in range(SEVEN)
+                    ],
                 )
-                for col in range(self._cols)
-            ],
-        )
+            )
+        return fast_control(ft.Row, spacing=self._gap_x, tight=True, controls=columns)
 
     def _month_labels(self) -> list[tuple[int, str]]:
         """月份标签：``[(起始列, 文案)]``，已解决"挤在一起"的冲突。"""
@@ -535,36 +552,43 @@ class Heatmap:
         for i, (col, label) in enumerate(kept):
             end = kept[i + 1][0] if i + 1 < len(kept) else self._cols
             cells.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     width=max(1, (end - col) * pitch - self._gap_x),
                     height=self._label_size + 4,
                     # 不裁剪：最后一列的标签要允许溢出到网格右侧
                     clip_behavior=ft.ClipBehavior.NONE,
                     alignment=ft.Alignment.TOP_LEFT,
-                    content=ft.Text(
-                        label,
+                    content=fast_control(
+                        ft.Text,
+                        value=label,
                         size=self._label_size,
                         color=ft.Colors.ON_SURFACE_VARIANT,
                         no_wrap=True,
                     ),
                 )
             )
-        return ft.Row(spacing=self._gap_x, tight=True, controls=cells)
+        return fast_control(ft.Row, spacing=self._gap_x, tight=True, controls=cells)
 
     def _build_labels(self) -> ft.Control:
         """左侧星期标签列：行高与网格一一对应，文字靠右贴着网格。"""
         names = weekday_names()
         shown = set(self._week_rows())
-        return ft.Column(
+        return fast_control(
+            ft.Column,
             spacing=self._gap_y,
             tight=True,
             controls=[
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     width=self._gutter - LABEL_PAD,
                     height=self._cell,
                     alignment=ft.Alignment.CENTER_RIGHT,
-                    content=ft.Text(
-                        names[(self._first + row) % SEVEN] if row in shown else "",
+                    content=fast_control(
+                        ft.Text,
+                        value=names[(self._first + row) % SEVEN]
+                        if row in shown
+                        else "",
                         size=self._label_size,
                         color=ft.Colors.ON_SURFACE_VARIANT,
                         no_wrap=True,
@@ -644,14 +668,16 @@ class Heatmap:
         left = min(max(0, int(center_x - width / 2)), max(0, self._grid_w - width))
         cell_top = row * (self._cell + self._gap_y)
 
-        tip = ft.Container(
+        tip = fast_control(
+            ft.Container,
             width=width,
             bgcolor=ft.Colors.INVERSE_SURFACE,
             border_radius=6,
             padding=ft.Padding.symmetric(horizontal=TIP_PAD_H, vertical=4),
             left=left,
-            content=ft.Text(
-                text,
+            content=fast_control(
+                ft.Text,
+                value=text,
                 size=size,
                 color=ft.Colors.ON_INVERSE_SURFACE,
                 text_align=ft.TextAlign.CENTER,
@@ -668,18 +694,21 @@ class Heatmap:
     # 渲染：图例 / 页脚
     # =====================================================================
     def _build_legend(self) -> ft.Control:
-        return ft.Row(
+        return fast_control(
+            ft.Row,
             spacing=4,
             tight=True,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                ft.Text(
-                    t("ui.heatmap.less"),
+                fast_control(
+                    ft.Text,
+                    value=t("ui.heatmap.less"),
                     size=FONT_SIZE["caption"],
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 *[
-                    ft.Container(
+                    fast_control(
+                        ft.Container,
                         width=self._cell,
                         height=self._cell,
                         bgcolor=color,
@@ -687,8 +716,9 @@ class Heatmap:
                     )
                     for color in (self._min_color, *self._ramp)
                 ],
-                ft.Text(
-                    t("ui.heatmap.more"),
+                fast_control(
+                    ft.Text,
+                    value=t("ui.heatmap.more"),
                     size=FONT_SIZE["caption"],
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
@@ -698,16 +728,25 @@ class Heatmap:
     def _build_footer(self) -> ft.Control | None:
         if self.footer is None and not self.show_legend:
             return None
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             # 宽度钉死成"网格宽"：不钉的话父容器会把它拉满，图例就飘到卡片右边缘
             width=self._gutter + self._grid_w,
             padding=ft.Padding.only(left=self._gutter, top=FOOTER_GAP),
-            content=ft.Row(
+            content=fast_control(
+                ft.Row,
                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
-                    self.footer or ft.Container(),
-                    self._build_legend() if self.show_legend else ft.Container(),
+                    self.footer
+                    or fast_control(
+                        ft.Container,
+                    ),
+                    self._build_legend()
+                    if self.show_legend
+                    else fast_control(
+                        ft.Container,
+                    ),
                 ],
             ),
         )
@@ -736,11 +775,13 @@ class Heatmap:
             self._labels = self._build_labels() if self.show_week_labels else None
             self._footer = self._build_footer()
 
-        board = ft.Stack(
+        board = fast_control(
+            ft.Stack,
             width=self._grid_w,
             height=self._grid_h,
             controls=[
-                ft.GestureDetector(
+                fast_control(
+                    ft.GestureDetector,
                     content=self._grid,
                     on_hover=self._on_hover,
                     on_exit=self._on_exit,
@@ -753,12 +794,14 @@ class Heatmap:
         rows: list[ft.Control] = []
         if self.show_month_labels and self._header is not None:
             rows.append(
-                ft.Row(
+                fast_control(
+                    ft.Row,
                     spacing=0,
                     tight=True,
                     controls=[
-                        ft.Container(width=self._gutter),
-                        ft.Container(
+                        fast_control(ft.Container, width=self._gutter),
+                        fast_control(
+                            ft.Container,
                             content=self._header,
                             padding=ft.Padding.only(bottom=MONTH_GAP),
                         ),
@@ -766,7 +809,8 @@ class Heatmap:
                 )
             )
         rows.append(
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=LABEL_PAD if self.show_week_labels else 0,
                 tight=True,
                 vertical_alignment=ft.CrossAxisAlignment.START,
@@ -776,9 +820,10 @@ class Heatmap:
         if self._footer is not None:
             rows.append(self._footer)
 
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             width=self.width,
-            content=ft.Column(spacing=0, tight=True, controls=rows),
+            content=fast_control(ft.Column, spacing=0, tight=True, controls=rows),
         )
 
 
@@ -863,7 +908,7 @@ def _shared_scale() -> ft.Control:
         value_range=(0, 24),
         footer=_caption("B 组 · 同一把尺子"),
     )
-    return ft.Column(spacing=SPACE["4"], controls=[busy.ui(), quiet.ui()])
+    return fast_control(ft.Column, spacing=SPACE["4"], controls=[busy.ui(), quiet.ui()])
 
 
 # ---------------------------------------------------------------------------

@@ -77,10 +77,10 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.empty import empty_block, empty_line
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     FONT_SIZE,

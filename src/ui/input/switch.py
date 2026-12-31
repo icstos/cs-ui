@@ -23,9 +23,9 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.motion import animate
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     FONT_SIZE,

@@ -24,12 +24,13 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
+from ui.core.fastpath import fast_control
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.format import format_number
 from ui.core.i18n import t, use_t
 from ui.core.responsive import use_compact
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import (
     FONT_SIZE,
     FONT_WEIGHT,
@@ -156,7 +157,8 @@ def _page_cell(
     focused, on_gain, on_lose = use_focus_visible()
     lit = hovered and not current
     label = t("ui.pagination.page", n=page)
-    cell = ft.Container(
+    cell = fast_control(
+        ft.Container,
         width=width,
         height=BTN,
         border_radius=BTN_RADIUS,
@@ -167,8 +169,9 @@ def _page_cell(
             _BORDER_CURRENT if current else (_BORDER_HOVER if lit else _BORDER_IDLE)
         ),
         shadow=focus_indicator(focused),
-        content=ft.Text(
-            str(page),
+        content=fast_control(
+            ft.Text,
+            value=str(page),
             size=FONT_SIZE["body"],
             weight=FONT_WEIGHT["medium"] if current else None,
             color=CURRENT_FG if current else (PAGE_FG_HOVER if lit else PAGE_FG),
@@ -213,14 +216,15 @@ def _arrow(
         fg, bg = NAV_FG_HOVER, NAV_BG_HOVER
     else:
         fg, bg = NAV_FG, None
-    cell = ft.Container(
+    cell = fast_control(
+        ft.Container,
         width=BTN,
         height=BTN,
         border_radius=BTN_RADIUS,
         alignment=ft.Alignment.CENTER,
         bgcolor=bg,
         shadow=focus_indicator(focused),
-        content=ft.Icon(icon, size=ARROW_ICON_SIZE, color=fg),
+        content=fast_control(ft.Icon, icon=icon, size=ARROW_ICON_SIZE, color=fg),
         data=data,
         tooltip=tooltip,
         on_click=None if disabled else on_click,
@@ -242,11 +246,17 @@ def _arrow(
 
 def _more_dot() -> ft.Control:
     """省略号。不可点，所以**没有**悬停反馈（有反馈就是在暗示能点）。"""
-    return ft.Container(
+    return fast_control(
+        ft.Container,
         width=BTN,
         height=BTN,
         alignment=ft.Alignment.CENTER,
-        content=ft.Icon(ft.Icons.MORE_HORIZ, size=ARROW_ICON_SIZE, color=FG_MUTED),
+        content=fast_control(
+            ft.Icon,
+            icon=ft.Icons.MORE_HORIZ,
+            size=ARROW_ICON_SIZE,
+            color=FG_MUTED,
+        ),
     )
 
 
@@ -329,7 +339,8 @@ def _pager(
     )
     # ``expand`` + 横向滚动：宽容器里它吃掉中间的空档（页码靠右）
     # 窄容器里被压到 0 之后**自己滚**，而不是把右边的跳页/条数挤出屏幕。
-    return ft.Row(
+    return fast_control(
+        ft.Row,
         expand=1,
         scroll=ft.ScrollMode.AUTO,
         alignment=ft.MainAxisAlignment.END,
@@ -341,7 +352,7 @@ def _pager(
 
 def _label(text: str) -> ft.Text:
     """分页器里的说明文字（"前往""每页""项"）：与总数同色同号。"""
-    return ft.Text(text, size=FONT_SIZE["body"], color=LABEL_FG)
+    return fast_control(ft.Text, value=text, size=FONT_SIZE["body"], color=LABEL_FG)
 
 
 def _jumper(state: PaginationState) -> ft.Row:
@@ -359,7 +370,8 @@ def _jumper(state: PaginationState) -> ft.Row:
         tight=True,
         on_submit=state.handle_goto_page_submit,
     )
-    return ft.Row(
+    return fast_control(
+        ft.Row,
         spacing=SPACE["1"],
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
@@ -389,7 +401,8 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
         tight=True,
         on_change=state.handle_change_per_page_nums,
     )
-    return ft.Row(
+    return fast_control(
+        ft.Row,
         # 标签与控件之间留 8：英文的 "Rows per page" 比中文的"每页"长得多，
         # 4px 会让它和下拉框贴在一起。
         spacing=SPACE["2"],
@@ -397,7 +410,7 @@ def _size_picker(state: PaginationState, unit: str) -> ft.Row:
         controls=[
             _label(t("ui.pagination.per_page")),
             # 固定宽度容器兜住 compact 档的 SelectBox 铺满行为，窄屏仍保持紧凑列宽。
-            ft.Container(width=width, content=picker.ui()),
+            fast_control(ft.Container, width=width, content=picker.ui()),
             _label(unit),
         ],
     )
@@ -494,8 +507,9 @@ def Pagination(state: PaginationState) -> ft.Control:
     # state 里的页码可能因为数据变少而越界；渲染用夹紧后的值，回调仍走 state
     current = min(max(state.current_page, 1), max(1, total_pages))
 
-    total = ft.Text(
-        t("ui.pagination.total", n=format_number(state.sum_data_nums), unit=unit),
+    total = fast_control(
+        ft.Text,
+        value=t("ui.pagination.total", n=format_number(state.sum_data_nums), unit=unit),
         size=FONT_SIZE["body"],
         color=LABEL_FG,
         # 总数目然宽度、不参与弹性分配。弹性空间交给页码那条 ——
@@ -522,21 +536,23 @@ def Pagination(state: PaginationState) -> ft.Control:
         # 窄屏：总数与每页条数一行，页码与跳页一行 —— 一行硬塞四组在 360 里
         # 必然溢出；拆成两行后页码条仍有整行宽度，不够时自己横向滚动。
         rows: list[ft.Control] = [
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=GROUP_GAP,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                controls=[total, ft.Container(expand=True), size_picker],
+                controls=[total, fast_control(ft.Container, expand=True), size_picker],
             )
         ]
         if pager is not None and jumper is not None:
             rows.append(
-                ft.Row(
+                fast_control(
+                    ft.Row,
                     spacing=GROUP_GAP,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     controls=[pager, jumper],
                 )
             )
-        return ft.Column(spacing=SPACE["2"], tight=True, controls=rows)
+        return fast_control(ft.Column, spacing=SPACE["2"], tight=True, controls=rows)
 
     # 宽屏单行、不换行：``wrap`` 会让 expand 撑满整行，把右侧控件全挤到下一行去。
     # 窄容器靠 ``total`` 的柔性收缩兜底（它带 ELLIPSIS，能被压到很小）。
@@ -546,7 +562,8 @@ def Pagination(state: PaginationState) -> ft.Control:
     if jumper is not None:
         controls.append(jumper)
     controls.append(size_picker)
-    return ft.Row(
+    return fast_control(
+        ft.Row,
         spacing=GROUP_GAP,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         controls=controls,

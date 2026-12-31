@@ -53,13 +53,13 @@ from dataclasses import dataclass
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.float_layer import use_float_layer
 from ui.core.format import format_datetime
 from ui.core.i18n import current_locale, t, use_t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.icons import STEP_DOWN, STEP_UP
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.input.calendar_panel import (
     CAL_GRID_H,
     CAL_GRID_W,

@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip
+from ui.core.spec import Api, Example, Spec, info, run, tip
 from ui.core.theme import themed
 from ui.core.tokens import (
     ACCENT_ROLES,

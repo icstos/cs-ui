@@ -33,8 +33,8 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import t, use_t
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, FONT_WEIGHT, SPACE, overlay, state_layer
 from ui.navigation.pagination import Pagination, PaginationState, page_count
 

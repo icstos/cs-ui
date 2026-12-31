@@ -496,15 +496,20 @@ from ui import Button, Card, Column, Container, Divider, Row, Text, TextField, f
 `ui.__all__` merges every public flet name with each subpackage's `__all__`, the submodule
 names and `ft` (count it with `len(ui.__all__)` — the number moves with the flet version).
 
-**Imports are lazy**: `import ui` loads only `flet` itself (~0.2s); a component imports its package on
+**Imports are lazy**: `import ui` loads only `flet` itself (~50ms); a component imports its package on
 first access. A full star-import measured **1.4s** — `ui.chart` alone drags in matplotlib + plotly
 (~0.62s), and 536 attribute reflections cost another ~0.59s.
 
 ```python
-import ui              # ~0.2s
-ui.Container           # ~35ms, pulls in ui.layout once
+import ui              # ~50ms (almost all of it is flet itself)
+ui.Container           # first access ~50ms: the component module plus its dependencies, once
 ui.BarChart            # imports ui.chart only if you actually chart
 ```
+
+Component modules are trimmed the same "don't pay for what you don't use" way (see
+[`docs/performance.md`](docs/performance.md)): components take their doc data classes from
+`ui.core.spec` (not the doc renderer), semantic colour tables and `THEME_COLORS` are solved on
+first access, and `ui.core.session` does not evaluate `ft.Page` at import time.
 
 `dir(ui)` still returns the full name table, so IDE completion and `from ui import *` behave as
 before. The name → package map lives in `src/ui/_registry.py` and is generated — **regenerate it
@@ -514,6 +519,26 @@ after changing components**:
 python scripts/gen_ui_registry.py           # after adding / removing a component
 python scripts/gen_ui_registry.py --check   # verify it matches the source
 ```
+
+## Performance
+
+Three curves are measured and regression-guarded (full analysis, bottleneck notes and conventions:
+[`docs/performance.md`](docs/performance.md)):
+
+```bash
+python scripts/bench.py                     # cold start / component build / hot-path functions
+python scripts/bench.py --baseline scripts/bench_baseline.json
+```
+
+- **Control construction fast path**: `ui.core.fastpath.fast_control(ft.Container, ...)` means the same
+  as `ft.Container(...)` but skips flet's dataclass assignment of 74 default fields (~9.8µs → ~1.2µs
+  per control). The first use self-checks fast vs slow construction and falls back automatically on
+  any mismatch; the allow-list, probe and counters are exposed via `fastpath.explain()`.
+- **Measured** (CPython 3.12 / flet 1.2.2): Tree 300 rows + checkboxes 33.3 → 8.1 ms, Heatmap 365
+  cells 9.8 → 2.3 ms, Menu 84 rows 12.9 → 3.8 ms, Calendar 4.4 → 1.1 ms;
+  `import ui.navigation.menu` 190 → 103 ms.
+- **Import chain**: components take doc data classes from `ui.core.spec`, semantic colour tables are
+  solved lazily, and `ft.Page` is not evaluated at import time.
 
 ## Regression
 
@@ -537,6 +562,8 @@ python scripts/check_all.py --stage visual  # real screenshots + grey-block dete
 | `_responsive_logic.py` | breakpoints identical to `ResponsiveRow`, classes monotonic and boundary-closed-left, no repaint within a class, width limit takes `min()`, private fields never leak into the serialized tree |
 | `_*_logic.py` | per-component pure logic (state derivation, value bounds, callbacks, frozen-tree degradation) |
 | `_ui_mcp_logic.py` | MCP index contract: paradigm matches code, only base-module constants, same-name lookups resolvable, Chinese aliases never point at deleted symbols |
+| `_fastpath_logic.py` | Fast-path contract: fast / slow construction equal field-by-field (incl. serialized payload), fallback boundaries, `explain()` snapshot, hot components really use the fast path, import purity |
+| `_perf_logic.py` | Structural perf contracts: cached style value objects, closed panels are not built, Tree rows skip the gesture wrapper |
 | `_doc_check.py` | SPEC / examples / API completeness for 73 component pages (examples are actually executed) |
 | `gen_ui_registry.py --check` | `ui.__all__` and the registry do not drift |
 | `build_docs_i18n.py --check` | the three site locales stay in sync |

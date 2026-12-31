@@ -65,6 +65,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 import flet as ft
 
@@ -382,28 +383,47 @@ DISABLED_OPACITY: dict[str, float] = {"label": 0.38, "container": 0.12}
 # ---------------------------------------------------------------------------
 SEMANTIC_ROLES: tuple[str, ...] = ("success", "warning", "danger", "info", "neutral")
 
-SEMANTIC: dict[str, dict[str, str]] = {
-    role: {
-        mode: palette.semantic_scale(role, mode)[0] for mode in ("light", "dark")
-    }
-    for role in SEMANTIC_ROLES
+# 三张语义色表 + 下面的 THEME_COLORS 都是**首次访问时才算**（PEP 562 模块级
+# ``__getattr__``）：五角色 × 两模式 × 三档要跑 30 次 OKLCH 对比度解算，实测
+# 导入期一次付清约 7ms —— 而只想要 ``SPACE`` / ``RADIUS`` 的模块根本用不上。
+# 代价只是第一次 ``tokens.SEMANTIC`` 多一次字典查找，结果缓存在模块 globals。
+_LAZY_TABLES: dict[str, int] = {
+    # 实底：徽标实底 / 状态点 / 进度段
+    "SEMANTIC": 0,
+    # 铺在实底上的前景：徽标 / 状态胶囊里的文字与图标
+    "SEMANTIC_ON": 1,
+    # 作为页面上的文字 / 图标 / 细边框时的取值（不做背景）
+    "SEMANTIC_TEXT": 2,
 }
 
-#: 铺在语义色**实底**上的前景色（徽标 / 状态胶囊里的文字与图标）
-SEMANTIC_ON: dict[str, dict[str, str]] = {
-    role: {
-        mode: palette.semantic_scale(role, mode)[1] for mode in ("light", "dark")
-    }
-    for role in SEMANTIC_ROLES
-}
 
-#: 语义色作为**页面上的文字 / 图标 / 细边框**时的取值（不做背景）
-SEMANTIC_TEXT: dict[str, dict[str, str]] = {
-    role: {
-        mode: palette.semantic_scale(role, mode)[2] for mode in ("light", "dark")
+def _semantic_table(column: int) -> dict[str, dict[str, str]]:
+    """解算语义色三表之一：``column`` 0 实底 / 1 实底上的前景 / 2 文字档。"""
+    return {
+        role: {
+            mode: palette.semantic_scale(role, mode)[column]
+            for mode in ("light", "dark")
+        }
+        for role in SEMANTIC_ROLES
     }
-    for role in SEMANTIC_ROLES
-}
+
+
+def __getattr__(name: str) -> Any:
+    """PEP 562：语义色表与 :data:`THEME_COLORS` 首次访问时才解算并缓存。"""
+    column = _LAZY_TABLES.get(name)
+    if column is not None:
+        table: Any = _semantic_table(column)
+    elif name == "THEME_COLORS":
+        table = {mode: _mode_colors(mode) for mode in THEME_MODES}
+    else:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    globals()[name] = table
+    return table
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *_LAZY_TABLES, "THEME_COLORS"})
+
 
 #: 铺在语义色**实底**上的那一层淡色的透明度（图标底座、徽标、选中胶囊）。
 #:
@@ -518,15 +538,22 @@ class ThemeModeColors:
         return self.tone(role).wash
 
 
+def _lazy_table(name: str) -> dict[str, Any]:
+    """取一张惰性表（PEP 562 ``__getattr__`` 管不到函数体内的全局名查找，
+    所以这里显式叫一次）。解算一次后就落在 ``globals()`` 里，后续是普通字典读取。"""
+    table = globals().get(name)
+    return table if table is not None else __getattr__(name)
+
+
 def _tone_of(role: str, mode: str) -> AccentTone:
     """装配一个角色在一档模式下的 :class:`AccentTone`（唯一装配点）。"""
     if role in M3_ACCENT:
         fill, on = M3_ACCENT[role]
         text: ft.ColorValue = fill
     else:
-        fill = SEMANTIC[role][mode]
-        on = SEMANTIC_ON[role][mode]
-        text = SEMANTIC_TEXT[role][mode]
+        fill = _lazy_table("SEMANTIC")[role][mode]
+        on = _lazy_table("SEMANTIC_ON")[role][mode]
+        text = _lazy_table("SEMANTIC_TEXT")[role][mode]
     return AccentTone(
         role=role,
         fill=fill,
@@ -559,9 +586,7 @@ def theme_colors(mode: str | None = None) -> ThemeModeColors:
 
 
 #: theme_mode → 该档全部强调角色的配色配置（``"light"`` / ``"dark"``）。
-THEME_COLORS: dict[str, ThemeModeColors] = {
-    mode: _mode_colors(mode) for mode in THEME_MODES
-}
+#: 惰性解算：定义在模块级 ``__getattr__`` 里（导入本模块不必等 16 个强调角色算完）。
 
 # ---------------------------------------------------------------------------
 # 预设品牌色：交给 ``ui.core.palette.build_scheme`` 算出整套 M3 色板

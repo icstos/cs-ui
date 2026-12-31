@@ -48,10 +48,10 @@ from typing import Any
 import flet as ft
 
 from ui.core.constants import ButtonSize, ButtonVariant, StyleType
-from ui.core.doc import Example, Spec, caption, info, run, tip, warn
 from ui.core.float_layer import BARRIER_COLOR
 from ui.core.i18n import use_t
 from ui.core.motion import animate
+from ui.core.spec import Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import use_theme
 from ui.core.tokens import (
     CONTROL_HEIGHT,

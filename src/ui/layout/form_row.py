@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, SPACE
 from ui.input.input import Input, field_label
 from ui.input.select_box import SelectBox, SelectOption

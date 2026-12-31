@@ -28,8 +28,8 @@ from dataclasses import field
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.responsive import size_class
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import BREAKPOINT, FONT_SIZE, FONT_WEIGHT, RADIUS, SPACE, overlay
 
 __all__ = ["Grid"]

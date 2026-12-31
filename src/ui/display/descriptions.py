@@ -47,10 +47,11 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.empty import empty_line
+from ui.core.fastpath import fast_control
 from ui.core.i18n import t
 from ui.core.responsive import resolve, size_class, viewport
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, semantic_text
 
 __all__ = ["Descriptions", "DescriptionsItem"]
@@ -199,7 +200,9 @@ class Descriptions(ft.Container):
     # ------------------------------------------------------------------
     # 网格：把字段切成行，算出每格占几列
     # ------------------------------------------------------------------
-    def _rows(self, columns: int | None = None) -> list[list[tuple[DescriptionsItem, int]]]:
+    def _rows(
+        self, columns: int | None = None
+    ) -> list[list[tuple[DescriptionsItem, int]]]:
         """按 ``span`` 把字段打包成行。
 
         规则只有两条：放不下就换行；末行没排满时**最后一项吃掉剩余列**。
@@ -239,24 +242,31 @@ class Descriptions(ft.Container):
         if not self.title and self.extra is None:
             return None
         left: ft.Control = (
-            ft.Text(
-                self.title,
+            fast_control(
+                ft.Text,
+                value=self.title,
                 size=FONT_SIZE["body"],
                 weight=ft.FontWeight.W_600,
                 color=ft.Colors.ON_SURFACE,
             )
             if self.title
-            else ft.Container()
+            else fast_control(
+                ft.Container,
+            )
         )
         right = self.extra
         if isinstance(right, str):
-            right = ft.Text(right, size=self._font, color=MUTED)
+            right = fast_control(ft.Text, value=right, size=self._font, color=MUTED)
         elif right is None:
-            right = ft.Container()
-        return ft.Container(
+            right = fast_control(
+                ft.Container,
+            )
+        return fast_control(
+            ft.Container,
             padding=_HEADER_PAD,
-            content=ft.Row(
-                controls=[left, ft.Container(expand=True), right],
+            content=fast_control(
+                ft.Row,
+                controls=[left, fast_control(ft.Container, expand=True), right],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
         )
@@ -272,7 +282,7 @@ class Descriptions(ft.Container):
                     cells.extend(self._vertical_row(row, last_row=tail))
                 else:
                     cells.append(self._horizontal_row(row, last_row=tail))
-            grid: ft.Control = ft.Column(spacing=0, controls=cells)
+            grid: ft.Control = fast_control(ft.Column, spacing=0, controls=cells)
         else:
             # 没有字段时留一行占位：整块缩成 0 高，调用方会以为是没渲染出来。
             grid = empty_line(
@@ -283,7 +293,8 @@ class Descriptions(ft.Container):
             )
         if not self.bordered:
             return grid
-        return ft.Container(
+        return fast_control(
+            ft.Container,
             bgcolor=SURFACE,
             border=_TABLE_BORDER,
             border_radius=TABLE_RADIUS,
@@ -301,7 +312,8 @@ class Descriptions(ft.Container):
                     item, span, last_col=pos == len(row) - 1, last_row=last_row
                 )
             )
-        return ft.Row(
+        return fast_control(
+            ft.Row,
             spacing=0,
             # intrinsic_height + STRETCH：先按内容量出整行高度，再把每格拉满。
             # 少了 intrinsic_height，STRETCH 会在"父级高度无界"时断言失败
@@ -318,10 +330,12 @@ class Descriptions(ft.Container):
         列线因此上下对齐。"""
         if not self.bordered:
             cells = [
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     expand=span,
                     padding=_edge_pad(self._pad_h, self._pad_v, self._pad_v),
-                    content=ft.Column(
+                    content=fast_control(
+                        ft.Column,
                         spacing=4,
                         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                         controls=[self._label_content(item), self._value_content(item)],
@@ -330,7 +344,8 @@ class Descriptions(ft.Container):
                 for item, span in row
             ]
             return [
-                ft.Row(
+                fast_control(
+                    ft.Row,
                     spacing=0,
                     vertical_alignment=ft.CrossAxisAlignment.START,
                     controls=cells,
@@ -342,7 +357,8 @@ class Descriptions(ft.Container):
         for pos, (item, span) in enumerate(row):
             last_col = pos == len(row) - 1
             labels.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     expand=span,
                     padding=_sym_pad(self._pad_h, max(2, self._pad_v - 2)),
                     bgcolor=LABEL_BG,
@@ -352,7 +368,8 @@ class Descriptions(ft.Container):
                 )
             )
             values.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     expand=span,
                     padding=_sym_pad(self._pad_h, self._pad_v),
                     alignment=ft.Alignment.CENTER_LEFT,
@@ -361,13 +378,15 @@ class Descriptions(ft.Container):
                 )
             )
         return [
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=0,
                 intrinsic_height=True,
                 vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                 controls=labels,
             ),
-            ft.Row(
+            fast_control(
+                ft.Row,
                 spacing=0,
                 intrinsic_height=True,
                 vertical_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -393,7 +412,8 @@ class Descriptions(ft.Container):
             cells: list[ft.Control] = []
             if has_label:
                 cells.append(
-                    ft.Container(
+                    fast_control(
+                        ft.Container,
                         width=self.label_width,
                         padding=_edge_pad(8, self._pad_v, self._pad_v),
                         alignment=ft.Alignment.TOP_LEFT,
@@ -401,33 +421,38 @@ class Descriptions(ft.Container):
                     )
                 )
             cells.append(
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     expand=True,
                     padding=_edge_pad(self._pad_h, self._pad_v, self._pad_v),
                     content=self._value_content(item),
                 )
             )
-            return ft.Row(
+            return fast_control(
+                ft.Row,
                 spacing=0,
                 expand=span,
                 vertical_alignment=ft.CrossAxisAlignment.START,
                 controls=cells,
             )
         if not has_label:
-            return ft.Container(
+            return fast_control(
+                ft.Container,
                 expand=span,
                 padding=_sym_pad(self._pad_h, self._pad_v),
                 alignment=ft.Alignment.CENTER_LEFT,
                 border=self._edge(right=not last_col, bottom=not last_row),
                 content=self._value_content(item),
             )
-        return ft.Row(
+        return fast_control(
+            ft.Row,
             spacing=0,
             expand=span,
             intrinsic_height=True,
             vertical_alignment=ft.CrossAxisAlignment.STRETCH,
             controls=[
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     width=self.label_width,
                     padding=_sym_pad(self._pad_h, self._pad_v),
                     bgcolor=LABEL_BG,
@@ -435,7 +460,8 @@ class Descriptions(ft.Container):
                     border=self._edge(right=True, bottom=not last_row),
                     content=self._label_content(item),
                 ),
-                ft.Container(
+                fast_control(
+                    ft.Container,
                     expand=True,
                     padding=_sym_pad(self._pad_h, self._pad_v),
                     alignment=ft.Alignment.CENTER_LEFT,
@@ -449,8 +475,9 @@ class Descriptions(ft.Container):
     # 单元格内容
     # ------------------------------------------------------------------
     def _label_content(self, item: DescriptionsItem) -> ft.Control:
-        text = ft.Text(
-            _label_text(item.label, colon=self.colon and not self.bordered),
+        text = fast_control(
+            ft.Text,
+            value=_label_text(item.label, colon=self.colon and not self.bordered),
             size=self._font,
             weight=ft.FontWeight.W_500 if self.bordered else None,
             color=ft.Colors.ON_SURFACE if self.bordered else MUTED,
@@ -459,11 +486,12 @@ class Descriptions(ft.Container):
         )
         if item.icon is None:
             return text
-        return ft.Row(
+        return fast_control(
+            ft.Row,
             spacing=6,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                ft.Icon(item.icon, size=self._font + 2, color=MUTED),
+                fast_control(ft.Icon, icon=item.icon, size=self._font + 2, color=MUTED),
                 text,
             ],
         )
@@ -474,14 +502,16 @@ class Descriptions(ft.Container):
             # 用 Row(tight=True) 兜一层：容器默认会把紧约束透给子控件，
             # 徽标 / 按钮这类"有自身尺寸"的控件会被拉满整格；Row 只让它们
             # 靠左排布，尺寸仍由控件自己决定（纵向排布时也一样）。
-            return ft.Row(
+            return fast_control(
+                ft.Row,
                 spacing=0,
                 tight=True,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[value],
             )
-        return ft.Text(
-            "" if value is None else str(value),
+        return fast_control(
+            ft.Text,
+            value="" if value is None else str(value),
             size=self._font,
             color=ft.Colors.ON_SURFACE,
         )

@@ -19,7 +19,7 @@ from typing import Any, Final
 
 import flet as ft
 
-from ui.core.doc import Spec
+from ui.core.spec import Spec
 
 __all__ = [
     "CATEGORIES",

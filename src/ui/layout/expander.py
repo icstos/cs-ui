@@ -54,9 +54,9 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.events import truthy
 from ui.core.motion import animate_style
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.theme import themed
 from ui.core.tokens import (
     FONT_SIZE,

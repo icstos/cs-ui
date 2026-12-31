@@ -43,9 +43,9 @@ from math import ceil
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip
 from ui.core.events import truthy
 from ui.core.motion import animate
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import (
     CONTROL_HEIGHT,
     ICON_SIZE,

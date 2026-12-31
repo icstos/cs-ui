@@ -20,8 +20,8 @@ from pathlib import Path
 
 import flet as ft
 
-from ui.core.doc import Api, Example, Spec, info, run, tip, warn
 from ui.core.i18n import t, use_t
+from ui.core.spec import Api, Example, Spec, info, run, tip, warn
 from ui.core.tokens import FONT_SIZE
 from ui.display.image import Image
 from ui.input.slider import Slider

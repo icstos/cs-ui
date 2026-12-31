@@ -31,8 +31,8 @@ from ui.core.constants import (
     FeedbackStyle,
     StyleType,
 )
-from ui.core.doc import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.motion import duration_of
+from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.theme import themed
 from ui.core.tokens import (
     CONTROL_HEIGHT,

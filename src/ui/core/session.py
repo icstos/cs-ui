@@ -59,6 +59,12 @@ if TYPE_CHECKING:
     from ui.core.responsive import ResponsiveState, Viewport
     from ui.core.theme import ThemeState
 
+    # 只在类型注解里出现的别名：写成真表达式会在导入期求值 ``ft.Page``，而
+    # flet 的 ``ft.Page`` 是懒属性 —— 一求值就把 ``flet.controls.base_page``
+    # （连带 view / device_info / keyboard_key，实测 ~45ms）拖进来，
+    # 每个组件模块的冷启动都要白付一遍。
+    _PageRef = weakref.ref[ft.Page] | Callable[[], ft.Page | None]
+
 __all__ = [
     "SessionContext",
     "UiSession",
@@ -147,7 +153,6 @@ _SESSIONS: weakref.WeakKeyDictionary[ft.Page, UiSession] = (
 
 #: 不可哈希页面（flet 1.2 的 ft.Page：定义了 __eq__ 而 __hash__ 为 None）走
 #: 「id → (弱引用, session)」。回调里核对 ref 身份，避免 id 复用误删新条目。
-_PageRef = weakref.ref[ft.Page] | Callable[[], ft.Page | None]
 _UNHASHABLE: dict[int, tuple[_PageRef, UiSession]] = {}
 
 _DEFAULT: UiSession | None = None

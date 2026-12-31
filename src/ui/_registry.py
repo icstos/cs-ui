@@ -287,6 +287,8 @@ COMPONENT_MODULES: dict[str, str] = {
     "empty_block": "ui.core",
     "empty_line": "ui.core",
     "family_for_weight": "ui.core",
+    "fast_control": "ui.core",
+    "fast_value": "ui.core",
     "find_action": "ui.navigation",
     "first_weekday": "ui.core",
     "focus_after_close": "ui.core",
