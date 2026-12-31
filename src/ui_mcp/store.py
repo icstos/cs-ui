@@ -320,8 +320,14 @@ class ApiStore:
     ) -> list[dict[str, Any]]:
         items = self.entries("components") + self.entries("types")
         # 函数组件（Table / Pagination / ThemeProvider …）跟类组件一样是"能直接放进
-        # controls 的组件"，浏览时不该漏掉。
-        items += [f for f in self.entries("functions") if f.get("kind") == "component"]
+        # controls 的组件"，浏览时不该漏掉；组件页里的普通函数（Button / Tag /
+        # MetricCard / StatusBar … 有 doc_route）同样算组件，不能因为没标
+        # @ft.component 就从清单里消失。
+        items += [
+            f
+            for f in self.entries("functions")
+            if f.get("kind") == "component" or f.get("doc_route")
+        ]
         out = []
         for entry in items:
             if not include_internal and entry.get("internal"):

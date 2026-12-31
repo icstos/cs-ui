@@ -38,6 +38,16 @@ def primary_aliases() -> dict[str, list[str]]:
     return result
 
 
+def summaries() -> dict[str, str]:
+    """按组件导入名收集官网 SPEC 的一句话摘要（组件描述的权威来源）。"""
+    result: dict[str, str] = {}
+    for key, item in catalog.ENTRIES.items():
+        summary = (catalog.load(key).summary or "").strip()
+        if summary:
+            result[item.attr] = summary
+    return result
+
+
 def aliases() -> dict[str, list[str]]:
     """按组件导入名收集目录里的中文名与 ``SPEC.tags``。"""
     primary = primary_aliases()

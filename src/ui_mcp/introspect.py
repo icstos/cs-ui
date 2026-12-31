@@ -141,6 +141,7 @@ def type_str(annotation: Any, limit: int = 96) -> str:
     # `Callable[[flet.controls.control_event.Event[Button]] | Any] | None`，
     # 一行 90+ 字符还没说到点子上。
     text = _MODULE_PREFIX_RE.sub(r"\1", text)
+    text = _strip_annotated(text)
     optional = re.fullmatch(r"Optional\[(.+)\]", text)
     if optional:
         text = f"{optional.group(1)} | None"
@@ -149,6 +150,28 @@ def type_str(annotation: Any, limit: int = 96) -> str:
         text = union.group(1).replace(", ", " | ")
     text = _squash_long_unions(text)
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _strip_annotated(text: str) -> str:
+    """``Annotated[T, FieldRule(_check=<function …)]`` → ``T``。
+
+    flet 的字段校验规则是闭包对象，``str()`` 会带上内存地址：每次构建都不同，
+    还会把无意义的长串塞进类型描述。索引只需要类型本身，元数据整体丢掉。
+    """
+    while text.startswith("Annotated[") and text.endswith("]"):
+        inner = text[len("Annotated[") : -1]
+        depth = 0
+        split = len(inner)
+        for index, char in enumerate(inner):
+            if char in "[(":
+                depth += 1
+            elif char in "])":
+                depth -= 1
+            elif char == "," and depth == 0:
+                split = index
+                break
+        text = inner[:split].strip()
+    return text
 
 
 def _squash_long_unions(text: str, keep: int = 4) -> str:
@@ -642,8 +665,19 @@ def scan() -> dict[str, Any]:
         for name, obj in vars(mod).items():
             if name.startswith("_"):
                 continue
-            if getattr(obj, "__module__", "") != mod.__name__:
-                continue  # 别把 re-export 进来的 flet 符号算成自研组件
+            owner = getattr(obj, "__module__", "") or ""
+            if owner != mod.__name__:
+                # 叶子模块在 ``__all__`` 里显式承诺的 flet 控件（如 Text = ft.Text）
+                # 是该模块对外文档化的组件，不能因 __module__ 指向 flet 就漏掉；
+                # 包 __init__ 的转发和普通 re-export（Icons、常量等）仍然跳过。
+                documented_control = (
+                    name in (getattr(mod, "__all__", ()) or ())
+                    and not hasattr(mod, "__path__")
+                    and inspect.isclass(obj)
+                    and issubclass(obj, ft.BaseControl)
+                )
+                if not documented_control:
+                    continue  # 别把 re-export 进来的 flet 符号算成自研组件
 
             # 同一个对象绑了多个名字时，只留一条，其余记为别名 —— 否则一次扫描
             # 会产出多份同名组件，搜出来还以为有多个不同组件。

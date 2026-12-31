@@ -66,9 +66,13 @@ def build(
     # 中文别名：手写表 + 源码里的别名 + 组件目录的中文名 / SPEC.tags
     catalog_aliases = specs.aliases()
     catalog_primary = specs.primary_aliases()
+    catalog_summaries = specs.summaries()
     routes = specs.doc_routes()
     for bucket in ("components", "types", "functions", "enums", "constants"):
         for entry in api[bucket]:
+            summary = catalog_summaries.get(entry["name"])
+            if summary:
+                entry["summary"] = summary
             primary = [
                 *aliases.for_name(entry["name"]),
                 *catalog_primary.get(entry["name"], []),

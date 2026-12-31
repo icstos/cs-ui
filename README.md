@@ -615,8 +615,8 @@ and falls back to a readable error message. Query time never imports `ui` (only 
 
 | Artifact (generated, ignored) | Contents |
 |---|---|
-| `data/api.json` | 96 components, 61 data classes, 288 functions, 7 enums, 58 token constants, plus member tables for 49 inherited external classes |
-| `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 112 components |
+| `data/api.json` | 92 components, 66 data classes, 332 functions, 7 enums, 60 token constants, plus member tables for 47 inherited external classes |
+| `data/examples.json` | `examples/` hosts + SPEC demos (163 sections) + real call snippets for 113 components |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 
 10 tools; `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` disables a whole group:

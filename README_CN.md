@@ -573,8 +573,8 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 
 | 产物（生成物，已忽略） | 内容 |
 |---|---|
-| `data/api.json` | 96 个组件、61 个数据类、288 个函数、7 个枚举、58 个令牌常量，外加组件继承到的 49 个外部类成员表 |
-| `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 112 个组件的真实调用片段 |
+| `data/api.json` | 92 个组件、66 个数据类、332 个函数、7 个枚举、60 个令牌常量，外加组件继承到的 47 个外部类成员表 |
+| `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 163 段）+ 113 个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 
 10 个工具，可用 `UI_MCP_ENABLE_{API,ICONS,EXAMPLES,DOCS,GUIDE}=0` 关掉整组：

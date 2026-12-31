@@ -31,13 +31,15 @@ cs-ui 是 flet 1.2.x 的组件库（产品名 cs-ui，Python 包名 `ui`），90
 
 `ui` 会把 flet 的内容一并导出，所以 `ft.Text` 可以写成 `Text`。
 
-**两套组件范式**（决定你怎么用，先判断再写代码）：
+**三套组件形态**（决定你怎么用，先判断再写代码）：
 1. 静态控件 —— `@ft.control` 继承 flet 控件，构造即用：
-       Button(content="保存", on_click=handler)
+       Heading("分区标题")
 2. 有状态组件 —— `@ft.observable` 数据对象 + `ui()` 渲染方法：
        input_ = ft.use_ref(lambda: Input(label="名称")).current
        Column(controls=[input_.ui()])
    漏掉 `.ui()` 会渲染成空白/灰块，且**不报错**。
+3. 函数组件 —— `@ft.component` 函数或直接返回控件的普通函数，
+   直接当控件用，不需要 `.ui()`：`Table(...)`、`Pagination(...)`、`Button(...)`。
 
 浏览清单：`list_components(category="input")`；查具体符号：`get_api("SelectBox")`
 （返回里带 `docs:` 官网路由与 `real usage` 真实调用）；
@@ -134,8 +136,12 @@ AdvancedTabs / Tour / Menu …）
    注入了 `_notify(name)` 做属性变更通知，签名不同 —— 覆盖它之后第一次给字段赋值
    就 `TypeError: _notify() takes 1 positional argument but 2 were given`。
 
-另有**函数组件**：`Table`、`Pagination`、`ThemeProvider`、`ThemeSwitcher` ——
-它们是 `@ft.component` 函数，直接当控件用，不需要 `.ui()`。
+另有**函数组件**（`list_components(pattern="function")` 可查全）：
+PageLayout、Step、Table、Pagination、AutoComplete、Code、Json、CodeView、
+SearchField、Button、Tag、MetricCard、MenuBar、StatusBar、ProgressBar、CodeEditor、
+ChatContainer、Composer、Questionnaire、Tasks、Tool、ThemeProvider、
+ThemeSwitcher、I18nProvider、LanguageSwitcher … —— 它们是 `@ft.component`
+函数或直接返回 Control 的普通函数，直接当控件用，不需要 `.ui()`。
 
 想确认某个组件属于哪一类：`get_api("组件名")` 的 `pattern:` 行，
 `observable` = 必须 `.ui()`，`static` = 直接构造，`function` = 直接调用。""",

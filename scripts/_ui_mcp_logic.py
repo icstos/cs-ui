@@ -262,6 +262,23 @@ missing_zh = [
     and item.name.partition(" ")[2].strip() not in (api_store.get(item.attr) or {}).get("aliases", [])
 ]
 check("已索引组件的目录中文名全部回填为别名", missing_zh, [])
+check(
+    "目录组件全部入索引（含显式导出的 flet 控件别名 Text）",
+    [item.attr for item in catalog.ENTRIES.values() if item.attr not in indexed],
+    [],
+)
+check("Text 带官网路由与目录摘要", api_store.get("Text")["doc_route"], "/components/general/text")
+check_true("组件描述取目录 SPEC 摘要", "只读的语义标签" in api_store.get("Tag")["summary"])
+listed = {e["name"] for e in api_store.list_components(limit=1000)}
+check_true(
+    "list_components 不漏普通函数组件",
+    {"Button", "Tag", "MetricCard", "MenuBar", "StatusBar", "ProgressBar", "CodeEditor"}
+    <= listed,
+)
+check_true(
+    "类型串不含闭包内存地址",
+    "0x" not in render_text(api_store.get("flet.Divider")),
+)
 check("Input 带官网路由", api_store.get("Input")["doc_route"], "/components/form/input")
 check("Table 带官网路由", api_store.get("Table")["doc_route"], "/components/layout/table")
 check("主别名精确命中 Input（不被 SPEC.tags 抢排）", api_store.search("输入框", limit=1)[0]["name"], "Input")
