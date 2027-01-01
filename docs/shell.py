@@ -89,6 +89,12 @@ def register_scroller(control: ft.Column) -> None:
     _Scroller.register(control)
 
 
+async def _scroll_to_anchor(anchor: str) -> None:
+    """指南标题结果跨页跳转后滚动到锚点（等路由页挂载滚动容器）。"""
+    await asyncio.sleep(0.05)
+    await _Scroller.jump(anchor)
+
+
 # ---------------------------------------------------------------------------
 # 顶栏
 # ---------------------------------------------------------------------------
@@ -119,36 +125,48 @@ def _search_trigger(
     """搜索入口。宽屏是一个"假输入框"，窄屏退成一个图标。
 
     206px 的假输入框在 640 的窗口里会把语言、主题、源码三个按钮一路挤出屏幕 ——
-    顶栏宁可少一个视觉锚点，也不能有按不到的按钮。
+    顶栏宁可少一个视觉锚点，也不能有按不到的按钮。控件用 ``use_memo`` 钉住：
+    每次父级重绘若换成新实例，关闭面板后拿到的焦点目标就不是页面上的那个按钮。
     """
     tr = use_t()
-    if compact:
-        return ft.IconButton(
-            icon=ft.Icons.SEARCH,
-            icon_color=_MUTED,
-            icon_size=19,
-            tooltip=tr("site.search.placeholder"),
+
+    def build() -> ft.Control:
+        if compact:
+            return ft.IconButton(
+                icon=ft.Icons.SEARCH,
+                icon_color=_MUTED,
+                icon_size=19,
+                tooltip=tr("site.search.placeholder"),
+                on_click=on_click,
+            )
+        return ft.TextButton(
+            width=206,
+            height=32,
+            tooltip=tr("site.search.tooltip"),
             on_click=on_click,
+            style=ft.ButtonStyle(
+                bgcolor=kit.RAISED,
+                side=ft.BorderSide(1, _BORDER),
+                shape=ft.RoundedRectangleBorder(radius=9),
+                padding=ft.Padding.symmetric(horizontal=9),
+                alignment=ft.Alignment.CENTER_LEFT,
+            ),
+            content=ft.Row(
+                spacing=7,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                controls=[
+                    ft.Icon(ft.Icons.SEARCH, size=15, color=_MUTED),
+                    ft.Text(tr("site.search.placeholder"), size=12, color=_MUTED),
+                    ft.Container(expand=True),
+                    kit.kbd("Ctrl K"),
+                ],
+            ),
         )
-    return ft.Container(
-        width=206,
-        height=32,
-        padding=ft.Padding.symmetric(horizontal=9),
-        border_radius=9,
-        bgcolor=kit.RAISED,
-        border=ft.Border.all(1, _BORDER),
-        ink=True,
-        tooltip=tr("site.search.tooltip"),
-        on_click=on_click,
-        content=ft.Row(
-            spacing=7,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                ft.Icon(ft.Icons.SEARCH, size=15, color=_MUTED),
-                ft.Text(tr("site.search.placeholder"), size=12, color=_MUTED),
-            ],
-        ),
-    )
+
+    control = ft.use_memo(build, [compact, tr.locale])
+    # 关闭面板后焦点要回到这里：登记的是可聚焦的真实按钮（TextButton / IconButton）。
+    search_api.bind_trigger(control)
+    return control
 
 
 @ft.component
@@ -816,12 +834,28 @@ def site_layout() -> ft.Control:
     """
     outlet = ft.use_route_outlet()
     location = ft.use_route_location()
+    page = ft.context.page
     open_search, set_open_search = ft.use_state(False)
     open_nav, set_open_nav = ft.use_state(False)
     responsive = use_responsive()
     compact = responsive.is_compact
 
     search_api.bind(lambda: set_open_search(True))
+    search_api.bind_anchor_jump(
+        lambda anchor: page.run_task(_scroll_to_anchor, anchor)
+    )
+    ft.use_effect(lambda: search_api.flush_pending_anchor(location), [location])
+
+    def _close_search() -> None:
+        set_open_search(False)
+        search_api.restore_trigger_focus(page)
+
+    def _on_page_key(event: ft.KeyboardEvent) -> None:
+        search_api.handle_page_key(event, on_open=lambda: set_open_search(True))
+
+    ft.use_effect(
+        lambda: search_api.install_page_key_handler(page, _on_page_key), []
+    )
 
     def _close_nav() -> None:
         set_open_nav(False)
@@ -877,7 +911,7 @@ def site_layout() -> ft.Control:
     if compact and open_nav and not is_home:
         layers.append(nav_drawer(on_close=_close_nav))
     if open_search:
-        layers.append(SearchPalette(on_close=lambda: set_open_search(False)))
+        layers.append(SearchPalette(on_close=_close_search))
     if len(layers) == 1:
         return shell
     return ft.Stack(expand=True, controls=layers)

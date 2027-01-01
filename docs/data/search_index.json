@@ -1,0 +1,1257 @@
+{
+  "components": {
+    "advanced_tabs": {
+      "aliases": [
+        "高级标签页",
+        "浏览器标签",
+        "tab strip",
+        "draggable tabs",
+        "close",
+        "pin"
+      ],
+      "summary": "浏览器式标签页：拖拽排序、固定、关闭、右键菜单、新建与溢出滚动。"
+    },
+    "alert_dialog": {
+      "aliases": [
+        "对话框",
+        "弹窗",
+        "确认",
+        "dialog",
+        "modal",
+        "反馈"
+      ],
+      "summary": "必须被回答的确认框：挡住页面，只在「取消 / 确定」之间二选一。"
+    },
+    "app_bar": {
+      "aliases": [
+        "应用栏",
+        "顶栏",
+        "标题栏",
+        "工具栏",
+        "appbar",
+        "toolbar"
+      ],
+      "summary": "页面顶部那一行：返回、标题、副标题与右侧操作。"
+    },
+    "area_chart": {
+      "aliases": [
+        "面积图",
+        "area",
+        "填充",
+        "趋势"
+      ],
+      "summary": "在折线下方填充颜色，强调量级而不只是方向。"
+    },
+    "auto_complete": {
+      "aliases": [
+        "自动完成",
+        "输入提示",
+        "联想输入",
+        "补全",
+        "autocomplete",
+        "suggest"
+      ],
+      "summary": "自动完成输入框：继承 flet 原生内核，套上带标签、占位与错误态的 cs-ui 外壳。"
+    },
+    "bar_chart": {
+      "aliases": [
+        "柱状图",
+        "bar",
+        "堆叠",
+        "分组"
+      ],
+      "summary": "用柱子的长度比较离散类目的大小，可分组或堆叠。"
+    },
+    "bread_crumb": {
+      "aliases": [
+        "面包屑",
+        "路径",
+        "层级",
+        "breadcrumb"
+      ],
+      "summary": "显示「我在哪一层」，并把上面每一层都留成可点的入口。"
+    },
+    "button": {
+      "aliases": [
+        "按钮",
+        "button",
+        "操作",
+        "提交",
+        "款式",
+        "尺寸",
+        "语义色"
+      ],
+      "summary": "触发一个动作：实心、描边、轻底、文字四款，可组合语义色、尺寸与形状。"
+    },
+    "calendar": {
+      "aliases": [
+        "日历",
+        "calendar",
+        "月视图",
+        "日期",
+        "排期"
+      ],
+      "summary": "整月的日期网格：选中一天、在格子里挂事件，点标题缩到年视图。"
+    },
+    "card": {
+      "aliases": [
+        "卡片",
+        "card",
+        "面板",
+        "panel",
+        "容器"
+      ],
+      "summary": "把一组相关信息收进一块带近白底色、圆角和发丝描边的扁平面板。"
+    },
+    "carousel": {
+      "aliases": [
+        "轮播",
+        "carousel",
+        "banner",
+        "幻灯片",
+        "自动播放"
+      ],
+      "summary": "同一块地方轮流摆几页内容：左右箭头、指示点，可选自动播放。"
+    },
+    "cascader": {
+      "aliases": [
+        "级联选择",
+        "级联",
+        "省市区",
+        "树形选择",
+        "cascader",
+        "地区"
+      ],
+      "summary": "按「省 → 市 → 区」逐级点选，框内回显完整路径。"
+    },
+    "chat_container": {
+      "aliases": [
+        "对话容器",
+        "AI",
+        "对话",
+        "聊天",
+        "chat",
+        "滚动",
+        "贴底",
+        "流式",
+        "消息"
+      ],
+      "summary": "AI 对话的滚动视口：贴底跟随、回到底部、居中限宽。"
+    },
+    "checkbox": {
+      "aliases": [
+        "复选框",
+        "多选",
+        "checkbox",
+        "全选",
+        "半选",
+        "表单"
+      ],
+      "summary": "从若干项里勾选任意个：单个勾选、复选组与禁用态。"
+    },
+    "chip": {
+      "aliases": [
+        "标签片",
+        "胶囊",
+        "chip",
+        "筛选",
+        "标签",
+        "多选"
+      ],
+      "summary": "把单选项或多选项压成一排可点的胶囊，适合筛选项与短标签。"
+    },
+    "code": {
+      "aliases": [
+        "代码块",
+        "代码",
+        "code",
+        "语法高亮"
+      ],
+      "summary": "只读代码块：语法高亮、行号、折行开关，按语言着色。"
+    },
+    "code_editor": {
+      "aliases": [
+        "代码编辑",
+        "编辑器",
+        "code editor",
+        "语法高亮"
+      ],
+      "summary": "可编辑代码框：行号、语法高亮、Tab 缩进，取值仍走 value。"
+    },
+    "code_view": {
+      "aliases": [
+        "源码面板",
+        "代码查看",
+        "源码",
+        "查看代码",
+        "复制代码"
+      ],
+      "summary": "演示控件 + 可折叠源码：行号、高亮、语言标签、折行与一键复制。"
+    },
+    "color_picker": {
+      "aliases": [
+        "取色器",
+        "颜色",
+        "取色",
+        "color",
+        "picker",
+        "hex",
+        "alpha",
+        "表单"
+      ],
+      "summary": "取色面板：SV 区、色相与透明度条、十六进制与 RGB/HSL 同屏联动。"
+    },
+    "column": {
+      "aliases": [
+        "列",
+        "column",
+        "纵向",
+        "排列",
+        "flex",
+        "滚动"
+      ],
+      "summary": "把子项纵向排开：间距、主轴与交叉轴对齐、滚动，以及按份分高度。"
+    },
+    "composer": {
+      "aliases": [
+        "对话输入",
+        "AI",
+        "对话",
+        "输入框",
+        "聊天",
+        "composer",
+        "chat",
+        "prompt",
+        "发送"
+      ],
+      "summary": "AI 对话输入卡：多行自适应、Enter 发送，模型 / 模式 / 附件一屏齐备。"
+    },
+    "container": {
+      "aliases": [
+        "容器",
+        "container",
+        "盒子",
+        "留白",
+        "背景"
+      ],
+      "summary": "一块能自定留白、底色、描边和对齐的基础盒子。"
+    },
+    "date_input": {
+      "aliases": [
+        "日期选择",
+        "日期",
+        "日历",
+        "date",
+        "picker",
+        "range",
+        "表单"
+      ],
+      "summary": "一个输入框挂出月历面板，选日 / 周 / 月 / 年，也支持多选与区间。"
+    },
+    "datetime_input": {
+      "aliases": [
+        "日期时间选择",
+        "日期时间",
+        "日期",
+        "时间",
+        "datetime",
+        "picker",
+        "表单"
+      ],
+      "summary": "日期与时间放在同一块面板：左边月历、右边时分轮盘，改完点「完成」。"
+    },
+    "descriptions": {
+      "aliases": [
+        "描述列表",
+        "详情",
+        "字段",
+        "descriptions",
+        "键值"
+      ],
+      "summary": "把一条记录的字段摆成带边框的网格：键值成对、可跨列，像表但没有表头。"
+    },
+    "dir_picker": {
+      "aliases": [
+        "目录选择",
+        "目录",
+        "文件夹",
+        "directory",
+        "folder",
+        "路径"
+      ],
+      "summary": "只选目录：一行按钮加绝对路径回显，结果是一个 Path。"
+    },
+    "divider": {
+      "aliases": [
+        "分隔线",
+        "分割线",
+        "divider",
+        "分隔",
+        "竖线"
+      ],
+      "summary": "用一条发丝线把内容分组：横线分节、竖线分栏。"
+    },
+    "expander": {
+      "aliases": [
+        "折叠面板",
+        "折叠",
+        "手风琴",
+        "collapse",
+        "accordion"
+      ],
+      "summary": "一条标题行收住一整块内容，点开才占地方。"
+    },
+    "file_dialog": {
+      "aliases": [
+        "文件对话框",
+        "对话框",
+        "选目录",
+        "另存为",
+        "dialog",
+        "directory",
+        "save"
+      ],
+      "summary": "命令式对话框：await 一次拿结果，不渲染任何控件。"
+    },
+    "file_picker": {
+      "aliases": [
+        "文件选择",
+        "文件",
+        "选择文件",
+        "file",
+        "upload",
+        "附件"
+      ],
+      "summary": "按钮加已选文件列表，把系统文件选择框的结果收成一份状态。"
+    },
+    "file_saver": {
+      "aliases": [
+        "文件保存",
+        "另存为",
+        "保存",
+        "save",
+        "导出",
+        "download"
+      ],
+      "summary": "先选目标路径，再由调用方写入：另存为对话框的薄壳。"
+    },
+    "form_row": {
+      "aliases": [
+        "表单行",
+        "表单",
+        "字段",
+        "form",
+        "field",
+        "label",
+        "对齐"
+      ],
+      "summary": "一行表单：左边标签、右边控件，说明文字缩进到控件下面。"
+    },
+    "grid": {
+      "aliases": [
+        "自适应网格",
+        "栅格",
+        "grid",
+        "响应式",
+        "卡片墙",
+        "自适应"
+      ],
+      "summary": "给一个最小格宽，列数随窗口自己变 —— 换列在渲染层完成。"
+    },
+    "grid_view": {
+      "aliases": [
+        "网格视图",
+        "网格",
+        "grid",
+        "gridview",
+        "卡片墙",
+        "自适应",
+        "瀑布流"
+      ],
+      "summary": "把一组等宽格子铺成二维网格：固定列数或按最小宽度自适应，超出视口自己滚。"
+    },
+    "heading": {
+      "aliases": [
+        "标题",
+        "heading",
+        "h1",
+        "h2",
+        "title",
+        "字阶"
+      ],
+      "summary": "六档标题：字号与字重取自 M3 字阶，跨平台一致。"
+    },
+    "heatmap": {
+      "aliases": [
+        "热力图",
+        "heatmap",
+        "贡献图",
+        "活跃度",
+        "日历"
+      ],
+      "summary": "把一年铺成 7 行方格，用颜色深浅表示每天的量，像贡献墙。"
+    },
+    "image": {
+      "aliases": [
+        "图片",
+        "image",
+        "封面",
+        "圆角",
+        "裁剪"
+      ],
+      "summary": "显示一张图片：默认完整装入容器，圆角、裁剪与失败占位都在组件内收口。"
+    },
+    "image_grid_view": {
+      "aliases": [
+        "图片网格",
+        "相册",
+        "缩略图",
+        "gallery",
+        "image grid"
+      ],
+      "summary": "把一批图片铺成等高缩略图墙：标题、尺寸滑块、分页一次配齐。"
+    },
+    "image_picker": {
+      "aliases": [
+        "图片选择",
+        "图片",
+        "选图",
+        "上传",
+        "image",
+        "avatar",
+        "封面"
+      ],
+      "summary": "点一下方块选一张本地图片，选完就地显示 150×150 预览。"
+    },
+    "input": {
+      "aliases": [
+        "输入框",
+        "输入",
+        "文本框",
+        "input",
+        "textfield",
+        "表单"
+      ],
+      "summary": "单行文本输入：标签、占位提示、前后缀，以及失焦时的校验。"
+    },
+    "json": {
+      "aliases": [
+        "JSON 查看器",
+        "json",
+        "数据",
+        "配置",
+        "查看器",
+        "折叠"
+      ],
+      "summary": "JSON 查看器：语法高亮 + 逐节点折叠，长响应先看结构再看细节。"
+    },
+    "kbd": {
+      "aliases": [
+        "快捷键",
+        "键帽",
+        "kbd",
+        "shortcut",
+        "标注"
+      ],
+      "summary": "把「Ctrl+E」这样的快捷键显示成一枚小键帽。"
+    },
+    "line_chart": {
+      "aliases": [
+        "折线图",
+        "line",
+        "趋势",
+        "曲线"
+      ],
+      "summary": "按 x 的顺序连接数据点，用斜率表达趋势。"
+    },
+    "link": {
+      "aliases": [
+        "链接",
+        "文字链",
+        "link",
+        "anchor",
+        "url"
+      ],
+      "summary": "文字链：下划线 + 主色，点击交给系统浏览器，禁用时整体降灰。"
+    },
+    "list_tile": {
+      "aliases": [
+        "列表项",
+        "listtile",
+        "行",
+        "条目",
+        "设置项"
+      ],
+      "summary": "列表里的一行：头像或图标 + 主标题 + 副标题，尾部留给一个操作。"
+    },
+    "list_view": {
+      "aliases": [
+        "列表视图",
+        "列表",
+        "list",
+        "listview",
+        "长列表",
+        "滚动",
+        "懒加载"
+      ],
+      "summary": "一列可滚动的项：按视口构建、可加分隔线，长列表也不拖慢首屏。"
+    },
+    "loading": {
+      "aliases": [
+        "加载",
+        "loading",
+        "转圈",
+        "spinner",
+        "骨架屏",
+        "反馈"
+      ],
+      "summary": "按档位缩放的转圈：只说明「还没完」，不表达进度。"
+    },
+    "log_container": {
+      "aliases": [
+        "日志容器",
+        "日志",
+        "log",
+        "输出",
+        "控制台",
+        "console",
+        "等宽"
+      ],
+      "summary": "等宽、自动贴底的日志面板：按行内级别词着色，追加即可读。"
+    },
+    "markdown": {
+      "aliases": [
+        "富文本",
+        "markdown",
+        "文档",
+        "readme",
+        "表格"
+      ],
+      "summary": "把一段 markdown 文本渲染成排版：标题、列表、表格、代码块与链接。"
+    },
+    "menu": {
+      "aliases": [
+        "菜单",
+        "侧边栏",
+        "导航树",
+        "menu",
+        "sidenav"
+      ],
+      "summary": "侧边多级导航：分组、展开、选中链路、折叠成图标条。"
+    },
+    "menu_bar": {
+      "aliases": [
+        "菜单栏",
+        "下拉菜单",
+        "桌面菜单",
+        "menu bar",
+        "快捷键",
+        "键帽"
+      ],
+      "summary": "桌面端下拉菜单栏：数据驱动的动作用口，键帽显示快捷键，可导出快捷键表。"
+    },
+    "message": {
+      "aliases": [
+        "消息条",
+        "消息",
+        "提示",
+        "toast",
+        "message",
+        "反馈"
+      ],
+      "summary": "主动操作后的回执：顶部居中的一条提示，默认 3 秒后自己走开。"
+    },
+    "metric_card": {
+      "aliases": [
+        "指标卡",
+        "统计",
+        "KPI",
+        "dashboard",
+        "metric",
+        "卡片"
+      ],
+      "summary": "一个数字 + 它是什么 + 一个语义色图标，用于仪表盘首屏。"
+    },
+    "multi_select": {
+      "aliases": [
+        "多选下拉",
+        "多选",
+        "标签",
+        "下拉",
+        "multiselect",
+        "搜索",
+        "上限"
+      ],
+      "summary": "折叠式多选框：已选项以 Chip 汇总，面板里逐项勾选。"
+    },
+    "notification": {
+      "aliases": [
+        "通知",
+        "notification",
+        "角标",
+        "系统消息",
+        "反馈"
+      ],
+      "summary": "贴在窗口角落的通知卡：有标题、可带操作，也能一直挂着等人处理。"
+    },
+    "number_animation": {
+      "aliases": [
+        "数值动画",
+        "数字动画",
+        "滚动数字",
+        "count up",
+        "KPI",
+        "大屏"
+      ],
+      "summary": "让一个数字从起点滚到终点：大屏 KPI、占比、在线人数。"
+    },
+    "number_input": {
+      "aliases": [
+        "数字输入",
+        "数字",
+        "number",
+        "步进",
+        "stepper",
+        "表单"
+      ],
+      "summary": "数字输入：步进按钮、固定精度、单位，以及失焦时的范围夹紧。"
+    },
+    "page_layout": {
+      "aliases": [
+        "页面布局",
+        "页面",
+        "布局",
+        "骨架",
+        "页头",
+        "page layout"
+      ],
+      "summary": "页面骨架：页头 + 可滚动内容列，内边距与间距一次定好。"
+    },
+    "pagination": {
+      "aliases": [
+        "分页",
+        "翻页",
+        "pager",
+        "page size"
+      ],
+      "summary": "把长列表切成可控的页：左边总数、中间页码、右边跳页与每页条数。"
+    },
+    "progress_bar": {
+      "aliases": [
+        "进度条",
+        "progress",
+        "进度",
+        "加载",
+        "反馈"
+      ],
+      "summary": "一条横向进度：确定进度按比例填满，不确定时来回滑动。"
+    },
+    "questionnaire": {
+      "aliases": [
+        "问卷",
+        "AI",
+        "提问",
+        "澄清",
+        "单选",
+        "多选",
+        "agent",
+        "questionnaire",
+        "表单",
+        "交互"
+      ],
+      "summary": "AI 提问卡：一题一步、多选 / 单选 / 自由文本，逐步回答后一次性提交。"
+    },
+    "quote": {
+      "aliases": [
+        "引用",
+        "引文",
+        "quote",
+        "blockquote",
+        "署名"
+      ],
+      "summary": "引用块：主色竖条 + 浅底，装别人的话，也装需要被单独看见的一段。"
+    },
+    "radio": {
+      "aliases": [
+        "单选框",
+        "单选",
+        "radio",
+        "互斥",
+        "选项",
+        "表单"
+      ],
+      "summary": "互斥选项里选一个：横排、竖排，或带说明的整块卡片。"
+    },
+    "rating": {
+      "aliases": [
+        "评分",
+        "rating",
+        "星级",
+        "打分",
+        "表单"
+      ],
+      "summary": "点星星打分：半星精度，悬停放大预览、点击立即落分并保持编辑态。"
+    },
+    "row": {
+      "aliases": [
+        "行",
+        "row",
+        "横向",
+        "排列",
+        "flex",
+        "换行"
+      ],
+      "summary": "把子项排成一行：间距、主轴与交叉轴对齐、换行和按份分空间。"
+    },
+    "scatter_chart": {
+      "aliases": [
+        "散点图",
+        "scatter",
+        "相关",
+        "分布"
+      ],
+      "summary": "把成对观测画成点，用分布形状判断相关性。"
+    },
+    "search_bar": {
+      "aliases": [
+        "搜索框",
+        "搜索",
+        "search",
+        "suggest",
+        "input",
+        "表单"
+      ],
+      "summary": "点开搜索视图，从建议里选一条，或回车提交关键字。"
+    },
+    "search_field": {
+      "aliases": [
+        "行内搜索框",
+        "搜索",
+        "搜索框",
+        "过滤",
+        "输入框",
+        "search",
+        "filter",
+        "input"
+      ],
+      "summary": "行内搜索/过滤输入框：圆角填底，聚焦时底色、描边、图标一起换强调色。"
+    },
+    "segmented_button": {
+      "aliases": [
+        "分段按钮",
+        "分段",
+        "segmented",
+        "切换",
+        "互斥",
+        "表单"
+      ],
+      "summary": "2-5 个互斥选项排成一条按钮组：选中项实心，切换即换内容。"
+    },
+    "select_box": {
+      "aliases": [
+        "下拉框",
+        "下拉",
+        "选择器",
+        "select",
+        "dropdown",
+        "表单"
+      ],
+      "summary": "单选下拉：收起只占一行，展开才铺候选，还能直接打字筛选。"
+    },
+    "slider": {
+      "aliases": [
+        "滑块",
+        "slider",
+        "range",
+        "区间",
+        "表单"
+      ],
+      "summary": "拖动取值：连续、按刻度分段，或用双滑块一次选一段区间。"
+    },
+    "stack": {
+      "aliases": [
+        "堆叠",
+        "层叠",
+        "stack",
+        "叠放",
+        "定位",
+        "浮层",
+        "角标",
+        "overlay"
+      ],
+      "summary": "把子项按 Z 轴叠起来：一层铺底、一层浮在上面，并各自贴边定位。"
+    },
+    "status_bar": {
+      "aliases": [
+        "状态栏",
+        "底部栏",
+        "statusbar",
+        "status",
+        "统计",
+        "导航"
+      ],
+      "summary": "窗口底部那一行：左侧统计、右侧状态点与动作。"
+    },
+    "step": {
+      "aliases": [
+        "步骤条",
+        "步骤",
+        "流程",
+        "steps",
+        "wizard"
+      ],
+      "summary": "把一件事拆成几步，并指出现在走到第几步。"
+    },
+    "switch": {
+      "aliases": [
+        "开关",
+        "switch",
+        "toggle",
+        "设置",
+        "表单"
+      ],
+      "summary": "即时生效的二元设置：一个开关 + 可选的标签、说明与图标。"
+    },
+    "table": {
+      "aliases": [
+        "表格",
+        "table",
+        "datatable",
+        "斑马纹",
+        "分页",
+        "数据"
+      ],
+      "summary": "表头、斑马纹与分页打包好的数据表格：列对齐、行悬停、宽表横向滚动。"
+    },
+    "tabs": {
+      "aliases": [
+        "标签页",
+        "页签",
+        "选项卡",
+        "tabs",
+        "tab bar"
+      ],
+      "summary": "同一块区域里并列几组内容，一次只看一组。"
+    },
+    "tag": {
+      "aliases": [
+        "标签",
+        "状态",
+        "徽标",
+        "tag",
+        "badge",
+        "pill",
+        "语义色"
+      ],
+      "summary": "一枚只读的语义标签：分支名、状态、计数、可见性。"
+    },
+    "tasks": {
+      "aliases": [
+        "任务列表",
+        "AI",
+        "任务",
+        "日志",
+        "执行",
+        "流式",
+        "agent",
+        "task",
+        "streaming",
+        "步骤",
+        "工具调用"
+      ],
+      "summary": "AI 执行日志：任务逐条展开步骤与资源，运行中自动展开、完成后自动收起。"
+    },
+    "text": {
+      "aliases": [
+        "文本",
+        "正文",
+        "文字",
+        "text",
+        "label",
+        "paragraph"
+      ],
+      "summary": "正文与标签的默认载体：字号、颜色、截断都由属性决定，不额外包容器。"
+    },
+    "tool": {
+      "aliases": [
+        "工具调用",
+        "AI",
+        "工具",
+        "调用",
+        "tool",
+        "function",
+        "mcp",
+        "状态",
+        "参数",
+        "结果",
+        "折叠"
+      ],
+      "summary": "AI 工具调用卡：折叠看状态与摘要，展开看参数、结果与错误。"
+    },
+    "tour": {
+      "aliases": [
+        "漫游指引",
+        "漫游",
+        "新手引导",
+        "onboarding",
+        "guide",
+        "spotlight"
+      ],
+      "summary": "按顺序介绍界面上的几个位置：遮光聚光 + 跟随目标的步骤卡片。"
+    },
+    "transfer": {
+      "aliases": [
+        "穿梭框",
+        "搬移",
+        "两栏",
+        "transfer",
+        "权限"
+      ],
+      "summary": "两栏清单之间搬条目：左待选、右已选，中间箭头整批搬移。"
+    },
+    "tree": {
+      "aliases": [
+        "树",
+        "tree",
+        "层级",
+        "目录",
+        "组织架构",
+        "勾选"
+      ],
+      "summary": "把层级数据铺成一列可展开的行：选中、勾选级联、关键字过滤。"
+    }
+  },
+  "headings": [
+    {
+      "anchor": "install",
+      "key": "start.install.title",
+      "page": "quickstart",
+      "route": "/docs/quickstart"
+    },
+    {
+      "anchor": "first",
+      "key": "start.first.title",
+      "page": "quickstart",
+      "route": "/docs/quickstart"
+    },
+    {
+      "anchor": "run",
+      "key": "start.run.title",
+      "page": "quickstart",
+      "route": "/docs/quickstart"
+    },
+    {
+      "anchor": "layout",
+      "key": "start.layout.title",
+      "page": "quickstart",
+      "route": "/docs/quickstart"
+    },
+    {
+      "anchor": "next",
+      "key": "start.next.title",
+      "page": "quickstart",
+      "route": "/docs/quickstart"
+    },
+    {
+      "anchor": "layers",
+      "key": "arch.layers.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "kinds",
+      "key": "arch.kinds.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "providers",
+      "key": "arch.providers.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "routing",
+      "key": "arch.routing.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "state",
+      "key": "arch.state.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "perf",
+      "key": "arch.perf.title",
+      "page": "architecture",
+      "route": "/docs/architecture"
+    },
+    {
+      "anchor": "layers",
+      "key": "color.layers.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "roles",
+      "key": "color.roles.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "semantic",
+      "key": "color.semantic.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "states",
+      "key": "color.states.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "data",
+      "key": "color.data.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "palette",
+      "key": "color.palette.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "index",
+      "key": "color.roles.index.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "contrast",
+      "key": "color.contrast.title",
+      "page": "colors",
+      "route": "/docs/colors"
+    },
+    {
+      "anchor": "scale",
+      "key": "type.scale.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "headings",
+      "key": "type.headings.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "metrics",
+      "key": "type.metrics.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "fonts",
+      "key": "type.fonts.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "rhythm",
+      "key": "type.rhythm.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "components",
+      "key": "type.components.title",
+      "page": "typography",
+      "route": "/docs/typography"
+    },
+    {
+      "anchor": "sets",
+      "key": "icon.sets.title",
+      "page": "icons",
+      "route": "/docs/icons"
+    },
+    {
+      "anchor": "families",
+      "key": "icon.families.title",
+      "page": "icons",
+      "route": "/docs/icons"
+    },
+    {
+      "anchor": "categories",
+      "key": "icon.categories.title",
+      "page": "icons",
+      "route": "/docs/icons"
+    },
+    {
+      "anchor": "performance",
+      "key": "icon.performance.title",
+      "page": "icons",
+      "route": "/docs/icons"
+    },
+    {
+      "anchor": "live",
+      "key": "theme.live.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "tokens",
+      "key": "theme.tokens.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "semantic",
+      "key": "theme.semantic.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "palette",
+      "key": "theme.palette.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "modes",
+      "key": "theme.modes.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "surfaces",
+      "key": "theme.surfaces.title",
+      "page": "theming",
+      "route": "/docs/theming"
+    },
+    {
+      "anchor": "live",
+      "key": "i18n.live.title",
+      "page": "i18n",
+      "route": "/docs/i18n"
+    },
+    {
+      "anchor": "register",
+      "key": "i18n.register.title",
+      "page": "i18n",
+      "route": "/docs/i18n"
+    },
+    {
+      "anchor": "use",
+      "key": "i18n.use.title",
+      "page": "i18n",
+      "route": "/docs/i18n"
+    },
+    {
+      "anchor": "format",
+      "key": "i18n.format.title",
+      "page": "i18n",
+      "route": "/docs/i18n"
+    },
+    {
+      "anchor": "fallback",
+      "key": "i18n.fallback.title",
+      "page": "i18n",
+      "route": "/docs/i18n"
+    },
+    {
+      "anchor": "rules",
+      "key": "resp.rules.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "live",
+      "key": "resp.live.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "grid",
+      "key": "resp.grid.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "hook",
+      "key": "resp.hook.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "own",
+      "key": "resp.own.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "fields",
+      "key": "resp.fields.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "boot",
+      "key": "resp.boot.title",
+      "page": "responsive",
+      "route": "/docs/responsive"
+    },
+    {
+      "anchor": "cost",
+      "key": "perf.cost.title",
+      "page": "performance",
+      "route": "/docs/performance"
+    },
+    {
+      "anchor": "hover",
+      "key": "perf.hover.title",
+      "page": "performance",
+      "route": "/docs/performance"
+    },
+    {
+      "anchor": "lazy",
+      "key": "perf.lazy.title",
+      "page": "performance",
+      "route": "/docs/performance"
+    },
+    {
+      "anchor": "rows",
+      "key": "perf.rows.title",
+      "page": "performance",
+      "route": "/docs/performance"
+    },
+    {
+      "anchor": "verify",
+      "key": "perf.verify.title",
+      "page": "performance",
+      "route": "/docs/performance"
+    },
+    {
+      "anchor": "runtime",
+      "key": "about.runtime.title",
+      "page": "about",
+      "route": "/about"
+    },
+    {
+      "anchor": "principles",
+      "key": "about.principles.title",
+      "page": "about",
+      "route": "/about"
+    },
+    {
+      "anchor": "links",
+      "key": "about.links.title",
+      "page": "about",
+      "route": "/about"
+    }
+  ],
+  "version": 1
+}

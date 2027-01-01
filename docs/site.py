@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final, Literal, Protocol
 
@@ -30,6 +32,8 @@ UI_ROOT: Final[Path] = PROJECT_ROOT / "src" / "ui"
 LOGO_FILE: Final[Path] = UI_ROOT / "data" / "images" / "logo.png"
 
 I18N_DIR: Final[Path] = DOCS_ROOT / "i18n" / "site"
+#: 构建期生成的搜索索引（组件别名 / 摘要 + 指南二级标题）；运行期只读 JSON。
+SEARCH_INDEX_FILE: Final[Path] = DOCS_ROOT / "data" / "search_index.json"
 
 SITE_NAME: Final[str] = "cs-ui"
 GITHUB_URL: Final[str] = "https://github.com/icstos/cs-ui"
@@ -316,6 +320,16 @@ class Hit:
     route: str
     category: str
     icon: ft.IconData
+    #: 稳定键：组件是目录键，指南标题是 ``<page>#<anchor>``。
+    key: str = ""
+    #: 条目类型：``component`` / ``heading`` / ``page`` / ``category``。
+    kind: str = "page"
+    #: 检索别名（组件：catalog 中文名 + ``SPEC.tags``）。
+    aliases: tuple[str, ...] = ()
+    #: 一句话摘要（组件来自 ``SPEC.summary``）。
+    summary: str = ""
+    #: 指南二级标题的锚点；为空表示跳到页面顶部。
+    anchor: str = ""
 
 
 class Translate(Protocol):
@@ -324,12 +338,49 @@ class Translate(Protocol):
     def __call__(self, key: str, /, **params: Any) -> str: ...
 
 
-def build_index(tr: Translate) -> tuple[Hit, ...]:
-    """构建搜索索引：普通页 + 分类 + 组件名。
+@lru_cache(maxsize=1)
+def load_search_index() -> dict[str, Any]:
+    """读取构建期生成的搜索索引 JSON（缺失或损坏时返回空结构）。
 
-    组件摘要不进来：那要把全部实现模块 import 一遍（图表会拖进 matplotlib），
-    而搜索命中的是**名字**，摘要只在卡片上读。
+    运行期不 import 组件模块：别名、摘要与指南标题全部来自这份 JSON，
+    由 ``scripts/build_docs_search_index.py`` 在构建期产出。
     """
+    try:
+        data = json.loads(SEARCH_INDEX_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"components": {}, "headings": []}
+    if not isinstance(data, dict):
+        return {"components": {}, "headings": []}
+    return data
+
+
+def _component_aliases(item: catalog.Entry, raw: Any) -> tuple[str, ...]:
+    """组件的检索别名：JSON 里的（中文名 + tags），缺失时退回目录中文名。"""
+    aliases: list[str] = []
+    if isinstance(raw, dict):
+        values = raw.get("aliases")
+        if isinstance(values, list):
+            aliases.extend(str(value) for value in values if str(value).strip())
+    chinese = item.name.partition(" ")[2].strip()
+    if chinese and chinese not in aliases:
+        aliases.insert(0, chinese)
+    return tuple(dict.fromkeys(aliases))
+
+
+def build_index(tr: Translate) -> tuple[Hit, ...]:
+    """构建搜索索引：普通页 + 分类 + 组件（含别名 / 摘要）+ 指南二级标题。
+
+    运行期只读构建期生成的 JSON（别名 / 摘要 / 标题），不 import 组件模块；
+    标题与分类仍用当前语言翻译，保证换语言后搜索结果也同步。
+    """
+    data = load_search_index()
+    raw_components = data.get("components")
+    if not isinstance(raw_components, dict):
+        raw_components = {}
+    raw_headings = data.get("headings")
+    if not isinstance(raw_headings, list):
+        raw_headings = []
+
     hits: list[Hit] = [
         Hit(
             title=page.title(tr),
@@ -337,6 +388,8 @@ def build_index(tr: Translate) -> tuple[Hit, ...]:
             route=page.route,
             category="site.search.pages",
             icon=page.icon,
+            key=page.key,
+            kind=page.kind,
         )
         for page in PAGES.values()
         if page.kind != "component"
@@ -348,10 +401,43 @@ def build_index(tr: Translate) -> tuple[Hit, ...]:
             route=catalog.route(item.key),
             category="site.search.components",
             icon=_COMPONENT_PAGES[item.key].icon,
+            key=item.key,
+            kind="component",
+            aliases=_component_aliases(item, raw_components.get(item.key)),
+            summary=str(
+                raw_components.get(item.key, {}).get("summary", "")
+                if isinstance(raw_components.get(item.key), dict)
+                else ""
+            ),
         )
         for category in catalog.GROUPS
         for item in category.visible
     )
+    heading_hits: list[Hit] = []
+    for raw in raw_headings:
+        if not isinstance(raw, dict):
+            continue
+        key = str(raw.get("key", "") or "")
+        route = str(raw.get("route", "") or "")
+        page_key = str(raw.get("page", "") or "")
+        anchor = str(raw.get("anchor", "") or "")
+        page = PAGES.get(page_key)
+        if not key or not route or page is None:
+            continue
+        heading_hits.append(
+            Hit(
+                title=tr(key),
+                detail=page.title(tr),
+                route=route,
+                category="site.search.headings",
+                icon=page.icon,
+                key=f"{page_key}#{anchor}",
+                kind="heading",
+                aliases=(page.title(tr),),
+                anchor=anchor,
+            )
+        )
+    hits.extend(heading_hits)
     return tuple(hits)
 
 
@@ -376,6 +462,7 @@ __all__ = [
     "PYTHON_VERSION",
     "READING_ORDER",
     "SAMPLE_NAMES",
+    "SEARCH_INDEX_FILE",
     "SITE_NAME",
     "UI_ROOT",
     "Group",
@@ -385,6 +472,7 @@ __all__ = [
     "PageMeta",
     "build_index",
     "group_entries",
+    "load_search_index",
     "page_after",
     "page_before",
     "page_for_route",

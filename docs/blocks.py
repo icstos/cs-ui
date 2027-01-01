@@ -28,8 +28,14 @@ class Heading:
 
     @property
     def anchor(self) -> str:
-        """锚点：取 key 最后一段，点号换连字符（``arch.routing`` → ``routing``）。"""
-        return self.key.rsplit(".", 1)[-1].replace("_", "-")
+        """锚点：取 key 最后一段（跳过 ``.title`` 后缀），点号换连字符。
+
+        ``arch.layers.title`` → ``layers``；``arch.routing`` → ``routing``。
+        """
+        parts = [part for part in self.key.split(".") if part]
+        if len(parts) > 1 and parts[-1] == "title":
+            parts.pop()
+        return (parts[-1] if parts else self.key).replace("_", "-")
 
 
 @dataclass(frozen=True, slots=True)
