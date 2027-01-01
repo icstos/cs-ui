@@ -257,6 +257,44 @@ def _enclosing_example(
 # ---------------------------------------------------------------------------
 
 
+def truncate_code_by_budget(
+    code: str,
+    budget: int,
+    *,
+    start_line: int = 1,
+) -> tuple[str, int | None]:
+    """按字符预算截断整行源码，返回 ``(片段, 精确续读 start_line)``。
+
+    从 ``code`` 的第 0 行（绝对行号 ``start_line``）起逐行累计字符数（含行间
+    ``\n``），保留的整行总长不超过 ``budget``；装不下下一行时返回下一行的
+    绝对行号作为续读起点，全部装下时续读行号为 ``None``。
+
+    Args:
+        code: 待截断的源码片段。
+        budget: 字符预算（按 ``len`` 计）。
+        start_line: ``code`` 第一行对应的绝对行号（1 起）。
+
+    Returns:
+        ``(保留的源码, 下一段起始行号或 None)``。
+    """
+    lines = code.splitlines()
+    if not lines:
+        return "", None
+    kept: list[str] = []
+    used = 0
+    for line in lines:
+        addition = len(line) + (1 if kept else 0)
+        if kept and used + addition > budget:
+            return "\n".join(kept), start_line + len(kept)
+        if not kept and len(line) > budget:
+            # 单行就超过预算：仍保留这一行保证可前进，下一行作为续读起点。
+            next_line = start_line + 1 if len(lines) > 1 else None
+            return line, next_line
+        kept.append(line)
+        used += addition
+    return "\n".join(kept), None
+
+
 class ExamplesIndex:
     """``data/examples.json`` 的只读查询层（懒加载）。"""
 
@@ -311,15 +349,21 @@ class ExamplesIndex:
             if start_line or max_lines:
                 first = max((start_line or 1) - 1, 0)
                 window = lines[first : first + (max_lines or len(lines))]
+                end = first + len(window)
+                truncated = end < len(lines)
+                note = f"第 {first + 1}-{end} 行 / 共 {len(lines)} 行。"
+                if truncated:
+                    note += f"续读：get_example({example_id!r}, start_line={end + 1})"
+                else:
+                    note += "已到末尾。"
                 return {
                     **{k: v for k, v in example.items() if k != "code"},
                     "start_line": first + 1,
                     "total_lines": len(lines),
+                    "truncated": truncated,
+                    "next_start_line": end + 1 if truncated else None,
                     "code": "\n".join(window),
-                    "note": (
-                        f"第 {first + 1}-{first + len(window)} 行 / 共 {len(lines)} 行。"
-                        "继续读请再调 get_example(start_line=...) 或先看组件级用法。"
-                    ),
+                    "note": note,
                 }
             return dict(example)
         return {

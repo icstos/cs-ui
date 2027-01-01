@@ -36,7 +36,7 @@ from ui_mcp import guidelines
 from ui_mcp.__about__ import __version__
 from ui_mcp.build import build, staleness
 from ui_mcp.docs import DocsIndex
-from ui_mcp.examples import ExamplesIndex
+from ui_mcp.examples import ExamplesIndex, truncate_code_by_budget
 from ui_mcp.store import api_store, render_listing, render_text
 
 EXAMPLES_BUDGET = 24_000
@@ -212,11 +212,21 @@ if _API_ON:
                     "error": "逗号批量只用于一次验证多个符号；"
                     "要看成员请逐个查。"
                 }
-            names = names[:BATCH_LIMIT]
+            queried = names[:BATCH_LIMIT]
+            omitted = names[BATCH_LIMIT:]
+            batch_note = ""
+            if omitted:
+                batch_note = (
+                    f"另有 {len(omitted)} 个名称未查询：{', '.join(omitted)}；"
+                    f"请分批查询（每次最多 {BATCH_LIMIT} 个）。"
+                )
             if format == "json":
-                return [_get_api_one(item) for item in names]
+                output = [_get_api_one(item) for item in queried]
+                if omitted:
+                    output.append({"note": batch_note, "omitted": omitted})
+                return output
             blocks = []
-            for item in names:
+            for item in queried:
                 result = _get_api_one(item)
                 if "error" in result:
                     line = f"✗ {result['error']}"
@@ -229,6 +239,8 @@ if _API_ON:
                     blocks.append(line)
                 else:
                     blocks.append(render_text(result))
+            if batch_note:
+                blocks.append(f"note: {batch_note}")
             return "\n\n".join(blocks)
 
         result = _get_api_one(
@@ -245,10 +257,14 @@ if _API_ON:
         kind: str | None = None,
         query: str | None = None,
         limit: int = 60,
+        offset: int = 0,
+        include_internal: bool = False,
     ) -> str:
         """浏览组件 / 数据类清单，一行一条：`Name (kind · pattern) [分类] — 摘要`。
 
         只用于浏览；查具体成员用 get_api，按需求找用 search_components。
+        结果末尾总带 `total` 与 `已显示 M / 共 N`，还有下一页时附 `note` 提示
+        继续用 offset 翻页，不再静默截断。
 
         Args:
             category: 分类："ai"、"app"、"input"、"layout"、"display"、
@@ -257,31 +273,62 @@ if _API_ON:
                 "function"（函数组件）、"dataclass"、"mixin"。
             kind: "control" / "component" / "type" / "helper" / "mixin"。
             query: 名字或摘要里含该子串。
-            limit: 最多返回条数。
+            limit: 本页最多返回条数。
+            offset: 从第几条开始（用于翻页，默认 0）。
+            include_internal: 是否包含 internal 实现细节（默认 False）。
         """
-        items = api_store.list_components(
-            category=category, pattern=pattern, kind=kind, query=query, limit=limit
-        )
         if _INDEX_ERROR:
             return _INDEX_ERROR
+        page = api_store.list_components_page(
+            category=category,
+            pattern=pattern,
+            kind=kind,
+            query=query,
+            limit=limit,
+            offset=offset,
+            include_internal=include_internal,
+        )
+        items = page["items"]
+        total = page["total"]
         if not items:
+            if total:
+                return (
+                    f"没有更多条目：offset={page['offset']} 已越过 total={total}。"
+                    "可用更小的 offset 重新浏览，或用 search_components(query) 按需求搜。"
+                )
             return "没有匹配。放宽 category / kind，或用 search_components(query) 按需求搜。"
-        return render_listing(items)
+        body = render_listing(items)
+        shown = page["offset"] + len(items)
+        footer = (
+            f"total={total} · 本次显示 {len(items)} · 已显示 {shown} / 共 {total}"
+        )
+        if page["has_more"]:
+            footer += (
+                f"；note: 还有 {total - shown} 条未显示，"
+                f"用 offset={shown} 继续浏览"
+            )
+        return f"{body}\n\n{footer}"
 
     @mcp.tool()
-    def search_components(query: str, limit: int = 8) -> str:
+    def search_components(
+        query: str,
+        limit: int = 8,
+        include_internal: bool = False,
+    ) -> str:
         """按自然语言 / 关键词搜组件、函数与令牌常量（名字、摘要、文档、属性名、真实用法一起评分）。
 
         适合"要一个能翻页的表格"、"颜色选择器"、"间距怎么定"这种模糊需求。
         结果一行一条，末尾附中文别名；命中后用 get_api 看细节。
+        internal 实现细节默认排除（需要时传 include_internal=True）。
 
         Args:
             query: 关键词，中英文都行。
             limit: 最多返回条数。
+            include_internal: 是否连 internal 实现细节一起搜（默认 False）。
         """
         if _INDEX_ERROR:
             return _INDEX_ERROR
-        hits = api_store.search(query, limit=limit)
+        hits = api_store.search(query, limit=limit, include_internal=include_internal)
         if not hits:
             return "没有匹配。换个说法，或 list_components() 浏览全部。"
         return render_listing(hits, aliases=True)
@@ -530,14 +577,27 @@ if _EXAMPLES_ON:
         for key in ("docstring", "tags", "count"):
             result.pop(key, None)
         code = result.get("code")
-        if isinstance(code, str) and len(code) > EXAMPLES_BUDGET and not start_line:
-            lines = code.splitlines()
-            keep = EXAMPLES_BUDGET // 40
-            result["code"] = "\n".join(lines[:keep])
-            result["note"] = (
-                f"示例共 {len(lines)} 行，这里只给前 {keep} 行。"
-                f"分段读：get_example({example_id!r}, start_line=..., max_lines=...)"
+        if isinstance(code, str):
+            base_line = int(result.get("start_line") or start_line or 1)
+            kept, next_line = truncate_code_by_budget(
+                code, EXAMPLES_BUDGET, start_line=base_line
             )
+            if next_line is not None:
+                total_lines = int(
+                    result.get("total_lines")
+                    or (base_line - 1 + len(code.splitlines()))
+                )
+                result["code"] = kept
+                result["start_line"] = base_line
+                result["total_lines"] = total_lines
+                result["truncated"] = True
+                result["next_start_line"] = next_line
+                result["note"] = (
+                    f"示例源码已按 {EXAMPLES_BUDGET} 字符预算截断，本次返回第 "
+                    f"{base_line}-{next_line - 1} 行 / 共 {total_lines} 行；"
+                    f"续读请调 get_example({example_id!r}, "
+                    f"start_line={next_line}, max_lines=...)"
+                )
         return result
 
 

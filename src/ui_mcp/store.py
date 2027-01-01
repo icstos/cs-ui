@@ -17,7 +17,7 @@ import re
 from typing import Any
 
 from ui_mcp import paths
-from ui_mcp.search import score
+from ui_mcp.search import score, tokens as search_tokens
 
 _MEMBER_SECTIONS = ("properties", "events", "methods")
 _MEMBER_KIND = {"properties": "property", "events": "event", "methods": "method"}
@@ -35,9 +35,79 @@ _SEARCH_WEIGHTS = {
     "summary": 6.0,
     "docstring": 3.0,
     "categories": 3.0,
-    "property_names": 4.0,
-    "snippets": 2.0,
+    "property_names": 2.5,
+    "snippets": 1.5,
 }
+
+#: 按 kind 的相关性权重：能直接放进控件树的组件优先于内部 helper / 数据类。
+_KIND_WEIGHTS = {
+    "component": 1.35,
+    "control": 1.25,
+    "hook": 1.1,
+    "function": 1.0,
+    "constant": 0.95,
+    "type": 0.9,
+    "enum": 0.9,
+    "helper": 0.9,
+    "mixin": 0.75,
+}
+
+#: 判断「有实质交集」时只看这些高信号字段；属性名 / 片段单独命中不算。
+_HIGH_SIGNAL_FIELDS = (
+    "name",
+    "aliases",
+    "summary",
+    "docstring",
+    "categories",
+    "demo_sections",
+)
+
+
+def _has_substantive_match(entry: dict[str, Any], query: str) -> bool:
+    """条目是否与查询有实质交集（排除仅属性 / 片段偶然撞词的噪声）。"""
+    wanted = query.strip().lower()
+    if not wanted:
+        return False
+    for field in ("name", "aliases", "summary"):
+        value = entry.get(field)
+        if value and wanted in str(value).lower():
+            return True
+    q_tokens = search_tokens(query)
+    meaningful = {token for token in q_tokens if len(token) >= 2} or set(q_tokens)
+    if not meaningful:
+        return False
+    for field in _HIGH_SIGNAL_FIELDS:
+        value = entry.get(field)
+        if not value:
+            continue
+        if isinstance(value, (list, tuple)):
+            haystack = " ".join(str(item) for item in value)
+        else:
+            haystack = str(value)
+        field_tokens = set(search_tokens(haystack))
+        if any(token in field_tokens for token in meaningful):
+            return True
+    return False
+
+
+def _match_tier(entry: dict[str, Any], wanted: str) -> int:
+    """精确匹配优先级：0 名字/主别名精确 > 1 别名精确 > 2 前缀 > 3 > 4。"""
+    name = entry["name"].lower()
+    primary = [name] + [
+        str(alias).lower() for alias in entry.get("raw_primary_aliases") or []
+    ]
+    all_names = [name] + [
+        str(alias).lower() for alias in entry.get("raw_aliases") or []
+    ]
+    if wanted in primary:
+        return 0
+    if wanted in all_names:
+        return 1
+    if any(item.startswith(wanted) for item in primary):
+        return 2
+    if any(item.startswith(wanted) for item in all_names):
+        return 3
+    return 4
 
 # 事件类型：flet 1.x 写成 Callable[[Event[X]] | Any] | None，也有 EventHandler[X]
 _EVENT_INNER_RE = re.compile(r"Event\[([^\[\]]+)\]")
@@ -121,6 +191,27 @@ def render_listing(items: list[dict[str, Any]], *, aliases: bool = False) -> str
             line += " · " + "/".join(entry["aliases"][:4])
         lines.append(line)
     return "\n".join(lines)
+
+
+def _collect_notes(hit: dict[str, Any]) -> list[str]:
+    """合并 ``notes``（列表）与 ``note``（字符串或列表），去重保序。"""
+    raw: list[str] = []
+    for key in ("notes", "note"):
+        value = hit.get(key)
+        if isinstance(value, str):
+            raw.append(value)
+        elif isinstance(value, list):
+            raw.extend(str(item) for item in value)
+        elif value:
+            raw.append(str(value))
+    seen: set[str] = set()
+    notes: list[str] = []
+    for item in raw:
+        text = item.strip()
+        if text and text not in seen:
+            seen.add(text)
+            notes.append(text)
+    return notes
 
 
 def render_text(hit: dict[str, Any]) -> str:
@@ -232,12 +323,8 @@ def render_text(hit: dict[str, Any]) -> str:
             f"{block.get('methods', 0)} methods"
         )
 
-    notes = hit.get("notes") or []
-    for note in notes:
+    for note in _collect_notes(hit):
         lines.append(f"note: {note}")
-
-    if hit.get("note"):
-        lines.append(f"note: {hit['note']}")
     return "\n".join(lines)
 
 
@@ -309,15 +396,15 @@ class ApiStore:
 
     # -- 浏览 / 检索 --------------------------------------------------
 
-    def list_components(
+    def _match_components(
         self,
         category: str | None = None,
         pattern: str | None = None,
         kind: str | None = None,
         query: str | None = None,
-        limit: int = 60,
         include_internal: bool = False,
     ) -> list[dict[str, Any]]:
+        """按过滤条件返回全部匹配条目（未截断），供列表与分页共用。"""
         items = self.entries("components") + self.entries("types")
         # 函数组件（Table / Pagination / ThemeProvider …）跟类组件一样是"能直接放进
         # controls 的组件"，浏览时不该漏掉；组件页里的普通函数（Button / Tag /
@@ -328,7 +415,7 @@ class ApiStore:
             for f in self.entries("functions")
             if f.get("kind") == "component" or f.get("doc_route")
         ]
-        out = []
+        out: list[dict[str, Any]] = []
         for entry in items:
             if not include_internal and entry.get("internal"):
                 continue
@@ -336,11 +423,17 @@ class ApiStore:
                 continue
             if pattern and entry.get("pattern") != pattern:
                 continue
-            if category and category.lower() not in [c.lower() for c in entry.get("categories", [])]:
+            if category and category.lower() not in [
+                c.lower() for c in entry.get("categories", [])
+            ]:
                 continue
             if query:
                 haystack = " ".join(
-                    [entry["name"], entry.get("summary") or "", " ".join(entry.get("categories") or [])]
+                    [
+                        entry["name"],
+                        entry.get("summary") or "",
+                        " ".join(entry.get("categories") or []),
+                    ]
                 ).lower()
                 if query.lower() not in haystack:
                     continue
@@ -354,9 +447,66 @@ class ApiStore:
                     "module": entry.get("module"),
                 }
             )
-            if len(out) >= limit:
-                break
         return out
+
+    def list_components(
+        self,
+        category: str | None = None,
+        pattern: str | None = None,
+        kind: str | None = None,
+        query: str | None = None,
+        limit: int = 60,
+        offset: int = 0,
+        include_internal: bool = False,
+    ) -> list[dict[str, Any]]:
+        """浏览组件清单（向后兼容：只返回本页条目，不附带总数）。
+
+        需要总数与是否还有下一页时用 :meth:`list_components_page`。
+        """
+        matched = self._match_components(
+            category=category,
+            pattern=pattern,
+            kind=kind,
+            query=query,
+            include_internal=include_internal,
+        )
+        start = max(int(offset), 0)
+        if limit < 0:
+            return matched[start:]
+        return matched[start : start + max(int(limit), 0)]
+
+    def list_components_page(
+        self,
+        category: str | None = None,
+        pattern: str | None = None,
+        kind: str | None = None,
+        query: str | None = None,
+        limit: int = 60,
+        offset: int = 0,
+        include_internal: bool = False,
+    ) -> dict[str, Any]:
+        """分页浏览组件清单：返回本页条目、总数、offset 与是否还有下一页。"""
+        matched = self._match_components(
+            category=category,
+            pattern=pattern,
+            kind=kind,
+            query=query,
+            include_internal=include_internal,
+        )
+        total = len(matched)
+        start = max(int(offset), 0)
+        if limit < 0:
+            page_items = matched[start:]
+        else:
+            page_items = matched[start : start + max(int(limit), 0)]
+        return {
+            "items": page_items,
+            "total": total,
+            "offset": start,
+            "limit": int(limit),
+            "shown": len(page_items),
+            "has_more": start + len(page_items) < total,
+        }
 
     def _search_items(self) -> list[dict[str, Any]]:
         """检索用的增强条目：拼好参与打分的字段，整个进程只做一次。
@@ -390,33 +540,26 @@ class ApiStore:
             self._items = items
         return self._items
 
-    def search(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
+    def search(
+        self,
+        query: str,
+        limit: int = 8,
+        include_internal: bool = False,
+    ) -> list[dict[str, Any]]:
+        """按自然语言 / 关键词检索条目；默认排除 internal 实现细节。"""
         wanted = query.strip().lower()
-
-        def boost(entry: dict[str, Any]) -> float:
-            primary = [entry["name"].lower()] + [
-                a.lower() for a in entry["raw_primary_aliases"]
-            ]
-            all_names = [entry["name"].lower()] + [
-                a.lower() for a in entry["raw_aliases"]
-            ]
-            if wanted in primary:
-                return 40.0
-            if wanted in all_names:
-                return 20.0
-            if any(name.startswith(wanted) for name in primary):
-                return 12.0
-            if any(name.startswith(wanted) for name in all_names):
-                return 6.0
-            return 0.0
-
-        hits = []
+        hits: list[tuple[int, float, dict[str, Any]]] = []
         for entry in self._search_items():
+            if not include_internal and entry.get("internal"):
+                continue
+            if not _has_substantive_match(entry, query):
+                continue
             base = score(query, entry, _SEARCH_WEIGHTS)
             if base <= 0:
                 continue
-            hits.append((base + boost(entry), entry))
-        hits.sort(key=lambda pair: (-pair[0], pair[1]["name"].lower()))
+            weighted = base * _KIND_WEIGHTS.get(entry.get("kind") or "", 1.0)
+            hits.append((_match_tier(entry, wanted), weighted, entry))
+        hits.sort(key=lambda row: (row[0], -row[1], row[2]["name"].lower()))
         return [
             {
                 "name": e["name"],
@@ -427,7 +570,7 @@ class ApiStore:
                 "aliases": e["raw_aliases"][:4],
                 "internal": bool(e.get("internal")),
             }
-            for _, e in hits[:limit]
+            for _, _, e in hits[:limit]
         ]
 
     def suggest(self, name: str, limit: int = 3) -> list[dict[str, Any]]:
@@ -538,7 +681,14 @@ class ApiStore:
             others = "; ".join(
                 f"{e.get('module')}.{e.get('name')}" for _, e in cands[1:]
             )
-            hit["note"] = f"同名符号还有: {others}（用模块限定名查询）"
+            same_note = f"同名符号还有: {others}（用模块限定名查询）"
+            existing = hit.get("note")
+            if isinstance(existing, str) and existing:
+                hit["note"] = f"{existing}；{same_note}"
+            elif isinstance(existing, list):
+                hit["note"] = [*existing, same_note]
+            else:
+                hit["note"] = same_note
         return hit
 
     def _find_member(self, hit: dict[str, Any], member: str) -> dict[str, Any] | None:

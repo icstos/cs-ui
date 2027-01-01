@@ -33,8 +33,14 @@ from ui.core import catalog
 from ui_mcp import aliases, guidelines, paths
 from ui_mcp.build import WATCHED_GLOBS, build, staleness
 from ui_mcp.docs import DocsIndex
-from ui_mcp.examples import ExamplesIndex
-from ui_mcp.store import api_store, render_listing, render_text
+from ui_mcp.examples import ExamplesIndex, truncate_code_by_budget
+from ui_mcp.store import (
+    _KIND_WEIGHTS,
+    _has_substantive_match,
+    api_store,
+    render_listing,
+    render_text,
+)
 
 PASSED = 0
 
@@ -68,6 +74,8 @@ if "error" in api_store.meta or staleness()["ok"] is False:
     api_store.reset()
 for path in (paths.api_json(), paths.examples_json(), paths.docs_json()):
     check_true(f"{path.name} 已生成", path.exists())
+
+import ui_mcp.server as server  # noqa: E402
 
 meta = api_store.meta
 check_true("meta 里有 ui 版本", bool(meta.get("version")))
@@ -197,6 +205,40 @@ enum_query = api_store.get("StyleType", query="P")
 check_true("枚举查询带真实成员值（不必再查一次）", all(m["value"] for m in enum_query["members"]))
 
 print()
+print("=== get_api 批量截断与 note 合并 ===")
+names = [f"Missing{i}" for i in range(server.BATCH_LIMIT + 3)]
+batch_text = server.get_api(",".join(names))
+batch_tail = batch_text.splitlines()[-1]
+check_true(
+    "批量超出 BATCH_LIMIT 时注明未查询数量与名单",
+    f"另有 3 个名称未查询" in batch_tail and "Missing10" in batch_tail and "请分批" in batch_tail,
+)
+batch_json = server.get_api(",".join(names), format="json")
+check_true(
+    "JSON 批量截断同样附 note",
+    isinstance(batch_json, list) and "另有 3 个名称未查询" in str(batch_json[-1]),
+)
+
+merged_hit = api_store.get("Viewport", query="width")
+merged_text = render_text(merged_hit)
+check_true(
+    "render_text 同时呈现 query 过滤提示与同名符号提示",
+    "只显示名字含 'width'" in merged_text and "同名符号还有" in merged_text,
+)
+synthetic = {
+    "name": "X",
+    "kind": "function",
+    "notes": ["列表里的第一条 note"],
+    "note": "单条 note 字段",
+}
+synthetic_text = render_text(synthetic)
+check_true(
+    "render_text 合并 notes 列表与 note 字段",
+    "note: 列表里的第一条 note" in synthetic_text
+    and "note: 单条 note 字段" in synthetic_text,
+)
+
+print()
 print("=== 文本渲染 ===")
 text = render_text(api_store.get("Button"))
 check_true("渲染含 import 行", "import: from ui import Button" in text)
@@ -215,6 +257,28 @@ check_true("列表行带范式", "(control · static)" in listing)
 check_true("列表渲染不含 JSON 键名", '"module"' not in listing and "{" not in listing)
 hits_text = render_listing(api_store.search("表单", limit=5), aliases=True)
 check_true("检索渲染带中文别名", " · " in hits_text and "{" not in hits_text)
+
+print()
+print("=== 列表分页与截断可见性 ===")
+page1 = api_store.list_components_page(limit=5, offset=2)
+page_list = api_store.list_components(limit=5, offset=2)
+check("分页条目与 list_components 一致", [i["name"] for i in page1["items"]], [i["name"] for i in page_list])
+check_true("分页返回 total", page1["total"] > page1["shown"])
+check_true("分页 has_more 在截断时为 True", page1["has_more"] is True)
+all_total = api_store.list_components_page(limit=10000)["total"]
+check("全量分页 has_more 为 False", api_store.list_components_page(limit=10000)["has_more"], False)
+
+listed_text = server.list_components(limit=3)
+last_line = listed_text.splitlines()[-1]
+check_true(
+    "list_components 附 total 与 已显示 M / 共 N",
+    "total=" in last_line and f"已显示 3 / 共 {all_total}" in last_line,
+)
+check_true("list_components 达到 limit 时附 note 与 offset", "note:" in last_line and "offset=3" in last_line)
+offset_text = server.list_components(limit=3, offset=3)
+check_true("list_components 支持 offset", f"已显示 6 / 共 {all_total}" in offset_text.splitlines()[-1])
+beyond = server.list_components(limit=3, offset=all_total + 10)
+check_true("offset 越界有明确提示", "没有更多" in beyond and f"total={all_total}" in beyond)
 
 # ---------------------------------------------------------------- 中文检索
 print()
@@ -249,6 +313,32 @@ indexed = {
 check("别名表没有指向不存在的符号", sorted(k for k in aliases.ALIASES if k not in indexed), [])
 check("中文别名可解析到新组件", api_store.get("状态栏")["name"], "StatusBar")
 check("中文别名可解析到版本常量", api_store.get("flet 最低版本")["name"], "FLET_MIN")
+
+print()
+print("=== 检索相关性回归：internal / 权重 / 精确匹配 / 噪声 ===")
+for query, expected in {
+    "可折叠面板": "Expander",
+    "日期选择": "DateInput",
+    "颜色": "ColorPicker",
+    "树形": "Tree",
+    "提示": "Message",
+}.items():
+    hits = api_store.search(query, limit=8)
+    top3 = [hit["name"] for hit in hits[:3]]
+    check_true(f"搜『{query}』top3 含 {expected}（实际 {top3}）", expected in top3)
+
+check("精确名字匹配优先于高分模糊命中", api_store.search("ColorPicker", limit=3)[0]["name"], "ColorPicker")
+check_true("按 kind 配置权重（组件 > helper / mixin）", _KIND_WEIGHTS["component"] > _KIND_WEIGHTS["helper"] and _KIND_WEIGHTS["component"] > _KIND_WEIGHTS["mixin"])
+check_true("仅属性名/片段的偶然命中不算实质交集", not _has_substantive_match({"name": "X", "property_names": "foo", "snippets": "bar"}, "foo"))
+check_true("high-signal 字段命中算实质交集", _has_substantive_match({"name": "X", "summary": "foo widget"}, "foo"))
+
+internal_default = api_store.search("render", limit=50)
+check_true("search 默认排除 internal 条目", all(not hit.get("internal") for hit in internal_default))
+internal_inc = api_store.search("render", limit=50, include_internal=True)
+check_true("include_internal=True 能搜到 internal 条目", any(hit.get("internal") for hit in internal_inc))
+check_true("默认搜索不含 internal 的 render", "render" not in [hit["name"] for hit in internal_default])
+check_true("search_components 默认不返回内部条目", "· 内部" not in server.search_components("颜色", limit=50))
+check_true("search_components 支持 include_internal", "· 内部" in server.search_components("render", limit=50, include_internal=True))
 
 # ---------------------------------------------------------------- 目录回流
 print()
@@ -303,6 +393,30 @@ check_true("示例支持分页读", page_slice["total_lines"] > 20 and len(page_
 check_true("用法回填存在", bool(examples.usage.get("SelectBox")))
 check("未知示例给候选列表", "error" in examples.get("nope/nothing"), True)
 check_true("示例不再携带内部 tags/count 字段", all("tags" not in e and "count" not in e for e in examples.all()))
+
+print()
+print("=== get_example 字符预算截断 ===")
+sample_code = "\n".join(f"line {i}: {'x' * 10}" for i in range(1, 11))
+kept_code, next_line = truncate_code_by_budget(sample_code, 80, start_line=1)
+check_true("按字符预算截断不超过预算", len(kept_code) <= 80)
+check("截断后的续读 start_line 精确等于已保留行数 + 1", next_line, len(kept_code.splitlines()) + 1)
+whole_code, whole_next = truncate_code_by_budget("a\nb\n", 100, start_line=1)
+check("预算足够时不截断", (whole_code, whole_next), ("a\nb", None))
+
+old_budget = server.EXAMPLES_BUDGET
+server.EXAMPLES_BUDGET = 200
+try:
+    truncated_example = server.get_example("test_form/App")
+    exact_next = len(truncated_example["code"].splitlines()) + 1
+    check_true("get_example 预算截断带 truncated/next_start_line", truncated_example.get("truncated") is True and truncated_example.get("next_start_line") == exact_next)
+    check_true(
+        "get_example note 给出精确续读 start_line",
+        f"start_line={exact_next}" in truncated_example.get("note", ""),
+    )
+    continued = server.get_example("test_form/App", start_line=exact_next)
+    check("get_example 精确续读 start_line 可继续", continued.get("start_line"), exact_next)
+finally:
+    server.EXAMPLES_BUDGET = old_budget
 
 docs = DocsIndex()
 sections = {s["location"] for s in docs.all()}

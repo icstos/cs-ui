@@ -18,6 +18,9 @@ from typing import Any
 
 _ASCII_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.]*|\d+")
 _CJK_RE = re.compile(r"[\u4e00-\u9fff]")
+#: 低信噪比字段：只统计长度 >= 2 的 token 命中，单字偶然撞上不算交集。
+LOW_SIGNAL_FIELDS = frozenset({"property_names", "snippets"})
+
 _STOPWORDS = {
     "the", "a", "an", "of", "to", "for", "and", "or", "in", "on", "is", "it",
     "how", "do", "i", "use", "with", "my", "me", "what", "which", "this", "that",
@@ -56,10 +59,20 @@ def score(query: str, entry: dict[str, Any], weights: dict[str, float]) -> float
         else:
             haystack = str(value)
         field_tokens = set(tokens(haystack))
-        hits = sum(1 for t in q_tokens if t in field_tokens)
+        if field in LOW_SIGNAL_FIELDS:
+            matched = [t for t in q_tokens if len(t) >= 2 and t in field_tokens]
+        else:
+            matched = [t for t in q_tokens if t in field_tokens]
+        hits = len(matched)
         if not hits:
-            # 子串兜底：查 "ColorPicker" 这种完整标识符时，分词可能错过长词
-            if query.lower() in haystack.lower():
+            # 子串兜底：查 "ColorPicker" 这种完整标识符时，分词可能错过长词。
+            # 低信噪比字段不参与兜底，避免属性名里的偶然子串变成噪声命中。
+            needle = query.strip().lower()
+            if (
+                field not in LOW_SIGNAL_FIELDS
+                and len(needle) >= 2
+                and needle in haystack.lower()
+            ):
                 total += weight * len(q_tokens) * 0.5
             continue
         total += weight * hits / len(q_tokens)
