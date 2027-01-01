@@ -23,6 +23,24 @@
 - ui-mcp 索引内容刷新：组件描述统一取官网 `SPEC` 摘要；`Text` 与普通函数组件
   （`Button`、`Tag`、`MetricCard`、`MenuBar`、`StatusBar`、`ProgressBar`、`CodeEditor`）
   补齐进索引与组件清单；同步 README 索引统计与「三套组件形态」说明。
+- 统一输入类组件的变化回调契约：公开回调为 `on_change: Callable[[T], None] | None`
+  （`T` 与 `value` 同类型），旧回调名保留为 deprecated 别名，主回调与别名同时触发
+  且值只写一次（`Switch.on_toggle`、`Slider.on_value_change`、`RangeSlider.on_value_change`
+  旧两参签名、`Radio.on_select`、`Calendar.on_select`、`Menu.on_select` 等）；
+  内部写回方法改名为 `_apply_change` / `_write_value`，不再占用 `on_change` 名。
+  - 新增 `Input.on_change(str)`、`Checkbox.on_change(bool)`、`CheckboxGroup.on_change(list[str])`。
+  - **迁移**：`SelectBox.on_change` 由「接收 flet 原始事件」改为接收最新的值
+    （`str | None`）；需要原始事件的旧调用改用 deprecated 别名 `on_change_event`。
+    `SegmentedButton.on_change` 同理改为接收 `set[str]`，原始事件走 `on_change_event`。
+    `Transfer.on_change` 改为单参接收 `target_keys`（`list[str]`）；旧三参签名
+    `(target_keys, direction, moved)` 仍兼容调用（内部按签名适配，deprecated）。
+    `Calendar` / `Menu` 新增 `on_change` 值回调（`date` / `selected_key`），旧 `on_select` 保留。
+  - 日期回调注解收窄为 `datetime.date | Sequence[datetime.date] | None`（DateInput）
+    与 `datetime.datetime | None`（DateTimeInput），清理全部裸 `Callable | None` 与
+    `Callable[[object], None]` 注解；`ui.core.events` 新增 `ChangeCallback` / `notify_change`。
+  - 新增 `scripts/_event_api_logic.py`：基于 `api.json` 白名单校验输入组件事件名与签名、
+    禁止裸 `Callable`、断言 `Checkbox` / `CheckboxGroup` / `Input` 具备 `on_change`，
+    并验证新旧回调同时触发与值只写一次；同步更新受影响组件 SPEC 事件说明与示例。
 
 ### Fixed
 

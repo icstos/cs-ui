@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import flet as ft
 
 from ui.core.spec import Api, Example, Spec, caption, info, run, warn
@@ -56,8 +58,9 @@ class SegmentedButton(ft.SegmentedButton):
         allow_multiple_selection: 是否允许多选，默认 False（互斥）。
         allow_empty_selection: 是否允许一个都不选，默认 True。
         disabled: 禁用：整组降灰、不响应点击，``selected`` 仍可读。
-        on_change: 选择变化回调，入参是事件对象；选中值读 ``e.data``（列表）
-            或 ``selected``（集合）。
+        on_change: 选择变化回调，入参是新的 ``selected`` 集合（``set[str]``）。
+        on_change_event: ``on_change`` 的 deprecated 兼容别名，仍接收原始
+            ``ft.ControlEvent``；新代码请用 ``on_change``。
     """
 
     segments: list[Segment] | None = None
@@ -65,6 +68,22 @@ class SegmentedButton(ft.SegmentedButton):
     selected_icon: ft.IconData | ft.Control | None = None
     allow_multiple_selection: bool = False
     allow_empty_selection: bool = True
+    on_change: Callable[[set[str]], None] | None = None
+    on_change_event: Callable[[ft.ControlEvent], None] | None = None
+
+    # 私有运行时状态不带类型注解：@ft.control 会把注解变 dataclass 字段。
+    _user_change = None
+    _user_change_event = None
+
+    def _apply_change(self, e: ft.ControlEvent) -> None:
+        """把事件里的选中值归一成集合写回 ``selected``，再触发回调。"""
+        raw = e.data or getattr(e.control, "selected", None) or ()
+        picked = {str(item) for item in raw}
+        self.selected = set(picked)
+        if self._user_change is not None:
+            self._user_change(set(picked))
+        if self._user_change_event is not None:
+            self._user_change_event(e)
 
     def init(self) -> None:
         # 每个按钮各建一个图标：把它写成字段默认值会让所有实例共用同一个 Control
@@ -93,9 +112,12 @@ class SegmentedButton(ft.SegmentedButton):
         if not self.allow_empty_selection and not self.selected:
             self.selected = {self.segments[0].value}
 
+        # 外层 on_change 是「收值」的公开回调；挂在控件上的事件处理器换成
+        # 内部适配器，旧行为走 on_change_event 兼容别名。
+        self._user_change = self.on_change
+        self._user_change_event = self.on_change_event
         # 禁用就断开回调：客户端即使把点击发上来，也不该产生一次「选择变化」
-        if self.disabled:
-            self.on_change = None
+        self.on_change = None if self.disabled else self._apply_change
 
         # 调用方传了 style 就用它，别覆盖自定义样式
         if self.style is None:
@@ -143,11 +165,10 @@ class SegmentedButton(ft.SegmentedButton):
 # ---------------------------------------------------------------------------
 
 
-def _picked(e: ft.ControlEvent) -> list[str]:
-    """取选中值，统一成列表：优先用事件载荷 ``e.data``（选中值列表），
-    拿不到时退到控件自己的 ``selected``（集合）。"""
+def _picked(e: ft.ControlEvent) -> set[str]:
+    """取选中值，统一成集合：优先用事件载荷 ``e.data``，退回 ``selected``。"""
     values = e.data or getattr(e.control, "selected", None) or ()
-    return [str(item) for item in values]
+    return {str(item) for item in values}
 
 
 @ft.component
@@ -160,10 +181,9 @@ def _basic() -> ft.Control:
         "月": "本月 · 342 条记录",
     }
 
-    def handle_change(e: ft.ControlEvent) -> None:
-        picked = _picked(e)
+    def handle_change(picked: set[str]) -> None:
         if picked:
-            set_period(picked[0])
+            set_period(next(iter(picked)))
 
     button = SegmentedButton(
         options=["日", "周", "月"],
@@ -192,8 +212,8 @@ def _icons_multi() -> ft.Control:
     """带图标 + 多选：图标保留在选中段上（不换成对勾），选中值可以有多个。"""
     days, set_days = ft.use_state(["周一", "周三"])
 
-    def handle_change(e: ft.ControlEvent) -> None:
-        set_days(_picked(e))
+    def handle_change(picked: set[str]) -> None:
+        set_days(sorted(picked))
 
     return ft.Column(
         spacing=SPACE["3"],
@@ -239,7 +259,7 @@ _BASIC_CODE = """period = SegmentedButton(
     options=["日", "周", "月"],
     selected={"月"},
     allow_empty_selection=False,   # 必须始终有一段选中
-    on_change=lambda e: print(e.control.selected),
+    on_change=lambda picked: print(picked),
 )
 
 Column([period])"""
@@ -358,9 +378,15 @@ SPEC = Spec(
         ),
         Api(
             "on_change",
-            "Callable[[ft.ControlEvent], None] | None",
+            "Callable[[set[str]], None] | None",
             "None",
-            "选择变化回调；选中值读 e.data（列表）或 e.control.selected（集合）",
+            "选择变化回调，入参是新的选中集合 set[str]",
+        ),
+        Api(
+            "on_change_event",
+            "Callable[[ControlEvent], None] | None",
+            "None",
+            "on_change 的 deprecated 兼容别名，仍接收原始 flet 事件",
         ),
         Api("disabled", "bool", "False", "整组禁用：降灰、不响应点击，值仍可读"),
     ],

@@ -2131,7 +2131,12 @@ EDITOR_SPEC = Spec(
             "None",
             "文本变化，收到纯字符串",
         ),
-        Api("on_selection_change", "Callable | None", "None", "光标 / 选区变化"),
+        Api(
+            "on_selection_change",
+            "Callable[[Event], None] | None",
+            "None",
+            "光标 / 选区变化",
+        ),
     ],
     notes=[
         tip(

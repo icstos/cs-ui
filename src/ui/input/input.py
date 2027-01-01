@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 import flet as ft
 
 from ui.core.constants import DEFAULT_FORM_HEIGHT
-from ui.core.events import truthy
+from ui.core.events import notify_change, truthy
 from ui.core.i18n import t, use_t
 from ui.core.responsive import adaptive_field, use_compact
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
@@ -278,6 +278,7 @@ class Input(Label):
         error_text: 校验失败文案；非空时描边走 ``ERROR`` 状态并显示这一行。
         password: 密码框，内容以圆点显示，并可点眼睛临时查看。
         disabled: 整体禁用；``None`` 值仍会以 ``""`` 显示。
+        on_change: 文本变化回调，入参是当前文本（``str``）。
         on_submit: 回车时回调，入参是当前文本。
         on_blur: 失焦时回调，入参是当前文本；校验通常挂在这里。
         width: 输入框宽度，默认 500；``None`` 表示铺满父容器可用宽度。
@@ -300,6 +301,7 @@ class Input(Label):
     #: 工具条内嵌的紧凑档：横向内边距收到 4px，保留 32px 高与描边圆角，
     #: 供 Pagination 等窄槽位复用标准 Input，而不是另写一张裸 TextField。
     tight: bool = False
+    on_change: Callable[[str], None] | None = None
     on_submit: Callable[[str], None] | None = None
     on_blur: Callable[[str], None] | None = None
 
@@ -317,17 +319,25 @@ class Input(Label):
         else:
             return Path(str(self.value).strip().strip('"').strip("'"))
 
-    def on_change(self, e: ft.ControlEvent) -> None:
-        """文本类输入的回写（数字类型走 :meth:`_on_number_change`）。"""
+    def _apply_change(self, e: ft.ControlEvent) -> None:
+        """文本类输入的回写（数字类型走 :meth:`_on_number_change`）。
+
+        不再占用 ``on_change`` 这个名字：``on_change`` 是公开回调字段。
+        """
         self.value = e.data
 
     def _text(self) -> str:
         return "" if self.value is None else str(self.value)
 
+    def _emit_change(self) -> None:
+        """向 ``on_change`` 广播当前文本（空值统一成 ``""``）。"""
+        notify_change(self._text(), self.on_change)
+
     def _on_number_change(self, value: float | None) -> None:
         """NumberInput 的值回写到 ``Input.value``，外部读到的始终是最新值。"""
         self.value = value
         self.last_value = value
+        self._emit_change()
         self.notify()
 
     def _number_ui(self) -> ft.Control:
@@ -365,6 +375,7 @@ class Input(Label):
         self.selected_files = await e.control.pick_files(allow_multiple=False)
         if self.selected_files is not None and len(self.selected_files) > 0:
             self.value = str(self.selected_files[0].path)
+            self._emit_change()
 
     @ft.component
     def ui(
@@ -447,6 +458,7 @@ class Input(Label):
                 selected_files = await v_file_picker.pick_files(allow_multiple=False)
                 if selected_files is not None and len(selected_files) > 0:
                     self.value = str(selected_files[0].path)
+                    self._emit_change()
                     # 选完文件立刻重绘，否则框里还是旧路径（取值成功但界面不动）
                     self.notify()
 
@@ -454,6 +466,7 @@ class Input(Label):
                 seleted_dir = await v_file_picker.get_directory_path()
                 if seleted_dir is not None:
                     self.value = str(seleted_dir)
+                    self._emit_change()
                     self.notify()
 
             v_file_picker = ft.FilePicker()
@@ -492,7 +505,8 @@ class Input(Label):
             )
 
         def _on_change(e: ft.ControlEvent) -> None:
-            self.on_change(e)
+            self._apply_change(e)
+            self._emit_change()
             self.notify()
 
         def _on_submit(e: ft.ControlEvent) -> None:
@@ -741,6 +755,7 @@ _BASIC_CODE = """username = Input(
     helper_text="登录后不可修改",
     is_required=True,
     width=300,
+    on_change=lambda text: print("输入：", text),   # 收到纯字符串
 )
 Column([username.ui()])"""
 
@@ -857,6 +872,18 @@ SPEC = Spec(
         ),
         Api("label_width", "int", "150", "横排时标签列宽；一列表单项靠它对齐"),
         Api("is_required", "bool", "False", "标签前加星号；校验仍由调用方决定"),
+        Api(
+            "on_change",
+            "Callable[[str], None] | None",
+            "None",
+            "文本变化回调，入参是当前文本（``str``）",
+        ),
+        Api(
+            "on_submit",
+            "Callable[[str], None] | None",
+            "None",
+            "回车提交回调，入参为当前文本",
+        ),
         Api(
             "on_blur",
             "Callable[[str], None] | None",

@@ -26,7 +26,7 @@
             ]),
         ],
         selected_key="host-list",
-        on_select=lambda item: print("选中", item.key),
+        on_change=lambda key: print("选中", key),
     )
     Column([menu], expand=True)
 
@@ -60,7 +60,7 @@ from typing import Any
 import flet as ft
 
 from ui.core.a11y import normalize_key, roving_next
-from ui.core.events import truthy
+from ui.core.events import notify_change, truthy
 from ui.core.fastpath import fast_control
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.i18n import t, use_t
@@ -415,7 +415,7 @@ class Menu:
     Args:
         items: 菜单项，元素是 :class:`MenuItem` 或 :class:`MenuGroup`。
         selected_key: 当前选中项。点击会自动更新它（半受控）—— 外部要接管就
-            在 ``on_select`` 里回写自己的值。
+            在 ``on_change`` 里同步自己的状态。
         expanded_keys: 展开的父项键。构造后由菜单自己维护；外部想"默认展开某组"
             就传进来，后续的展开收起不会回调外部（要同步用 ``on_expand``）。
             选中项的祖先会自动算进展开集合（不写回这个字段），但用户手动收起
@@ -430,7 +430,9 @@ class Menu:
         header: 菜单头部的任意控件（logo、标题、搜索框）。
         footer: 菜单底部（版本号、账户切换…）。
         show_collapse_arrow: 底部显示一枚折叠按钮。
-        on_select: 选中叶子项时触发，入参 :class:`MenuItem`。
+        on_change: 选中叶子项时触发，入参是新的 ``selected_key``（``str``）。
+        on_select: ``on_change`` 的 deprecated 兼容别名，仍接收 :class:`MenuItem`
+            对象（旧行为）；新代码请用 ``on_change``。
         on_expand: 展开集合变化时触发，入参 ``tuple[str, ...]``。
         on_collapse_change: 折叠状态变化时触发，入参 ``bool``。
 
@@ -451,6 +453,8 @@ class Menu:
     header: ft.Control | None = None
     footer: ft.Control | None = None
     show_collapse_arrow: bool = False
+    on_change: Callable[[str], None] | None = None
+    #: ``on_change`` 的 deprecated 兼容别名（仍接收 MenuItem）。
     on_select: Callable[[MenuItem], None] | None = None
     on_expand: Callable[[tuple[str, ...]], None] | None = None
     on_collapse_change: Callable[[bool], None] | None = None
@@ -477,7 +481,7 @@ class Menu:
         self._focused_key: str = ""
 
     def select(self, key: str) -> None:
-        """选中某一项（不触发 ``on_select``，供外部同步用）。"""
+        """选中某一项（不触发 ``on_change`` / ``on_select``，供外部同步用）。"""
         self._set_selected(norm_selected(self.items, key))
 
     def expand(self, *keys: str) -> None:
@@ -622,7 +626,8 @@ class Menu:
         if item.key == self.selected_key:
             return  # 再点一次同一个不算"换了"
         self._set_selected(item.key)
-        if self.on_select:
+        notify_change(item.key, self.on_change)
+        if self.on_select is not None:
             self.on_select(item)
 
     def _on_key_down(self, e: ft.KeyboardEvent) -> None:
@@ -830,7 +835,7 @@ class Menu:
         in_path: bool,
         expanded: bool,
         hovered: bool = False,
-        on_hover: Callable | None = None,
+        on_hover: Callable[[ft.ControlEvent], None] | None = None,
     ) -> ft.Container:
         """一行菜单项。折叠态只剩图标。
 
@@ -1238,7 +1243,7 @@ def App() -> ft.Control:
             selected_key="host-list",
             expanded_keys=("host",),
             show_collapse_arrow=True,
-            on_select=lambda item: print("select", item.key),
+            on_change=lambda key: print("select", key),
             on_expand=lambda keys: print("expand", keys),
             on_collapse_change=lambda v: print("collapsed", v),
         )
@@ -1326,7 +1331,7 @@ _MENU_CODE = """menu = Menu(
     ],
     selected_key="host-list",      # 选中项（半受控：点击会自己改）
     expanded_keys=("host",),       # 默认展开哪几组
-    on_select=lambda item: ...,     # 叶子项被点中
+    on_change=lambda key: ...,      # 叶子项被点中，收到新的 selected_key
 )"""
 
 SPEC = Spec(

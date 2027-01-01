@@ -251,7 +251,12 @@ SPEC = Spec(
         Api("value", "str", "''", "受控文本"),
         Api("on_change", "Callable[[str], None] | None", "None", "文本变化，收到纯字符串"),
         Api("on_submit", "Callable[[], None] | None", "None", "回车提交"),
-        Api("on_focus / on_blur", "Callable | None", "None", "焦点进出，原样转给外部"),
+        Api(
+            "on_focus / on_blur",
+            "Callable[[ControlEvent], None] | None",
+            "None",
+            "焦点进出，原样转给外部",
+        ),
         Api("placeholder", "str", "''", "占位文案；留空用当前语言默认"),
         Api("icon", "str | None", "ft.Icons.SEARCH", "左侧图标；None 不显示"),
         Api("height", "int", "32", "外壳高度；紧凑工具栏可显式降到 28 或 24"),

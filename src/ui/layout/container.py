@@ -320,7 +320,7 @@ SPEC = Spec(
         Api("width", "Number | None", "None", "固定宽度；配合父级居中就是「约束宽度」"),
         Api(
             "on_click",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "整块可点；命中区域比逐个控件挂事件大",
         ),

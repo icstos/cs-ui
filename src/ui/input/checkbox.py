@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.events import notify_change
 from ui.core.responsive import use_compact
 from ui.core.i18n import t, use_t
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip
@@ -46,7 +47,7 @@ DISABLED_BG = disabled_layer("container")
 def _box(
     label: str | None,
     value: bool | None,
-    on_change: Callable,
+    on_change: Callable[[ft.ControlEvent], None],
     *,
     disabled: bool = False,
     tristate: bool = False,
@@ -88,20 +89,24 @@ class Checkbox(Label):
     Args:
         value: 是否勾选。
         disabled: 禁用；不响应点击、不参与 Tab 走焦。
+        on_change: 勾选变化回调，入参是新的布尔值 ``bool``。
     """
 
     value: bool = False
     disabled: bool = False
+    on_change: Callable[[bool], None] | None = None
 
-    def on_change(self, e: ft.ControlEvent) -> None:
+    def _apply_change(self, e: ft.ControlEvent) -> None:
+        """把控件的新状态写回 ``value`` 并广播（``e.data`` 是字符串不可信）。"""
         # e.data 是字符串，"false" 也是真值，用过一次就会「取消不掉」。
         # 控件自身的 value 才是布尔。
         self.value = bool(e.control.value)
+        notify_change(self.value, self.on_change)
 
     @ft.component
     def ui(self) -> ft.Control:
         def _on_change(e: ft.ControlEvent) -> None:
-            self.on_change(e)
+            self._apply_change(e)
             self.notify()  # type: ignore[attr-defined]
 
         v_ui = _box(
@@ -138,14 +143,17 @@ class CheckboxGroup(Label):
         options: 可选项；顺序即渲染顺序。
         checkbox_layout_type: VERTICAL 竖排；HORIZONTAL 横排并自动换行。
         disabled: 整组禁用。
+        on_change: 选中列表变化回调，入参是新的 ``list[str]`` 副本。
     """
 
     value: list[str] = field(default_factory=list)
     options: list[str] = field(default_factory=list)
     checkbox_layout_type: LayoutType = LayoutType.VERTICAL
     disabled: bool = False
+    on_change: Callable[[list[str]], None] | None = None
 
-    def on_change(self, option: str, checked: bool) -> None:
+    def _apply_change(self, option: str, checked: bool) -> None:
+        """按单项勾选/取消更新 ``value``。"""
         if checked:
             if option not in self.value:
                 self.value = [*self.value, option]
@@ -153,8 +161,16 @@ class CheckboxGroup(Label):
             if option in self.value:
                 self.value = [v for v in self.value if v != option]
 
+    def _emit_change(self) -> None:
+        """向 ``on_change`` 广播最新选中列表的副本。"""
+        notify_change(list(self.value), self.on_change)
+
     def select_all(self, select: bool) -> None:
-        self.value = list(self.options) if select else []
+        target = list(self.options) if select else []
+        if target == self.value:
+            return
+        self.value = target
+        self._emit_change()
 
     @ft.component
     def ui(self) -> ft.Control:
@@ -182,7 +198,8 @@ class CheckboxGroup(Label):
             option: str,
         ) -> Callable[[ft.ControlEvent], None]:
             def _on_change(e: ft.ControlEvent) -> None:
-                self.on_change(option, bool(e.control.value))
+                self._apply_change(option, bool(e.control.value))
+                self._emit_change()
                 self.notify()  # type: ignore[attr-defined]
 
             return _on_change
@@ -326,7 +343,11 @@ def _disabled() -> ft.Control:
     )
 
 
-_BASIC_CODE = """agree = Checkbox(label="我已阅读并同意用户协议", is_required=True)
+_BASIC_CODE = """agree = Checkbox(
+    label="我已阅读并同意用户协议",
+    is_required=True,
+    on_change=lambda checked: print("同意与否：", checked),
+)
 Column([
     agree.ui(),
     Text(f"当前：{agree.value}"),      # 勾选后 value 立刻回写
@@ -344,6 +365,7 @@ _GROUP_CODE = """group = CheckboxGroup(
     options=["设计", "前端", "后端", "数据"],
     value=["前端"],
     checkbox_layout_type=LayoutType.HORIZONTAL,
+    on_change=lambda picked: print("已选：", picked),
 )
 Column([group.ui(), Text(f"已选 {len(group.value)} 项")])"""
 
@@ -411,6 +433,12 @@ SPEC = Spec(
             "VERTICAL 竖排 / HORIZONTAL 横排并自动换行",
         ),
         Api("disabled", "bool", "False", "禁用：不响应点击，也不参与 Tab 走焦"),
+        Api(
+            "on_change",
+            "Callable[[bool], None] | Callable[[list[str]], None] | None",
+            "None",
+            "勾选变化回调：Checkbox 收到 bool，CheckboxGroup 收到 list[str] 副本",
+        ),
         Api("label", "str | None", "None", "外置标签文案；冒号自动补"),
         Api("is_vertical", "bool", "False", "标签放控件上方（True）还是左侧"),
         Api("is_required", "bool", "False", "标签前加星号；是否必填由调用方校验"),

@@ -18,7 +18,7 @@
     cal = Calendar(
         value=date(2026, 11, 5),
         cell_content=lambda day: dot if day.day % 7 == 0 else None,
-        on_select=lambda day: print("选中", day),
+        on_change=lambda day: print("选中", day),
     )
     Column([cal.ui()])
 
@@ -49,7 +49,7 @@ from typing import Any
 
 import flet as ft
 
-from ui.core.events import truthy
+from ui.core.events import notify_change, truthy
 from ui.core.fastpath import fast_control
 from ui.core.format import (
     calendar_title,
@@ -185,7 +185,8 @@ class Calendar:
         show_today: 是否显示「今天」按钮。
         footer: 网格下方的自定义区域（当天的日程列表之类）。
         width: 组件宽度，``None`` 跟随父容器。
-        on_select: 选中某天时回调，入参 ``date``。
+        on_change: 选中某天时回调，入参 ``date``。
+        on_select: ``on_change`` 的 deprecated 别名（同签名），两者同时触发。
         on_panel_change: 视图变化（翻页 / 切换粒度）时回调，入参
             ``(当前月首日, mode)``。
 
@@ -204,6 +205,8 @@ class Calendar:
     show_today: bool = True
     footer: ft.Control | None = None
     width: int | float | None = None
+    on_change: Callable[[_dt.date], None] | None = None
+    #: ``on_change`` 的 deprecated 别名（同签名）。
     on_select: Callable[[_dt.date], None] | None = None
     on_panel_change: Callable[[_dt.date, str], None] | None = None
 
@@ -249,7 +252,7 @@ class Calendar:
     # 状态变更（也可以从代码里调，不只是点格子）
     # ==================================================================
     def select(self, day: _dt.date) -> None:
-        """选中某天：同步把视图挪到它所在的月，并触发 ``on_select``。"""
+        """选中某天：同步把视图挪到它所在的月，并触发 ``on_change``（及旧别名）。"""
         if not self.is_enabled(day):
             return
         if day == self._selected and (day.year, day.month) == self._view:
@@ -257,8 +260,7 @@ class Calendar:
         self._selected = day
         self._view = (day.year, day.month)
         self._repaint()
-        if self.on_select is not None:
-            self.on_select(day)
+        notify_change(day, self.on_change, self.on_select)
 
     def go_to(self, year: int, month: int) -> None:
         """跳转到某年某月（不改变选中）。"""
@@ -300,8 +302,8 @@ class Calendar:
         if picked:
             self._selected = today
         self._repaint()
-        if picked and self.on_select is not None:
-            self.on_select(today)
+        if picked:
+            notify_change(today, self.on_change, self.on_select)
         if changed:
             self._panel_changed()
 
@@ -780,7 +782,7 @@ def _basic() -> ft.Control:
     cal = ft.use_memo(
         lambda: Calendar(
             value=_dt.date(2026, 11, 5),
-            on_select=set_picked,
+            on_change=set_picked,
         ),
         [],
     )
@@ -820,7 +822,7 @@ def _range() -> ft.Control:
             valid_range=(_dt.date(2026, 11, 9), _dt.date(2026, 12, 4)),
             disabled_date=lambda day: day.weekday() >= 5,
             footer=_caption("可选 11-09 至 12-04 的工作日；灰掉的格子不可点"),
-            on_select=set_picked,
+            on_change=set_picked,
         ),
         [],
     )
@@ -840,7 +842,7 @@ def _range() -> ft.Control:
 _BASIC_CODE = """cal = Calendar(
     value=date(2026, 11, 5),          # 只是初始值，之后读 cal.selected
     width=620,                        # 不给宽度就吃满父容器
-    on_select=lambda day: print("选中", day),
+    on_change=lambda day: print("选中", day),
 )
 
 Column([cal.ui()])"""
@@ -958,10 +960,16 @@ SPEC = Spec(
         ),
         Api("show_today", "bool", "True", "是否显示页头的「今天」按钮"),
         Api(
+            "on_change",
+            "Callable[[date], None] | None",
+            "None",
+            "选中某天时回调，入参 date；重复点同一天不触发",
+        ),
+        Api(
             "on_select",
             "Callable[[date], None] | None",
             "None",
-            "选中某天时回调；重复点同一天不触发",
+            "on_change 的 deprecated 别名（同签名），两者同时触发",
         ),
         Api("select(day)", "(date) -> None", "—", "用代码选中某天，视图跟着挪到那个月"),
     ],

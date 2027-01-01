@@ -578,7 +578,7 @@ python scripts/_visual_check.py --scroll 14 --routes /components/layout/table
 
 | 产物（生成物，已忽略） | 内容 |
 |---|---|
-| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> 个组件、<!-- STAT:types -->67<!-- /STAT --> 个数据类、<!-- STAT:functions -->409<!-- /STAT --> 个函数、<!-- STAT:enums -->7<!-- /STAT --> 个枚举、<!-- STAT:constants -->60<!-- /STAT --> 个令牌常量，外加组件继承到的 <!-- STAT:ancestors -->47<!-- /STAT --> 个外部类成员表 |
+| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> 个组件、<!-- STAT:types -->67<!-- /STAT --> 个数据类、<!-- STAT:functions -->410<!-- /STAT --> 个函数、<!-- STAT:enums -->7<!-- /STAT --> 个枚举、<!-- STAT:constants -->60<!-- /STAT --> 个令牌常量，外加组件继承到的 <!-- STAT:ancestors -->47<!-- /STAT --> 个外部类成员表 |
 | `data/examples.json` | `examples/` 宿主 + 组件页同源 SPEC 示例（共 <!-- STAT:examples -->163<!-- /STAT --> 段）+ <!-- STAT:usage_components -->113<!-- /STAT --> 个组件的真实调用片段 |
 | `data/docs.json` | README / TODO / 项目记忆切段，可检索 |
 

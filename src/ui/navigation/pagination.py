@@ -145,9 +145,9 @@ def _page_cell(
     width: int,
     *,
     hovered: bool,
-    on_click: Callable,
+    on_click: Callable[[ft.ControlEvent], None],
     on_activate: Callable[[], None],
-    on_hover: Callable | None,
+    on_hover: Callable[[ft.ControlEvent], None] | None,
 ) -> ft.Control:
     """一个页码格子。当前页是实心主色，其余是透明底 + 发丝描边。
 
@@ -204,9 +204,9 @@ def _arrow(
     data: int,
     disabled: bool,
     hovered: bool,
-    on_click: Callable,
+    on_click: Callable[[ft.ControlEvent], None],
     on_activate: Callable[[], None],
-    on_hover: Callable | None,
+    on_hover: Callable[[ft.ControlEvent], None] | None,
 ) -> ft.Control:
     """翻页箭头：无描边，悬停一层浅灰底。禁用时连指针都不响应。"""
     focused, on_gain, on_lose = use_focus_visible()

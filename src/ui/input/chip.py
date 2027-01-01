@@ -294,7 +294,7 @@ SPEC = Spec(
         ),
         Api(
             "on_change",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "点击回调；新值读 value / selected_values",
         ),

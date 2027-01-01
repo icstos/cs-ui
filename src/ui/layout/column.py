@@ -342,7 +342,7 @@ SPEC = Spec(
         Api("tight", "bool", "False", "收窄到内容高度，而不是撑满父级高度"),
         Api(
             "on_scroll",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "滚动回调；做吸顶、触底加载时从这里接",
         ),

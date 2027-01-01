@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
+from ui.core.events import notify_change
 from ui.core.i18n import t, use_t
 from ui.core.icons import PANEL_CLOSE, PANEL_OPEN
 from ui.core.responsive import adaptive_field, use_compact
@@ -71,7 +72,9 @@ class SelectBox(Label):
         width: 框与弹层宽度；``None`` 表示吃掉剩余宽度（放进 ``FormRow``
             或拉伸的 Column 时用），默认 240 以免长选项把一行撑开。
         disabled: 禁用：框和箭头一起降灰，不响应点击。
-        on_change: 选中回调，入参是 flet 事件对象；表单校验常挂在这里。
+        on_change: 选中变化回调，入参是最新的 ``value``（``str | None``）。
+        on_change_event: ``on_change`` 的 deprecated 兼容别名，仍接收原始
+            ``ft.ControlEvent``（旧行为）；新代码请用 ``on_change``。
     """
 
     value: str | None = None
@@ -85,11 +88,20 @@ class SelectBox(Label):
     #: 工具条内嵌的紧凑档：左 4 / 右 0、箭头 16px，76px 宽也能完整显示
     #: 两位数字；分页器「每页条数」直接复用它而不是另写裸 Dropdown。
     tight: bool = False
-    on_change: Callable[[ft.ControlEvent], None] | None = None
+    on_change: Callable[[str | None], None] | None = None
+    #: ``on_change`` 之前的「收原始事件」行为，保留为 deprecated 别名。
+    on_change_event: Callable[[ft.ControlEvent], None] | None = None
 
-    def _on_change(self, e: ft.ControlEvent) -> None:
+    def _apply_change(self, e: ft.ControlEvent) -> None:
         """把选中的 key 写回 ``value``；没选时归 ``None`` 而不是空串。"""
         self.value = getattr(e.control, "value", None) or None
+        self._emit_change(e)
+
+    def _emit_change(self, e: ft.ControlEvent) -> None:
+        """触发 ``on_change``（值）与兼容别名 ``on_change_event``（原始事件）。"""
+        notify_change(self.value, self.on_change)
+        if self.on_change_event is not None:
+            self.on_change_event(e)
 
     def _dropdown_options(self) -> list[ft.DropdownOption]:
         """把字符串 / 选项对象统一成 ``DropdownOption``。"""
@@ -103,7 +115,13 @@ class SelectBox(Label):
                 out.append(ft.DropdownOption(key=str(option), text=str(option)))
         return out
 
-    def _field(self, *, fill: bool, expand: bool, on_select: Callable) -> ft.Dropdown:
+    def _field(
+        self,
+        *,
+        fill: bool,
+        expand: bool,
+        on_select: Callable[[ft.ControlEvent], None],
+    ) -> ft.Dropdown:
         """输入框本体：原生 ``Dropdown``，展开 / 收起箭头也由它自己画。
 
         flet 1.2 在给了 ``height`` 之后把尾部箭头和文字一起居中（旧版那个
@@ -158,9 +176,7 @@ class SelectBox(Label):
         use_t()  # 订阅语言：默认占位文案跟着切
 
         def _on_select(e: ft.ControlEvent) -> None:
-            self._on_change(e)
-            if self.on_change:
-                self.on_change(e)
+            self._apply_change(e)
             self.notify()  # type: ignore[attr-defined]
 
         # compact 档自动纵排并铺满；``width=None`` 在宽屏下也是铺满剩余宽度。
@@ -217,7 +233,7 @@ def _basic() -> ft.Control:
                 options=["北京", "上海", "广州", "深圳", "杭州", "成都"],
                 value=city,
                 width=220,
-                on_change=lambda e: set_city(e.control.value),
+                on_change=set_city,
             ).ui(),
             caption(f"当前值：{city or '未选'}（可直接输入关键字筛选）"),
         ],
@@ -253,7 +269,7 @@ def _many() -> ft.Control:
                 ],
                 value=region,
                 width=240,
-                on_change=lambda e: set_region(e.control.value),
+                on_change=set_region,
             ).ui(),
             caption(f"提交的值：{region or '未选'}（显示文本不进 value）"),
         ],
@@ -284,7 +300,7 @@ def _disabled_and_empty() -> ft.Control:
                 options=["数据中台", "客户门户", "计费系统"],
                 value=project,
                 width=220,
-                on_change=lambda e: set_project(e.control.value),
+                on_change=set_project,
             ).ui(),
             Button("清空负责项目", plain=True, on_click=clear),
             caption(f"禁用项的值仍可读：{dept.value}；空态：{project or '未选'}"),
@@ -390,9 +406,15 @@ SPEC = Spec(
         Api("disabled", "bool", "False", "禁用：框与箭头一起降灰，不响应点击"),
         Api(
             "on_change",
-            "Callable | None",
+            "Callable[[str | None], None] | None",
             "None",
-            "选中回调，入参是 flet 事件对象；校验与联动挂在这里",
+            "选中变化回调，入参是最新的 value（未选为 None）",
+        ),
+        Api(
+            "on_change_event",
+            "Callable[[ControlEvent], None] | None",
+            "None",
+            "on_change 的 deprecated 兼容别名，仍接收原始 flet 事件",
         ),
     ],
     notes=[
@@ -401,8 +423,8 @@ SPEC = Spec(
             "只开 enable_filter，框根本没法聚焦输入。"
         ),
         info(
-            "``value`` 从控件属性读、并把空值归一成 ``None``：事件载荷是字符串，"
-            "清空时给出空串，直接存下去会让「未选」和「值为空串的选项」分不开。"
+            "``on_change`` 收到的是归一后的 ``value``（清空为 ``None``）；"
+            "需要原始事件对象时用 deprecated 别名 ``on_change_event``。"
         ),
         warn(
             "``value`` 必须是某个选项的 key。传了候选里没有的值，框里会是空的 ——"

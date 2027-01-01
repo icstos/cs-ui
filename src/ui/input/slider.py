@@ -25,6 +25,7 @@ from dataclasses import dataclass
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.events import notify_change
 from ui.core.responsive import is_compact
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip, warn
 from ui.core.tokens import CONTROL_HEIGHT, SPACE
@@ -49,7 +50,8 @@ class Slider(Label):
         slider_label: 拖动时浮在滑块上方的气泡文案，支持 ``{value}`` 占位。
         round: 气泡里保留几位小数；默认 0，即四舍五入到整数。
         disabled: 禁用：降灰、拖不动，读 ``value`` 仍是最新值。
-        on_value_change: 值变化回调，入参是吸附后的浮点值；联动别的控件时用它。
+        on_change: 值变化回调，入参是吸附后的浮点值；联动别的控件时用它。
+        on_value_change: ``on_change`` 的 deprecated 别名（同签名），两者同时触发。
     """
 
     value: ft.Number = 0.0
@@ -66,6 +68,8 @@ class Slider(Label):
     #: 置空则由父容器 / ``expand`` 决定。
     width: int | None = None
     disabled: bool = False
+    on_change: Callable[[float], None] | None = None
+    #: ``on_change`` 的 deprecated 别名（同签名）。
     on_value_change: Callable[[float], None] | None = None
 
     def _snap(self, raw: float) -> float:
@@ -83,8 +87,8 @@ class Slider(Label):
                 value = round(value, 6)
         return value
 
-    def on_change(self, e: ft.ControlEvent) -> None:
-        """滑块值变更：吸附后写回 ``value``，再通知回调。
+    def _apply_change(self, e: ft.ControlEvent) -> None:
+        """滑块值变更：吸附后写回 ``value``，再通知主回调与旧别名。
 
         ``e.data`` 是字符串（``"30.0"``），直接当数字用会参与字符串比较；
         个别版本把它放在 ``control.value`` 上，两处都取一次更稳。
@@ -95,14 +99,13 @@ class Slider(Label):
         except (TypeError, ValueError):
             return
         self.value = self._snap(value)
-        if self.on_value_change is not None:
-            self.on_value_change(float(self.value))
+        notify_change(float(self.value), self.on_change, self.on_value_change)
 
     def ui(self) -> ft.Control:
         """构建「标签 + 滑块」。
 
         ``ui()`` 是普通方法，不是 ``@ft.component``：它不订阅、也不自我重绘，
-        拖动时不会把整块滑块重建一次。读数交给 ``on_value_change`` 更新到别处，
+        拖动时不会把整块滑块重建一次。读数交给 ``on_change`` 更新到别处，
         滑块本身只跟着自己的原生手势走。
         """
         v_slider = ft.Slider(
@@ -121,7 +124,7 @@ class Slider(Label):
             thumb_color=self.thumb_color,
             disabled=self.disabled,
             # 禁用就断开回调：即使客户端仍然派发事件，服务端的值也不会动
-            on_change=None if self.disabled else self.on_change,
+            on_change=None if self.disabled else self._apply_change,
         )
 
         stacked = (
@@ -163,7 +166,9 @@ class RangeSlider(Label):
         slider_label: 拖动时气泡文案，支持 ``{value}``。
         round: 气泡里保留几位小数。
         disabled: 禁用：降灰、拖不动，两端值仍可读。
-        on_value_change: 区间变化回调，入参是 ``(start, end)``。
+        on_change: 区间变化回调，入参是 ``(start, end)`` 二元组。
+        on_value_change: ``on_change`` 的 deprecated 别名，旧签名 ``(start, end)
+            两个位置参数`` 保留；两者同时触发。
     """
 
     start_value: ft.Number | None = None
@@ -178,6 +183,8 @@ class RangeSlider(Label):
     slider_layout_type: LayoutType = LayoutType.HORIZONTAL
     width: int | None = None
     disabled: bool = False
+    on_change: Callable[[tuple[float, float]], None] | None = None
+    #: ``on_change`` 的 deprecated 兼容别名（旧的两参数签名）。
     on_value_change: Callable[[float, float], None] | None = None
 
     def __post_init__(self) -> None:
@@ -224,6 +231,7 @@ class RangeSlider(Label):
         if start > end:
             start, end = end, start
         self.start_value, self.end_value = start, end
+        notify_change((start, end), self.on_change)
         if self.on_value_change is not None:
             self.on_value_change(start, end)
 
@@ -284,7 +292,7 @@ def _basic() -> ft.Control:
         divisions=100,
         slider_label="{value}%",
         label_width=64,
-        on_value_change=set_volume,
+        on_change=set_volume,
     )
     return ft.Column(
         spacing=10,
@@ -307,7 +315,7 @@ def _steps() -> ft.Control:
         divisions=5,
         slider_label="第 {value} 档",
         label_width=64,
-        on_value_change=set_level,
+        on_change=set_level,
     )
     locked = Slider(
         label="亮度",
@@ -336,7 +344,8 @@ def _range() -> ft.Control:
     start, set_start = ft.use_state(200.0)
     end, set_end = ft.use_state(800.0)
 
-    def handle_change(low: float, high: float) -> None:
+    def handle_change(values: tuple[float, float]) -> None:
+        low, high = values
         set_start(low)
         set_end(high)
 
@@ -349,7 +358,7 @@ def _range() -> ft.Control:
         divisions=20,
         slider_label="{value}",
         label_width=72,
-        on_value_change=handle_change,
+        on_change=handle_change,
     )
     return ft.Column(
         spacing=10,
@@ -367,7 +376,7 @@ _BASIC_CODE = """volume = Slider(
     max=100,
     divisions=100,          # 切成 100 个刻度
     slider_label="{value}%",  # 拖动时气泡上显示的单位
-    on_value_change=lambda v: print(f"{v:.0f}%"),
+    on_change=lambda v: print(f"{v:.0f}%"),
 )
 
 Column([volume.ui()])"""
@@ -379,7 +388,7 @@ _RANGE_CODE = """price = RangeSlider(
     start_value=200,
     end_value=800,
     divisions=20,
-    on_value_change=lambda low, high: print(f"¥{low:.0f} - ¥{high:.0f}"),
+    on_change=lambda range_: print(f"¥{range_[0]:.0f} - ¥{range_[1]:.0f}"),
 )
 
 Column([price.ui()])"""
@@ -473,10 +482,16 @@ SPEC = Spec(
         Api("label", "str | None", "None", "外置标签文案；冒号自动补"),
         Api("disabled", "bool", "False", "禁用：降灰、拖不动，值仍可读"),
         Api(
-            "on_value_change",
-            "Callable[[float], None] | None",
+            "on_change",
+            "Callable[[float], None] | Callable[[tuple[float, float]], None] | None",
             "None",
-            "值变化回调，入参是吸附后的值；联动或回显时用它",
+            "值变化回调：Slider 收到吸附后的 float；RangeSlider 收到 (start, end) 二元组",
+        ),
+        Api(
+            "on_value_change",
+            "Callable[[float], None] | Callable[[float, float], None] | None",
+            "None",
+            "on_change 的 deprecated 别名：Slider 同签名；RangeSlider 保留旧的两参数签名",
         ),
         Api(
             "start_value",
@@ -502,8 +517,8 @@ SPEC = Spec(
             "从 0 开始的区间根本选不出来。"
         ),
         warn(
-            "禁用是靠「不挂 on_change」实现的：客户端即使派发事件，服务端的 value 也"
-            "不会动。写自定义封装时别只把颜色改灰就当成禁用。"
+            "禁用是靠「不挂事件处理器」实现的：客户端即使派发原生事件，服务端的 value "
+            "也不会动。写自定义封装时别只把颜色改灰就当成禁用。"
         ),
     ],
     tags=("滑块", "slider", "range", "区间", "表单"),

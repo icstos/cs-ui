@@ -198,7 +198,7 @@ class FilePicker:
     value: list = field(default_factory=list)
     allowed_extensions: list = field(default_factory=list)
     allow_multiple: bool = True
-    on_change: Callable | None = None
+    on_change: Callable[[list[ft.FilePickerFile]], None] | None = None
     # 以下三个是后加的可选参数，排在 on_change 之后：按位置写的旧调用不受影响
     dialog_title: str = ""
     initial_directory: str = ""
@@ -276,7 +276,7 @@ class DirPicker:
     """
 
     value: Path | None = None
-    on_change: Callable | None = None
+    on_change: Callable[[Path | None], None] | None = None
     # 后加的可选参数排在 on_change 之后，按位置写的旧调用不受影响
     dialog_title: str = ""
     initial_directory: str = ""
@@ -325,7 +325,7 @@ class FileSaver:
     """
 
     value: Path | None = None
-    on_change: Callable | None = None
+    on_change: Callable[[Path | None], None] | None = None
     # 后加的可选参数排在 on_change 之后，按位置写的旧调用不受影响
     file_name: str = ""
     dialog_title: str = ""

@@ -93,7 +93,7 @@ def Orders() -> ft.Control:
     return Column(
         spacing=12,
         controls=[
-            Input(label="Search", on_change=lambda e: set_query(e.control.value)).ui(),
+            Input(label="Search", on_change=set_query).ui(),
             table,
         ],
     )"""

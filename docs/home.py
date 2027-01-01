@@ -860,8 +860,8 @@ def Orders() -> ft.Control:
     query, set_query = ft.use_state("")
     rows = ft.use_memo(lambda: search(query), [query])
 
-    def on_change(e):
-        set_query(e.control.value)
+    def on_change(value):
+        set_query(value)
 
     return Column(
         spacing=12,

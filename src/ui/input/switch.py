@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 import flet as ft
 
+from ui.core.events import notify_change
 from ui.core.focus import focus_indicator, use_focus_visible
 from ui.core.i18n import use_t
 from ui.core.motion import animate
@@ -84,7 +85,8 @@ class Switch(Label):
         icon_size: 图标边长。
         disabled: 禁用：整体降灰，不响应点击，也不参与 Tab 走焦。
         readonly: 只读：外观与可用时一致，但点击会被忽略、滑块弹回。
-        on_toggle: 状态变化回调，入参是新的布尔值；联动别的控件时用它。
+        on_change: 状态变化回调，入参是新的布尔值；联动别的控件时用它。
+        on_toggle: ``on_change`` 的 deprecated 别名（同签名），两者同时触发。
     """
 
     value: bool = False
@@ -93,15 +95,14 @@ class Switch(Label):
     icon_size: int = SWITCH_ICON_SIZE
     disabled: bool = False
     readonly: bool = False
+    on_change: Callable[[bool], None] | None = None
+    #: ``on_change`` 的 deprecated 别名（同签名）。
     on_toggle: Callable[[bool], None] | None = None
 
-    def on_change(self, e: ft.ControlEvent) -> None:
-        """把控件的新状态写回 ``value``。
-
-        ``e.data`` 是 ``"true"`` / ``"false"`` 字符串，拿来当布尔用会永远为真；
-        开关自身的 ``value`` 才是布尔。
-        """
-        self.value = bool(e.control.value)
+    def _write_value(self, value: bool) -> None:
+        """写入新状态并同时触发 ``on_change`` 与旧别名 ``on_toggle``。"""
+        self.value = bool(value)
+        notify_change(self.value, self.on_change, self.on_toggle)
 
     def _label_block(self, *, vertical: bool) -> ft.Control | None:
         """标签 +（可选）说明。说明与标签同宽，换行时左边缘对齐。"""
@@ -154,9 +155,7 @@ class Switch(Label):
                 self.notify()
                 return
             # 不用 e.control.value：自绘轨道没有原生 control 值，单一状态源是 self.value
-            self.value = not self.value
-            if self.on_toggle is not None:
-                self.on_toggle(self.value)
+            self._write_value(not self.value)
             self.notify()
 
         if self.disabled:
@@ -261,7 +260,7 @@ def _basic() -> ft.Control:
                 description="有 @ 提醒时弹窗",
                 value=desktop,
                 label_width=180,
-                on_toggle=set_desktop,
+                on_change=set_desktop,
             ).ui(),
             Switch(
                 label="每周摘要",
@@ -269,7 +268,7 @@ def _basic() -> ft.Control:
                 value=digest,
                 is_vertical=True,
                 label_width=180,
-                on_toggle=set_digest,
+                on_change=set_digest,
             ).ui(),
             caption(
                 f"桌面通知：{'开' if desktop else '关'} · "
@@ -291,14 +290,14 @@ def _variants() -> ft.Control:
                 label="Wi-Fi",
                 icon=ft.Icons.WIFI,
                 value=wifi,
-                on_toggle=set_wifi,
+                on_change=set_wifi,
             ).ui(),
             Switch(
                 label="蓝牙",
                 icon=ft.Icons.BLUETOOTH,
                 icon_size=16,
                 value=bluetooth,
-                on_toggle=set_bluetooth,
+                on_change=set_bluetooth,
             ).ui(),
             Switch(label="自动更新（策略锁定）", value=True, disabled=True).ui(),
             Switch(label="云同步（仅管理员可改）", value=True, readonly=True).ui(),
@@ -309,7 +308,7 @@ def _variants() -> ft.Control:
 
 @ft.component
 def _linked() -> ft.Control:
-    """总开关关掉后，子项一起变灰 —— 联动靠 on_toggle 把值送回父组件。"""
+    """总开关关掉后，子项一起变灰 —— 联动靠 on_change 把值送回父组件。"""
     master, set_master = ft.use_state(True)
     email, set_email = ft.use_state(True)
     sms, set_sms = ft.use_state(False)
@@ -321,7 +320,7 @@ def _linked() -> ft.Control:
                 description="关掉后下面的渠道不可单独设置",
                 value=master,
                 label_width=260,
-                on_toggle=set_master,
+                on_change=set_master,
             ).ui(),
             ft.Container(
                 padding=ft.Padding.only(left=SPACE["6"]),
@@ -332,13 +331,13 @@ def _linked() -> ft.Control:
                             label="邮件提醒",
                             value=email,
                             disabled=not master,
-                            on_toggle=set_email,
+                            on_change=set_email,
                         ).ui(),
                         Switch(
                             label="短信提醒",
                             value=sms,
                             disabled=not master,
-                            on_toggle=set_sms,
+                            on_change=set_sms,
                         ).ui(),
                     ],
                 ),
@@ -441,10 +440,16 @@ SPEC = Spec(
         Api("disabled", "bool", "False", "禁用：降灰、不响应点击、不参与走焦"),
         Api("readonly", "bool", "False", "只读：外观不变，点击被忽略并弹回"),
         Api(
+            "on_change",
+            "Callable[[bool], None] | None",
+            "None",
+            "状态变化回调，入参是新的布尔值；联动别的控件时用它",
+        ),
+        Api(
             "on_toggle",
             "Callable[[bool], None] | None",
             "None",
-            "状态变化回调，联动别的控件时用它",
+            "on_change 的 deprecated 别名（同签名），两者同时触发",
         ),
         Api("is_vertical", "bool", "False", "标签放开关上方（True）还是左侧"),
         Api("label_width", "int", "150", "标签列宽，一列表单项靠它对齐"),

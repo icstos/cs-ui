@@ -648,13 +648,13 @@ SPEC = Spec(
         ),
         Api(
             "on_yes_click",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "点「确定」的回调；不传则不显示该按钮",
         ),
         Api(
             "on_no_click",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "点「取消」的回调；不传则不显示该按钮",
         ),

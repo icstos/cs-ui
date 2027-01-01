@@ -1166,7 +1166,7 @@ SPEC = Spec(
         Api("clearable", "bool", "True", "是否显示框内 × 与页脚「清除」"),
         Api(
             "on_change",
-            "Callable[[datetime | None], None] | None",
+            "Callable[[datetime.datetime | None], None] | None",
             "None",
             "值变化回调；按值去重，同一个时刻只回调一次",
         ),

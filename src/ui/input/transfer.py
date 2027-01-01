@@ -21,7 +21,7 @@
             TransferItem("salary", "薪资", disabled=True),
         ],
         target_keys=["name", "dept"],
-        on_change=lambda keys, direction, moved: print(keys, direction, moved),
+        on_change=lambda keys: print(keys),
     )
     Column([tr.ui()])
 
@@ -72,6 +72,7 @@
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -249,6 +250,33 @@ class TransferItem:
     disabled: bool = False
 
 
+def _accepts_legacy_transfer_callback(
+    callback: Callable[..., None],
+) -> bool:
+    """旧三参 ``on_change(targets, direction, moved)`` 兼容判定。
+
+    单参回调是不含 varargs 且最多一个位置参数的可调用；其余（含
+    ``lambda *args`` 与显式三参函数）按旧签名调用，保证已有调用方不破。
+    """
+    try:
+        params = inspect.signature(callback).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    positional = [
+        param
+        for param in params
+        if param.kind
+        in (
+            inspect.Parameter.POSITIONAL_ONLY,
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.VAR_POSITIONAL,
+        )
+    ]
+    if any(param.kind is inspect.Parameter.VAR_POSITIONAL for param in positional):
+        return True
+    return len(positional) >= 3
+
+
 # ---------------------------------------------------------------------------
 # 组件
 # ---------------------------------------------------------------------------
@@ -267,7 +295,9 @@ class Transfer(Label):
         list_width: 单列宽度，默认 240。
         height: 单列高度，默认 320（列头 + 搜索 + 列表）。
         disabled: 整体禁用。
-        on_change: 搬运后回调 ``(target_keys, direction, moved_keys)``。
+        on_change: 搬运后回调，入参是新的 ``target_keys``（``list[str]``）。
+            旧的三参数签名 ``(target_keys, direction, moved_keys)`` 仍兼容调用
+            （deprecated），新代码请用单参回调。
         on_select_change: 勾选变化后回调 ``(left_picked, right_picked)``。
     """
 
@@ -280,7 +310,7 @@ class Transfer(Label):
     list_width: int | float = LIST_W
     height: int | float = LIST_H
     disabled: bool = False
-    on_change: Callable[[list[str], str, list[str]], None] | None = None
+    on_change: Callable[[list[str]], None] | None = None
     on_select_change: Callable[[list[str], list[str]], None] | None = None
 
     def __post_init__(self) -> None:
@@ -360,8 +390,7 @@ class Transfer(Label):
             moved
         )
         self._repaint()
-        if self.on_change is not None:
-            self.on_change(list(next_targets), direction, moved)
+        self._emit_change(list(next_targets), direction, moved)
         return list(next_targets)
 
     def toggle(self, side: str, key: str) -> None:
@@ -428,6 +457,18 @@ class Transfer(Label):
     # ------------------------------------------------------------------
     # 内部
     # ------------------------------------------------------------------
+    def _emit_change(
+        self, targets: list[str], direction: str, moved: list[str]
+    ) -> None:
+        """触发 ``on_change``：新单参契约收 ``list[str]``，旧三参签名兼容调用。"""
+        callback = self.on_change
+        if callback is None:
+            return
+        if _accepts_legacy_transfer_callback(callback):
+            callback(targets, direction, moved)
+        else:
+            callback(targets)
+
     def _selection_changed(self) -> None:
         if self.on_select_change is not None:
             self.on_select_change(self.picked("left"), self.picked("right"))
@@ -968,7 +1009,7 @@ _BASIC_CODE = """tr = Transfer(
         TransferItem("salary", "薪资", disabled=True),   # 两侧都搬不动
     ],
     target_keys=["name"],        # 右侧初始内容，恒按数据源排序
-    on_change=lambda keys, direction, moved: print(direction, moved),
+    on_change=lambda keys: print("已选：", keys),
 )
 Column([tr.ui(), Text(f"已选 {tr.target_keys}")])"""
 
@@ -1053,9 +1094,9 @@ SPEC = Spec(
         Api("disabled", "bool", "False", "整体禁用：行、箭头、全选框一起失效"),
         Api(
             "on_change",
-            "Callable[[list[str], str, list[str]], None] | None",
+            "Callable[[list[str]], None] | None",
             "None",
-            "搬运后回调：新的 target_keys、方向、本次搬走的 key",
+            "搬运后回调：新的 target_keys；旧三参 (targets, direction, moved) 仍兼容调用（deprecated）",
         ),
     ],
     notes=[

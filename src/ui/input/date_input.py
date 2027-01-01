@@ -273,7 +273,7 @@ class DateInput(CalendarPanel, Label):
     disabled: bool = False
     is_open: bool = False
     float_panel: bool | None = None
-    on_change: Callable[[object], None] | None = None
+    on_change: Callable[[datetime.date | Sequence[datetime.date] | None], None] | None = None
 
     def __post_init__(self) -> None:
         if self.type not in ALL_TYPES:
@@ -1043,9 +1043,9 @@ SPEC = Spec(
         Api("disabled", "bool", "False", "禁用：不展开面板、不响应键入"),
         Api(
             "on_change",
-            "Callable[[object], None] | None",
+            "Callable[[date | Sequence[date] | None], None] | None",
             "None",
-            "值变化回调，形状与 value 一致；按值去重",
+            "值变化回调，形状与 value 一致（单值 date | None，多选 list，范围 tuple）；按值去重",
         ),
     ],
     notes=[

@@ -140,7 +140,6 @@ class Rating:
         self.preview = self._normalize(self.preview)
         if self.hovered is not None:
             self.hovered = min(max(int(self.hovered), 0), self.elements - 1)
-        self.on_change = self.on_change or (lambda _score: None)
         self._local_preview: float | None = None
         if self._interactive and self.hovered is not None:
             self._hovered: int | None = self.hovered
@@ -265,7 +264,8 @@ class Rating:
         self._local_preview = None
         # _hovered 保留：点击后星星仍保持放大，直到指针移出。
         self.notify()  # type: ignore[attr-defined]
-        self.on_change(committed)  # type: ignore[misc]
+        if self.on_change is not None:
+            self.on_change(committed)
         if self.on_preview is not None:
             self.on_preview(None)
 

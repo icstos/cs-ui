@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 import flet as ft
 
 from ui.core.constants import LayoutType
+from ui.core.events import notify_change
 from ui.core.responsive import use_compact
 from ui.core.spec import Api, Example, Spec, caption, info, run, tip
 from ui.core.tokens import FONT_SIZE, RADIUS, SPACE, disabled_layer, selected_layer
@@ -72,26 +73,26 @@ class Radio(Label):
         options: 选项，字符串 / ``ft.Radio`` / :class:`RadioCard` 可以混排。
         radio_layout_type: HORIZONTAL 横排并自动换行；VERTICAL 竖排。
         disabled: 整组禁用：不响应点击，值仍然可读。
-        on_select: 选中回调，入参是新的 value；联动别的控件时用它。
+        on_change: 选中回调，入参是新的 value（``str``）；联动别的控件时用它。
+        on_select: ``on_change`` 的 deprecated 别名（同签名），两者同时触发。
     """
 
     value: str | None = None
     options: list[str | ft.Radio | RadioCard] = field(default_factory=list)
     radio_layout_type: LayoutType = LayoutType.HORIZONTAL
     disabled: bool = False
+    on_change: Callable[[str], None] | None = None
+    #: ``on_change`` 的 deprecated 别名（同签名）。
     on_select: Callable[[str], None] | None = None
 
-    def on_change(self, e: ft.ControlEvent) -> None:
-        """把选中值写回 ``value``。
-
-        ``e.data`` 与 ``e.control.value`` 同源，但控件属性不做字符串转换，
-        直接读它更稳。
-        """
+    def _apply_change(self, e: ft.ControlEvent) -> None:
+        """把选中值写回 ``value``（事件载荷不可信，读控件属性更稳）。"""
         self.value = getattr(e.control, "value", None) or None
 
     def _emit(self) -> None:
-        if self.on_select is not None and self.value is not None:
-            self.on_select(self.value)
+        """向 ``on_change`` 与旧别名 ``on_select`` 广播当前选中值。"""
+        if self.value is not None:
+            notify_change(self.value, self.on_change, self.on_select)
 
     def _pick(self, value: str) -> None:
         """卡片被点：整块生效，不用非得点到那个小圆点。"""
@@ -166,7 +167,7 @@ class Radio(Label):
         """渲染单选组：选项按 ``radio_layout_type`` 排列，外面可挂标签。"""
 
         def _on_change(e: ft.ControlEvent) -> None:
-            self.on_change(e)
+            self._apply_change(e)
             self._emit()
             self.notify()  # type: ignore[attr-defined]
 
@@ -240,7 +241,7 @@ def _basic() -> ft.Control:
                 options=["男", "女", "其他"],
                 value=gender,
                 is_required=True,
-                on_select=set_gender,
+                on_change=set_gender,
             ).ui(),
             Radio(
                 label="付费方式",
@@ -249,7 +250,7 @@ def _basic() -> ft.Control:
                 radio_layout_type=LayoutType.VERTICAL,
                 is_vertical=True,
                 label_width=90,
-                on_select=set_plan,
+                on_change=set_plan,
             ).ui(),
             caption(f"性别：{gender} · 付费方式：{plan}"),
         ],
@@ -278,7 +279,7 @@ def _cards() -> ft.Control:
                 value=plan,
                 is_vertical=True,
                 label_width=90,
-                on_select=set_plan,
+                on_change=set_plan,
             ).ui(),
             caption(f"当前套餐：{plan}"),
         ],
@@ -389,10 +390,16 @@ SPEC = Spec(
         ),
         Api("disabled", "bool", "False", "整组禁用：不响应点击，值仍可读"),
         Api(
+            "on_change",
+            "Callable[[str], None] | None",
+            "None",
+            "选中回调，入参是新的 value（str）；联动别的控件时用它",
+        ),
+        Api(
             "on_select",
             "Callable[[str], None] | None",
             "None",
-            "选中回调，入参是新的 value；联动别的控件时用它",
+            "on_change 的 deprecated 别名（同签名），两者同时触发",
         ),
         Api("label", "str | None", "None", "整组的外置标签；冒号自动补"),
         Api("is_vertical", "bool", "False", "标签放选项上方（True）还是左侧"),

@@ -53,7 +53,9 @@ class SearchBar(ft.SearchBar):
     options: list[str] = field(default_factory=list)
     #: 两个回调都只给 Python 侧用，不注册成 Flutter 事件（SearchBar 没有
     #: click / select 这两个事件），所以标 skip 让它们保持普通字段。
-    on_click: Callable | None = field(default=None, metadata={"skip": True})
+    on_click: Callable[[ft.ControlEvent], None] | None = field(
+        default=None, metadata={"skip": True}
+    )
     on_select: Callable[[str], None] | None = field(
         default=None, metadata={"skip": True}
     )
@@ -266,19 +268,19 @@ SPEC = Spec(
         ),
         Api(
             "on_click",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "原始点击回调，收到 flet 事件（e.control.data 是选项）",
         ),
         Api(
             "on_change",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "键入时回调；e.control.value 是当前文本",
         ),
         Api(
             "on_submit",
-            "Callable | None",
+            "Callable[[ControlEvent], None] | None",
             "None",
             "回车提交回调；e.control.value 是当前文本",
         ),

@@ -621,7 +621,7 @@ and falls back to a readable error message. Query time never imports `ui` (only 
 
 | Artifact (generated, ignored) | Contents |
 |---|---|
-| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> components, <!-- STAT:types -->67<!-- /STAT --> data classes, <!-- STAT:functions -->409<!-- /STAT --> functions, <!-- STAT:enums -->7<!-- /STAT --> enums, <!-- STAT:constants -->60<!-- /STAT --> token constants, plus member tables for <!-- STAT:ancestors -->47<!-- /STAT --> inherited external classes |
+| `data/api.json` | <!-- STAT:api_components -->92<!-- /STAT --> components, <!-- STAT:types -->67<!-- /STAT --> data classes, <!-- STAT:functions -->410<!-- /STAT --> functions, <!-- STAT:enums -->7<!-- /STAT --> enums, <!-- STAT:constants -->60<!-- /STAT --> token constants, plus member tables for <!-- STAT:ancestors -->47<!-- /STAT --> inherited external classes |
 | `data/examples.json` | `examples/` hosts + SPEC demos (<!-- STAT:examples -->163<!-- /STAT --> sections) + real call snippets for <!-- STAT:usage_components -->113<!-- /STAT --> components |
 | `data/docs.json` | README / TODO / project memory, split into searchable sections |
 

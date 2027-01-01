@@ -802,7 +802,10 @@ SPEC = Spec(
             "整体覆盖样式；只传 padding 时其余默认仍生效",
         ),
         Api(
-            "on_click", "Callable | None", "None", "点击回调；加载中可传 None 暂时摘掉"
+            "on_click",
+            "Callable[[ControlEvent], None] | None",
+            "None",
+            "点击回调；加载中可传 None 暂时摘掉",
         ),
     ],
     notes=[

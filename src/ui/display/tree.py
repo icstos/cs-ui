@@ -628,8 +628,8 @@ class Tree:
         row: _Row,
         *,
         hovered: bool = False,
-        on_enter: Callable | None = None,
-        on_exit: Callable | None = None,
+        on_enter: Callable[[ft.ControlEvent], None] | None = None,
+        on_exit: Callable[[ft.ControlEvent], None] | None = None,
     ) -> ft.Control:
         """一行：引导线 + 箭头 + 复选框 + 图标 + 文本 + 尾部。
 
@@ -719,7 +719,8 @@ class Tree:
 
     @staticmethod
     def _hover_bridge(
-        on_enter: Callable | None, on_exit: Callable | None
+        on_enter: Callable[[ft.ControlEvent], None] | None,
+        on_exit: Callable[[ft.ControlEvent], None] | None,
     ) -> Callable[[ft.ControlEvent], None]:
         """把 ``Container.on_hover`` 的进 / 出载荷折成 enter / exit 两个回调。"""
 
