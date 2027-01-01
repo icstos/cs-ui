@@ -648,6 +648,12 @@ def scan() -> dict[str, Any]:
 
     module_names = _ui_module_names()
     modules = [m for m in (_import(n) for n in module_names) if m is not None]
+    # 公开模块优先：门面模块 re-export 的组件对象 ``__module__`` 可能指向同包
+    # 私有实现模块（如 ``ui.input._code_editor``）；先扫公开模块，组件才会归到
+    # 公开路径下，而不会被私有模块先登记成 internal。
+    modules.sort(
+        key=lambda m: any(part.startswith("_") for part in m.__name__.split("."))
+    )
     packages = _module_packages(modules)
     exported_names = set(dir(ui))
 
@@ -676,7 +682,15 @@ def scan() -> dict[str, Any]:
                     and inspect.isclass(obj)
                     and issubclass(obj, ft.BaseControl)
                 )
-                if not documented_control:
+                # 公开模块 re-export 同包私有实现模块里的对象（组件按职责拆分后
+                # 常见）：对象属于私有兄弟模块，但公开面是该模块。
+                owner_package, _, owner_leaf = owner.rpartition(".")
+                private_sibling = (
+                    not hasattr(mod, "__path__")
+                    and owner_package == mod.__name__.rpartition(".")[0]
+                    and owner_leaf.startswith("_")
+                )
+                if not documented_control and not private_sibling:
                     continue  # 别把 re-export 进来的 flet 符号算成自研组件
 
             # 同一个对象绑了多个名字时，只留一条，其余记为别名 —— 否则一次扫描

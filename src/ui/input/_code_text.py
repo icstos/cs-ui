@@ -1,20 +1,8 @@
-"""代码控件的纯逻辑内核：分词、语义色、字体度量、点击定位。
+"""代码控件的文本数据模型与布局度量。
 
-这一层不碰控件树，只把"代码文本"变成可渲染、可命中的确定数据。放在 cs-ui
-而不是应用里，是为了让 Code / Json / CodeEditor / CodeView 共用同一套度量——
-高亮层与叠加编辑层只要有一个常量不同，光标就会随字符数累积漂移。
-
-三条不变量（改实现前先读）：
-
-1. ``highlight_lines(code, lang)`` 的行数恒等于 ``code.split("\\n")`` 的行数，
-   且每行拼接回来等于原文。行号、点击定位、跳出边界都依赖它。
-2. 字距默认 ``0.25``：Flet 的 ``TextStyle`` 默认值不是 Flutter 的 0，
-   每字形加 0.25px。测量与渲染必须显式同值，否则折行点与光标逐字偏移。
-3. 语义类别（``kw`` / ``str`` / …）只是中间表示，颜色由 ``CodePalette``
-   决定；主题切换不需要重新分词。
-
-Pygments 是**可选**依赖：首次出现代码控件时才惰性导入，缺失或语言未知一律
-回退纯文本。缓存有上限（FIFO），避免病态输入让分词成为常驻内存泄漏。
+纯逻辑层：字体度量、折行切分、命中定位、缩进变换与控件配置数据类。高亮分词
+拆到 :mod:`._code_highlight`，这里 re-export 旧名字保持 ``from ._code_text import ...``
+兼容；组件按职责分在 ``_code_editor`` / ``_code_block`` / ``_code_json`` / ``_code_view``。
 """
 
 from __future__ import annotations
@@ -36,7 +24,31 @@ from ui.core.fonts import (
     monospace_font_fallback,
 )
 
+from ._code_highlight import (
+    CODE_SYNTAX_DARK,
+    CODE_SYNTAX_LIGHT,
+    COMMENT,
+    COMMON_LANGUAGES,
+    DEFAULT,
+    ERROR,
+    FUNCTION,
+    KEYWORD,
+    NUMBER,
+    OPERATOR,
+    STRING,
+    TYPE,
+    VARIABLE,
+    clear_highlight_cache,
+    highlight_lines,
+    lang_display,
+    lang_entries,
+)
+
 __all__ = [
+    "CODE_PALETTE_DARK",
+    "CODE_SYNTAX_DARK",
+    "CODE_SYNTAX_LIGHT",
+    "COMMENT",
     "COMMON_LANGUAGES",
     "DEFAULT",
     "ERROR",
@@ -73,64 +85,16 @@ __all__ = [
     "wrap_offsets_into_visual_lines",
 ]
 
-# 语义类别：CodeEditor 高亮层的唯一真源，宿主通过 palette.syntax 映射主题色。
-DEFAULT = ""
-KEYWORD = "kw"
-STRING = "str"
-COMMENT = "com"
-NUMBER = "num"
-FUNCTION = "fn"
-TYPE = "type"
-VARIABLE = "var"
-OPERATOR = "op"
-ERROR = "err"
-
 #: Flet 默认字距（非 Flutter 标准 0.0）。渲染与测量必须同值。
 LETTER_SPACING = 0.25
 #: 行盒高度 = 字号 × 该倍数；浏览态 span 与编辑态 strut 共用。
 LINE_HEIGHT = 1.5
 #: Tab 缩进单位：4 空格（Markdown 代码块的事实标准，不用制表符）。
 INDENT = "    "
-#: 单次分词的最大字符数；超过即纯文本，防御病态输入。
-_MAX_LEX_CHARS = 200_000
-#: 分词缓存上限（FIFO）。
-_CACHE_LIMIT = 48
-_PLAIN_LANGS = frozenset({"", "text", "txt", "plain", "plaintext", "none"})
 
 _CJK_RE = re.compile(
     r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\ufeff\uff00-\uffef]"
 )
-
-#: 围栏语言标识 → 人类写法。顺序即语言菜单顺序。
-COMMON_LANGUAGES: tuple[tuple[str, str], ...] = (
-    ("", "Plain text"),
-    ("python", "Python"),
-    ("javascript", "JavaScript"),
-    ("typescript", "TypeScript"),
-    ("java", "Java"),
-    ("kotlin", "Kotlin"),
-    ("swift", "Swift"),
-    ("go", "Go"),
-    ("rust", "Rust"),
-    ("c", "C"),
-    ("cpp", "C++"),
-    ("csharp", "C#"),
-    ("php", "PHP"),
-    ("ruby", "Ruby"),
-    ("html", "HTML"),
-    ("css", "CSS"),
-    ("json", "JSON"),
-    ("yaml", "YAML"),
-    ("xml", "XML"),
-    ("sql", "SQL"),
-    ("bash", "Bash / Shell"),
-    ("powershell", "PowerShell"),
-    ("markdown", "Markdown"),
-    ("dockerfile", "Dockerfile"),
-    ("ini", "INI"),
-    ("diff", "Diff"),
-)
-
 
 @dataclass(frozen=True, slots=True)
 class GutterStyle:
@@ -308,150 +272,21 @@ class VisualLine:
     offsets_x: list[float]
     width: float
 
-
-# ---------------------------------------------------------------------------
-# 分词
-# ---------------------------------------------------------------------------
-_cache: dict[tuple[str, str], tuple[tuple[tuple[str, str], ...], ...]] = {}
-_pygments: object = None
-_lexer_cache: dict[str, object] = {}
-
-
-def _pygments_module() -> object | None:
-    """惰性导入 Pygments；不可用时返回 None（回退纯文本）。"""
-    global _pygments
-    if _pygments is None:
-        try:
-            import pygments as mod
-        except ImportError:  # pragma: no cover - 环境缺依赖时回退纯文本
-            _pygments = False
-        else:
-            _pygments = mod
-    return _pygments or None
-
-
-def _get_lexer(lang: str) -> object | None:
-    key = lang.strip().lower()
-    if key in _lexer_cache:
-        return _lexer_cache[key]
-    lexer = None
-    if _pygments_module() is not None:
-        try:
-            from pygments.lexers import get_lexer_by_name
-
-            # 不得增删首尾换行，否则行数与原文不符。
-            lexer = get_lexer_by_name(key, stripnl=False, ensurenl=False)
-        except Exception:  # noqa: BLE001 - 第三方 lexer 插件可能抛任意异常，回退纯文本:
-            lexer = None
-    _lexer_cache[key] = lexer
-    return lexer
-
-
-def _kind_of(token_type: object) -> str:
-    from pygments.token import Token
-
-    if token_type in Token.Error:
-        return ERROR
-    if token_type in Token.Comment:
-        return COMMENT
-    if token_type in Token.Keyword:
-        return KEYWORD
-    if token_type in Token.Literal.String:
-        return STRING
-    if token_type in Token.Literal.Number:
-        return NUMBER
-    if token_type in Token.Name.Function or token_type in Token.Name.Builtin:
-        return FUNCTION
-    if (
-        token_type in Token.Name.Class
-        or token_type in Token.Name.Namespace
-        or token_type in Token.Name.Decorator
-    ):
-        return TYPE
-    if token_type in Token.Name.Attribute or token_type in Token.Name.Constant:
-        return VARIABLE
-    if token_type in Token.Operator or token_type in Token.Punctuation:
-        return OPERATOR
-    return DEFAULT
-
-
-def _append(line: list[list], text: str, kind: str) -> None:
-    if not text:
-        return
-    if line and line[-1][1] == kind:
-        line[-1][0] += text
-    else:
-        line.append([text, kind])
-
-
-def _lex_lines(
-    code: str, lang: str
-) -> tuple[tuple[tuple[str, str], ...], ...] | None:
-    lexer = _get_lexer(lang)
-    mod = _pygments_module()
-    if lexer is None or mod is None:
-        return None
-    try:
-        tokens = list(mod.lex(code, lexer))
-    except Exception:  # noqa: BLE001 - lex 失败必须回退纯文本，不能让整块渲染崩掉:
-        return None
-    lines: list[list] = [[]]
-    for token_type, text in tokens:
-        if not text:
-            continue
-        kind = _kind_of(token_type)
-        for i, part in enumerate(text.split("\n")):
-            if i:
-                lines.append([])
-            _append(lines[-1], part, kind)
-    return tuple(tuple((t, k) for t, k in line) for line in lines)
-
-
-def _plain_lines(code: str) -> tuple[tuple[tuple[str, str], ...], ...]:
-    return tuple(((line, DEFAULT),) if line else () for line in code.split("\n"))
-
-
-def highlight_lines(code: str, lang: str) -> tuple[tuple[tuple[str, str], ...], ...]:
-    """切成 ``逻辑行 → ((文本, 语义类别), …)``，行数与原文恒等。"""
-    if not code:
-        return ((),)
-    key = (lang or "", code)
-    cached = _cache.get(key)
-    if cached is not None:
-        return cached
-
-    result = None
-    if (lang or "").strip().lower() not in _PLAIN_LANGS and len(code) <= _MAX_LEX_CHARS:
-        result = _lex_lines(code, lang)
-    if result is None or len(result) != code.count("\n") + 1:
-        result = _plain_lines(code)
-
-    if len(_cache) >= _CACHE_LIMIT:
-        _cache.pop(next(iter(_cache)))
-    _cache[key] = result
-    return result
-
-
-def clear_highlight_cache() -> None:
-    """清空分词缓存（测试用）。"""
-    _cache.clear()
-    _lexer_cache.clear()
-
-
-def lang_display(lang: str) -> str:
-    """语言标识 → 展示名；未知标识原样回显（可能是 Pygments 别名）。"""
-    if not lang:
-        return dict(COMMON_LANGUAGES)[""]
-    return dict(COMMON_LANGUAGES).get(lang, lang)
-
-
-def lang_entries(current: str) -> list[tuple[str, str]]:
-    """语言菜单项；当前值不在常用清单时补到末项，避免看不到当前选择。"""
-    entries = list(COMMON_LANGUAGES)
-    if current and current not in {k for k, _ in entries}:
-        entries.append((current, current))
-    return entries
-
+#: 固定深色代码面板：明暗主题下都保持"纸与墨"的对比（文档站与示例面板用）。
+#: 顶部行单列一档底色，复制成功的绿色也取深底可见的一档。
+CODE_PALETTE_DARK = CodePalette(
+    fg="#C9D1D9",
+    bg="#0E1117",
+    header_bg="#151A22",
+    gutter_bg="#0E1117",
+    border="#232A35",
+    current_line="#58A6FF",
+    cursor="#58A6FF",
+    selection="#264F78",
+    muted="#8B949E",
+    success="#3FB950",
+    syntax=dict(CODE_SYNTAX_DARK),
+)
 
 # ---------------------------------------------------------------------------
 # 字体度量与命中

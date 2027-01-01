@@ -77,7 +77,9 @@ def test_raw_controls_are_whitelisted() -> None:
                 # ColorPicker 的视图层（状态机/纯逻辑/视图/SPEC 三件套）：
                 # 十六进制与 RGB/HSL 数值框仍是面板内的无边框专用输入。
                 "_color_picker_view.py",
-                "code.py",
+                # CodeEditor 的编辑内核（code.py 拆出的实现模块）：
+                # 单层编辑仍需 TextField 承接原生光标与输入法。
+                "_code_editor.py",
                 "cascader.py",
                 "questionnaire.py",
                 "composer.py",
@@ -112,7 +114,8 @@ def test_composite_targets_use_framework() -> None:
         ("input/search_bar.py", ("ListTile(",)),
         ("layout/list_view.py", ("ListTile(",)),
         ("layout/page.py", ("ListTile(",)),
-        ("display/tree.py", ("SearchField(",)),
+        # 树过滤示例随 SPEC 拆到 _tree_spec.py，过滤仍复用框架 SearchField / Button。
+        ("display/_tree_spec.py", ("SearchField(", "Button(")),
         ("feedback/alert_dialog.py", ("Input(",)),
         ("feedback/progress_bar.py", ("Slider(",)),
         # 演示（示例页）随 SPEC 拆到 _tour_spec.py，开关仍复用框架组件。

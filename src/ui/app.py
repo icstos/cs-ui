@@ -42,46 +42,15 @@ from ui.input.button import Button
 
 
 @ft.component
-def Home() -> ft.Control:
-    return ft.Column(
-        controls=[
-            Button(
-                "About",
-                plain=True,
-                on_click=lambda _: ft.context.page.navigate("/about"),
-            ),
-            ft.Text("Welcome home", size=FONT_SIZE["headline_lg"]),
-        ]
-    )
+def _Outlet() -> ft.Control:
+    """根路由出口：把子路由页面渲染在支持页面浮层的根视图里。
 
-
-@ft.component
-def About() -> ft.Control:
-    return ft.Column(
-        controls=[
-            Button(
-                "home",
-                plain=True,
-                on_click=lambda _: ft.context.page.navigate("/"),
-            ),
-            ft.Text("About us", size=24),
-        ]
-    )
-
-
-@ft.component
-def Contact() -> ft.Control:
-    return ft.Column(controls=[ft.Text("Contact page", size=24)])
-
-
-@ft.component
-def Template() -> ft.Control:
+    注意：这里返回普通控件而不是 ft.View。根视图模式（page.render +
+    Router(manage_views=False)）下，View 被当成普通控件渲染会让整页变灰块
+    （Flutter 抛 Bad state: No element）。而这正是为了让页面浮层
+    （page.overlay / show_dialog）可用的唯一路径，详见 ui.core.float_layer。
+    """
     outlet = ft.use_route_outlet()
-
-    # 注意：这里返回普通控件而不是 ft.View。根视图模式（page.render +
-    # Router(manage_views=False)）下，View 被当成普通控件渲染会让整页变灰块
-    # （Flutter 抛 Bad state: No element）。而这正是为了让页面浮层
-    # （page.overlay / show_dialog）可用的唯一路径，详见 ui.core.float_layer。
     return ft.Container(content=outlet, expand=True, padding=20)
 
 
@@ -258,7 +227,7 @@ class App:
         self.export_asgi_app = export_asgi_app
 
         self.with_auto_routing = with_auto_routing
-        self.route = ft.Route(component=Template, outlet=True, children=[])
+        self.route = ft.Route(component=_Outlet, outlet=True, children=[])
 
     @ft.component
     def _app(self) -> ft.Control:
@@ -419,12 +388,3 @@ class App:
             raise SystemExit(1) from failure
 
 
-if __name__ == "__main__":
-    app = App(name="CS-UI App")
-    route = [
-        ft.Route(index=True, component=Home),
-        ft.Route(path="about", component=About),
-        ft.Route(path="contact", component=Contact),
-    ]
-    app.add_route(route)
-    app.run()

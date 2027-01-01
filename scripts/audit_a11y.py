@@ -86,6 +86,12 @@ ALLOW: dict[str, dict[str, str]] = {
     "input/_color_picker_view.py": {
         "覆盖缺口": "视图层：交互状态机与键盘/语义契约登记在 input/color_picker.py"
     },
+    "input/_code_editor.py": {
+        "覆盖缺口": "实现拆分：交互状态机与键盘/语义契约登记在 input/code.py（code 契约）"
+    },
+    "input/_code_view.py": {
+        "覆盖缺口": "实现拆分：交互状态机与键盘/语义契约登记在 input/code.py（code 契约）"
+    },
     # AI 应用容器属于应用层组合，设计原则与组件契约分开
     "ai/chat_container.py": {"覆盖缺口": "应用层对话容器，非交互组件契约"},
     "ai/tasks.py": {"覆盖缺口": "应用层任务列表，非交互组件契约"},
