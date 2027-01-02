@@ -69,6 +69,7 @@ __all__ = [
     "GutterStyle",
     "VisualLine",
     "apply_indent",
+    "caret_logical_line",
     "caret_offset_in_code",
     "clear_highlight_cache",
     "code_line_h",
@@ -475,6 +476,16 @@ def line_visual_row_count(
             text, size, mono_advance_em(font_family), cjk_advance_em()
         )
     return max(1, len(wrap_offsets_into_visual_lines(offsets, text, wrap_width)))
+
+
+def caret_logical_line(text: str, offset: int) -> int:
+    """光标偏移所在的逻辑行（0 起）。
+
+    ``text`` 必须是与 ``offset`` 同源的最新文本：行尾输入时光标会越过旧文本
+    在行末的换行符，拿旧文本计数就会把行号高亮算到下一行。
+    """
+    base = max(0, min(int(offset), len(text)))
+    return text.count("\n", 0, base)
 
 
 def hit_test_line_x_raw(offsets_x: Sequence[float], x: float) -> int:

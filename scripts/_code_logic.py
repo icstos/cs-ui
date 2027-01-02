@@ -34,6 +34,7 @@ from ui.input._code_text import (  # noqa: E402
     CodeHeader,
     CodePalette,
     apply_indent,
+    caret_logical_line,
     clear_highlight_cache,
     edit_strut,
     font_fallback,
@@ -118,6 +119,15 @@ check(
 
 unknown = highlight_lines("a < b", "no-such-lexer")
 check("未知语言回退纯文本", unknown, ((("a < b", ""),),))
+
+# ---------------------------------------------------------------------------
+section("光标行：行尾输入与新旧文本")
+check("行尾输入用新文本仍在本行", caret_logical_line("abcx\ndef", 4), 0)
+check("行尾输入用旧文本会越过换行符", caret_logical_line("abc\ndef", 4), 1)
+check("真正换到下一行行首", caret_logical_line("abcx\ndef", 5), 1)
+check("末行尾输入仍在末行", caret_logical_line("abcx", 4), 0)
+check("偏移越界按文本长度夹取", caret_logical_line("abc", 99), 0)
+check("空文本与负偏移归第 0 行", caret_logical_line("", -3), 0)
 
 # ---------------------------------------------------------------------------
 section("缩进：Tab / Shift+Tab 的光标换算")

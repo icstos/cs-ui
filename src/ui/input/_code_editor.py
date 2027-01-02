@@ -47,6 +47,7 @@ from ._code_text import (
     CodeTextLayout,
     GutterStyle,
     apply_indent,
+    caret_logical_line,
     caret_offset_in_code,
     edit_strut,
     emphasize_spec,
@@ -1122,8 +1123,23 @@ def CodeEditor(
         caret = caret_ref.current
         if not caret:
             return -1
-        base = max(0, min(int(caret[0]), len(code)))
-        return code.count("\n", 0, base)
+        # 必须用本地文本缓冲而不是本轮渲染闭包里的 ``code``：击键时文本变化也
+        # 可能走 on_change，而渲染闭包里的 code 还是上一帧的文本。
+        return caret_logical_line(code_ref.current or "", int(caret[0]))
+
+    def _sync_caret_line() -> None:
+        """用最新文本 + 光标同步行号高亮。
+
+        on_change 与 on_selection_change 是两条独立事件，到达顺序不保证：行尾
+        输入时若选区事件先到，它拿到的新光标会越过旧文本里的换行符，算到下一行；
+        文本事件随后到达必须以新文本重算回来。因此两个回调都调这里，并用函数式
+        set_state 与最新 state 比较，避免闭包里过期的 ``caret_line`` 吞掉修正。
+        """
+        caret = caret_ref.current
+        if not caret or caret[0] != caret[1]:
+            return
+        line = _caret_logical_line()
+        set_caret_line(lambda prev, nxt=line: nxt if nxt != prev else prev)
 
     def _build_edit_body() -> ft.Control:
         """高亮层垫底 + 文字透明的原生编辑框叠加。"""
@@ -1256,6 +1272,7 @@ def CodeEditor(
         client_text_ref.current = value_now
         code_ref.current = value_now
         text_epoch_ref.current = text_epoch + 1
+        _sync_caret_line()
         _bump()
         if on_change is not None:
             on_change(value_now)
@@ -1266,14 +1283,12 @@ def CodeEditor(
         extent = int(getattr(sel, "extent_offset", 0) or 0)
         caret_ref.current = (base, extent)
         if base == extent:
-            new_line = _caret_logical_line()
-            if new_line != caret_line:
-                set_caret_line(new_line)
+            _sync_caret_line()
         if on_selection_change is not None:
             on_selection_change(e)
 
     def _current_caret() -> tuple[str, int, int]:
-        text = code
+        text = code_ref.current or ""
         caret = caret_ref.current
         if caret is None:
             sel = getattr(local_field_ref.current, "selection", None)
