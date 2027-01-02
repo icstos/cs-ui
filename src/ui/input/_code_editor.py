@@ -1144,9 +1144,14 @@ def CodeEditor(
     def _build_edit_body() -> ft.Control:
         """高亮层垫底 + 文字透明的原生编辑框叠加。"""
         visible_edit = simple_edit
-        pending_caret = None
-        if edit_focused:
-            pending_caret = pending_caret_ref.current
+        # 目标的选区必须等到编辑框真正聚焦后再下发：客户端聚焦 TextField 会把
+        # 光标复位到文末，首帧提前写 selection 会被这次复位盖掉。聚焦前的首帧
+        # 先藏住光标（show_cursor=False，客户端里的文末光标不可见也不回调），
+        # 聚焦后由 _focus_edit_field 触发重渲染，selection 与 show_cursor=True
+        # 同批下发，光标第一次出现就在点击处，不经过文末。
+        pending_target = pending_caret_ref.current
+        pending_caret = pending_target if edit_focused else None
+        if pending_caret is not None:
             pending_caret_ref.current = None
 
         prev_field = local_field_ref.current
@@ -1172,6 +1177,7 @@ def CodeEditor(
             ref=local_field_ref,
             value=field_value,
             selection=field_selection,
+            show_cursor=not (pending_target is not None and not edit_focused),
             multiline=True,
             min_lines=line_count,
             max_lines=None,
@@ -1370,10 +1376,13 @@ def CodeEditor(
             return
         with contextlib.suppress(Exception):
             await field.focus()
+        # 聚焦后立刻触发一次渲染：把目标选区与可见光标同批补发下去（见
+        # _build_edit_body）。on_focus 事件可能先到一步，重复 set 同值无副作用。
+        set_edit_focused(True)
         if not suppress_selection_ref.current:
             return
-        # 客户端应用 value 时会先把光标放到文末并回写选区；这一批必须没有
-        # selection_change 回调，否则回写会覆盖同批的目标选区。等客户端完成
+        # 客户端应用 value / 获取焦点时会先把光标放到文末并回写选区；这一批必须
+        # 没有 selection_change 回调，否则回写会覆盖同批的目标选区。等客户端完成
         # 文本构建与焦点恢复后再启用回调，光标从不到文末，也不需要二次补发。
         await asyncio.sleep(0.05)
         _restore_selection_callback()
@@ -1391,13 +1400,24 @@ def CodeEditor(
         if read_only:
             return
         if not is_editing:
-            caret_ref.current = None
+            pending = pending_caret_ref.current
+            caret_ref.current = pending if pending is not None else None
             shift_ref.current = False
             ctrl_ref.current = False
             client_text_ref.current = None
-            suppress_selection_ref.current = None
+            # 有目标光标时，聚焦期间先关掉 selection_change 回调，吞掉客户端
+            # 聚焦复位到文末的回写；目标选区在聚焦后的补发批次里落下。
+            suppress_selection_ref.current = (
+                (pending[0], pending[1], code_ref.current or "")
+                if pending is not None
+                else None
+            )
             set_edit_focused(False)
-            set_caret_line(-1)
+            set_caret_line(
+                caret_logical_line(code_ref.current or "", int(pending[0]))
+                if pending is not None
+                else -1
+            )
             set_editing(True)
 
     def _exit_edit() -> None:
